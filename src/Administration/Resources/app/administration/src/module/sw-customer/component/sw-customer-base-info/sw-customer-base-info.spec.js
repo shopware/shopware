@@ -155,13 +155,15 @@ describe('module/sw-customer/page/sw-customer-base-info', () => {
         const leftColumn = wrapper.findAll('.sw-customer-base-info-columns')[0];
 
         expect(
-            leftColumn.findAll('.sw-description-list').filter((w) =>
-                [
-                    'sw-customer.baseInfo.labelCompany',
-                    'sw-customer.baseInfo.labelVatId',
-                    'sw-customer.baseInfo.labelConfirmed',
-                ].includes(w.find('dt').text()),
-            ),
+            leftColumn
+                .findAll('.sw-description-list')
+                .filter((w) =>
+                    [
+                        'sw-customer.baseInfo.labelCompany',
+                        'sw-customer.baseInfo.labelVatId',
+                        'sw-customer.baseInfo.labelConfirmed',
+                    ].includes(w.find('dt').text()),
+                ),
         ).toEqual([]);
 
         const rightColumn = wrapper.findAll('.sw-customer-base-info-columns')[1];

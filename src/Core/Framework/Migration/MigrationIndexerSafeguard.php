@@ -154,9 +154,7 @@ final class MigrationIndexerSafeguard
      */
     private function migrations(): array
     {
-        if ($this->migrationCache === null) {
-            $this->migrationCache = iterator_to_array($this->discoverMigrations());
-        }
+        $this->migrationCache ??= iterator_to_array($this->discoverMigrations());
 
         return $this->migrationCache;
     }

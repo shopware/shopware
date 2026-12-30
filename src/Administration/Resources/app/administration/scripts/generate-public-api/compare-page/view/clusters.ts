@@ -55,15 +55,9 @@ export interface Cluster {
     lines: ClusterLine[];
 }
 
-const FIX_GROUPS: readonly FindingGroup[] = [
-    'Break',
-    'Allowed',
-];
+const FIX_GROUPS: readonly FindingGroup[] = ['Break', 'Allowed'];
 
-const NAME_GROUPS: readonly FindingGroup[] = [
-    'Addition',
-    'Info',
-];
+const NAME_GROUPS: readonly FindingGroup[] = ['Addition', 'Info'];
 
 const INFO_LABELS: Record<string, string> = {
     deprecation_added: 'deprecated',
@@ -83,10 +77,7 @@ function folderOf(findings: readonly Finding[], unit: Unit): string[] {
 
 /** The fix without the names of the finding's own elements, so two places of one change compare equal. */
 function fixKeyOf(finding: Finding): string {
-    const own = [
-        ...membersOf(finding).map(({ name }) => name),
-        finding.possibleRename ?? '',
-    ].filter((name) => name !== '');
+    const own = [...membersOf(finding).map(({ name }) => name), finding.possibleRename ?? ''].filter((name) => name !== '');
 
     return own.reduce((fix, name) => fix.split(name).join('…'), `${finding.group}|${finding.rule}|${finding.fix ?? ''}`);
 }
@@ -98,12 +89,7 @@ function fixKeyOf(finding: Finding): string {
  * closes in>`, which reads better in words.
  */
 export function partName({ kind, name }: Part): string {
-    const [
-        ,
-        element,
-        from,
-        to,
-    ] = /^(.+)@(.+)>(.+)$/.exec(kind === 'crossing' ? name : '') ?? [];
+    const [, element, from, to] = /^(.+)@(.+)>(.+)$/.exec(kind === 'crossing' ? name : '') ?? [];
 
     return element === undefined ? name : `${element} from ${from} to ${to}`;
 }
@@ -241,10 +227,7 @@ function namesLines(findings: readonly Finding[], group: FindingGroup): NamesLin
 function clusterOf(findings: readonly Finding[]): Cluster {
     const unit = unitOf(findings[0]);
     const byGroup = groupBy(findings, ({ group }) => group);
-    const present = [
-        ...FIX_GROUPS,
-        ...NAME_GROUPS,
-    ].filter((group) => byGroup.has(group));
+    const present = [...FIX_GROUPS, ...NAME_GROUPS].filter((group) => byGroup.has(group));
 
     return {
         unit,

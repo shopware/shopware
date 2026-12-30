@@ -136,10 +136,7 @@ describe('module/sw-order/component/sw-order-line-items-grid/pagination', () => 
 
         await goToPage(wrapper, 2);
 
-        expect(getRowLabels(wrapper)).toEqual([
-            'Item 11',
-            'Item 12',
-        ]);
+        expect(getRowLabels(wrapper)).toEqual(['Item 11', 'Item 12']);
     });
 
     it('shows more items per page when the page size changes', async () => {
@@ -167,12 +164,7 @@ describe('module/sw-order/component/sw-order-line-items-grid/pagination', () => 
         jest.runAllTimers();
         await flushPromises();
 
-        expect(getRowLabels(wrapper)).toEqual([
-            'Item 1',
-            'Item 10',
-            'Item 11',
-            'Item 12',
-        ]);
+        expect(getRowLabels(wrapper)).toEqual(['Item 1', 'Item 10', 'Item 11', 'Item 12']);
 
         jest.useRealTimers();
     });

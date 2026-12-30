@@ -140,14 +140,8 @@ describe('module/sw-cms/page/sw-cms-list/extension-points', () => {
     });
 
     it.each([
-        [
-            'before',
-            0,
-        ],
-        [
-            'after',
-            1,
-        ],
+        ['before', 0],
+        ['after', 1],
     ] as const)(
         'renders an extension item added to the set as default block when it is registered %s another override',
         (_, pluginIndex) => {

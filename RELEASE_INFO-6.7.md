@@ -1134,11 +1134,25 @@ A `translated` block without any listed field is dropped, and listing `translate
 MCP tools in extensions that use the experimental `McpEntityIncludes` trait get the same behaviour by passing the return value of `applyDefaultIncludes()` and each encoded entity to `narrowTranslated()`.
 A tool that only calls `applyDefaultIncludes()` keeps returning the whole `translated` block.
 
+### Store API search suggest computes no listing aggregations with the next major
+
+With the next major, `/store-api/search-suggest` computes the listing aggregations only when the request sends `no-aggregations` with the value `0` or `only-aggregations` with the value `1`.
+A search suggestion does not show them, but every suggest request pays for an aggregation query and for loading the manufacturers and property options of the buckets.
+Aggregations sent in the criteria are still computed.
+Clients that read the listing aggregations from the suggest response can send `no-aggregations` with the value `0` now, which does not change the response in 6.7.
+Clients that do not need them can send `no-aggregations` with the value `1` now to skip them.
+
 ### Product stream preview requires `product:read`
 
 `POST /api/_admin/product-stream-preview/{salesChannelId}` now returns HTTP 403 for users and integrations without the `product:read` privilege.
 Add `product:read` to custom roles that use this route.
 The optional query parameter `ignoreVisibility` lists the products of every sales channel and is `false` by default.
+
+### Unreachable external media URLs return HTTP 400
+
+`POST /api/_action/media/external-link` now returns HTTP 400 with code `CONTENT__MEDIA_CANNOT_OPEN_SOURCE_STREAM_TO_READ` when the external URL redirects, returns an error or is unreachable.
+Before, these requests failed with HTTP 500.
+Send the final URL of the file, because redirects are not followed.
 
 ## App System
 
@@ -1300,6 +1314,13 @@ this.userVerificationService.verify()
 Extensions that render `sw-verify-user-modal` themselves keep working: on an SSO session the modal offers the identity provider instead of the password and emits `verified` after the sign-in.
 New code should request the verification through the service.
 The core pages for users, roles and the profile no longer render the modal in their templates; the Twig blocks that held it stay in place.
+
+### Axios updated to 1.22.0
+
+The Administration `httpClient` uses Axios 1.22.0, which fixes security issues in requests sent with the fetch adapter and in requests with a slash-only `baseURL`.
+Extensions that set default headers per method, such as `httpClient.defaults.headers.post`, must assign a plain object or an `AxiosHeaders` instance.
+An instance of any other class is now sent as a header with that name.
+Request parameters with circular references are rejected with `ERR_BAD_OPTION_VALUE`.
 
 ### Captions for videos in the Media module
 

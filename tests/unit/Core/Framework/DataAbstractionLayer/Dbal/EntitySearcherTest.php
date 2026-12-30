@@ -21,6 +21,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Field\IdField;
 use Shopware\Core\Framework\DataAbstractionLayer\FieldCollection;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Grouping\FieldGrouping;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Sorting\CountSorting;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Sorting\FieldSorting;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
@@ -95,7 +96,7 @@ class EntitySearcherTest extends TestCase
     }
 
     #[DataProvider('notLastPageProvider')]
-    public function testExactTotalCountFallsBackToTheCountQuery(?int $offset, int $limit, int $rows, bool $scored = false, bool $grouped = false, bool $toManyJoin = false, bool $sorted = false): void
+    public function testExactTotalCountFallsBackToTheCountQuery(?int $offset, int $limit, int $rows, bool $scored = false, bool $grouped = false, bool $toManyJoin = false, ?FieldSorting $sorting = null, bool $expectsWindow = false): void
     {
         $statements = [];
         $connection = $this->createMock(Connection::class);
@@ -115,8 +116,8 @@ class EntitySearcherTest extends TestCase
         if ($grouped) {
             $criteria->addGroupField(new FieldGrouping('name'));
         }
-        if ($sorted) {
-            $criteria->addSorting(new FieldSorting('name'));
+        if ($sorting) {
+            $criteria->addSorting($sorting);
         }
 
         $searcher = $this->createSearcher($connection, scored: $scored, toManyJoin: $toManyJoin);
@@ -124,14 +125,14 @@ class EntitySearcherTest extends TestCase
         $result = $searcher->search($this->definition, $criteria, Context::createDefaultContext());
 
         static::assertSame(42, $result->getTotal());
-        static::assertSame($scored || (($grouped || $toManyJoin) && $sorted), str_contains($statements[0], 'COUNT(*) OVER()'));
+        static::assertSame($expectsWindow, str_contains($statements[0], 'COUNT(*) OVER()'));
         static::assertStringStartsWith('SELECT COUNT(*) FROM', $statements[1]);
         static::assertSame($grouped || $toManyJoin, str_ends_with($statements[1], 'ORDER BY NULL) total'));
         static::assertStringNotContainsString('_sort_', $statements[1]);
     }
 
     /**
-     * @return iterable<string, array{0: ?int, 1: int, 2: int, 3?: bool, 4?: bool, 5?: bool, 6?: bool}>
+     * @return iterable<string, array{0: ?int, 1: int, 2: int, 3?: bool, 4?: bool, 5?: bool, 6?: ?FieldSorting, 7?: bool}>
      */
     public static function notLastPageProvider(): iterable
     {
@@ -141,11 +142,14 @@ class EntitySearcherTest extends TestCase
         yield 'full page after some full pages' => [4, 2, 2];
         // An empty page behind an offset says nothing about the total, it can be anything up to that offset.
         yield 'empty page past the end' => [10, 2, 0];
-        yield 'empty page past the end of a scored search' => [10, 2, 0, true];
-        yield 'empty page past the end of a grouped search' => [10, 2, 0, false, true, false, true];
-        yield 'empty page past the end of a search with a to-many join' => [10, 2, 0, false, false, true, true];
+        yield 'empty page past the end of a scored search' => [10, 2, 0, true, false, false, null, true];
+        yield 'empty page past the end of a grouped search' => [10, 2, 0, false, true, false, new FieldSorting('id'), true];
+        yield 'empty page past the end of a search with a to-many join' => [10, 2, 0, false, false, true, new FieldSorting('test_entity.id'), true];
         yield 'full page of a grouped search without a sorting' => [0, 2, 2, false, true];
         yield 'full page of a search with a to-many join without a sorting' => [0, 2, 2, false, false, true];
+        yield 'full page of a grouped search sorted by a field with equal values' => [0, 2, 2, false, true, false, new FieldSorting('name')];
+        yield 'full page of a search with a to-many join sorted by a field with equal values' => [0, 2, 2, false, false, true, new FieldSorting('name')];
+        yield 'full page of a grouped search sorted by the number of ids' => [0, 2, 2, false, true, false, new CountSorting('id')];
     }
 
     /**
@@ -168,7 +172,7 @@ class EntitySearcherTest extends TestCase
             });
 
         $criteria = new Criteria();
-        $criteria->addSorting(new FieldSorting('name'));
+        $criteria->addSorting(new FieldSorting('name'), new FieldSorting('id'));
         $criteria->setLimit(1);
         $criteria->setTotalCountMode(Criteria::TOTAL_COUNT_MODE_EXACT);
         if ($grouped) {

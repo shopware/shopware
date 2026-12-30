@@ -15,6 +15,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Field\VersionField;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\EntitySearcherInterface;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\IdSearchResult;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Sorting\CountSorting;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\NumberRange\DataAbstractionLayer\NumberRangeField;
 
@@ -101,8 +102,7 @@ class EntitySearcher implements EntitySearcherInterface
         }
 
         $countQuery = clone $query;
-        if (($scored || $hasGroupBy)
-            && $query->getOrderByPairs() !== []
+        if (($scored || ($hasGroupBy && $this->hasUniqueSorting($criteria, $definition)))
             && $criteria->getTotalCountMode() === Criteria::TOTAL_COUNT_MODE_EXACT
             && $criteria->getLimit() !== null) {
             $columns = array_keys($fields);
@@ -246,6 +246,17 @@ class EntitySearcher implements EntitySearcherInterface
         $outer->setParameters($query->getParameters(), $query->getParameterTypes());
 
         return $outer;
+    }
+
+    private function hasUniqueSorting(Criteria $criteria, EntityDefinition $definition): bool
+    {
+        foreach ($criteria->getSorting() as $sorting) {
+            if (!$sorting instanceof CountSorting && \in_array($sorting->getField(), ['id', $definition->getEntityName() . '.id'], true)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

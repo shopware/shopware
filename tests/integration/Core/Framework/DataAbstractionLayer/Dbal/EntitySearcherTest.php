@@ -499,7 +499,7 @@ class EntitySearcherTest extends TestCase
         $criteria = new Criteria();
         $criteria->addGroupField(new FieldGrouping('displayGroup'));
         $criteria->addFilter(new EqualsAnyFilter('parentId', [$ids->get('parent-a'), $ids->get('parent-b')]));
-        $criteria->addSorting(new FieldSorting('name', FieldSorting::DESCENDING));
+        $criteria->addSorting(new FieldSorting('name', FieldSorting::DESCENDING), new FieldSorting('id'));
         $criteria->setLimit(1);
         $criteria->setTotalCountMode(Criteria::TOTAL_COUNT_MODE_EXACT);
 
@@ -534,6 +534,48 @@ class EntitySearcherTest extends TestCase
         static::assertSame($withoutTotal->getIds(), $withTotal->getIds());
     }
 
+    #[DataProvider('tiedSortingProvider')]
+    public function testExactTotalCountKeepsTheOrderOfEqualSortValues(bool $grouped): void
+    {
+        $ids = new IdsCollection();
+        $products = [];
+        foreach (range(1, 60) as $i) {
+            $products[] = (new ProductBuilder($ids, 'tied-' . $i))->price(100)->stock(5)
+                ->tag('tied-tag-a')->tag('tied-tag-b')->build();
+        }
+        static::getContainer()->get('product.repository')->create($products, Context::createDefaultContext());
+
+        $criteria = new Criteria();
+        $criteria->addFilter(new EqualsAnyFilter('id', array_values($ids->prefixed('tied-'))));
+        $criteria->addFilter(new ContainsFilter('tags.name', 'tied-tag'));
+        $criteria->addSorting(new FieldSorting('stock'));
+        $criteria->setLimit(10);
+        if ($grouped) {
+            $criteria->addGroupField(new FieldGrouping('displayGroup'));
+        }
+
+        foreach ([0, 10] as $offset) {
+            $criteria->setOffset($offset);
+            $criteria->setTotalCountMode(Criteria::TOTAL_COUNT_MODE_NONE);
+            $withoutTotal = $this->searchProducts($criteria);
+
+            $criteria->setTotalCountMode(Criteria::TOTAL_COUNT_MODE_EXACT);
+            $withTotal = $this->searchProducts($criteria);
+
+            static::assertSame(60, $withTotal->getTotal());
+            static::assertSame($withoutTotal->getIds(), $withTotal->getIds());
+        }
+    }
+
+    /**
+     * @return iterable<string, array{bool}>
+     */
+    public static function tiedSortingProvider(): iterable
+    {
+        yield 'to-many filter' => [false];
+        yield 'to-many filter with a grouping' => [true];
+    }
+
     public function testToManyFilteredExactTotalCountCountsEveryEntity(): void
     {
         $ids = new IdsCollection();
@@ -548,7 +590,7 @@ class EntitySearcherTest extends TestCase
         $criteria = new Criteria();
         $criteria->addFilter(new EqualsAnyFilter('id', array_values($ids->getList(['Alpha', 'Bravo', 'Charlie', 'Delta']))));
         $criteria->addFilter(new ContainsFilter('tags.name', 'window'));
-        $criteria->addSorting(new FieldSorting('name', FieldSorting::ASCENDING, true));
+        $criteria->addSorting(new FieldSorting('name', FieldSorting::ASCENDING, true), new FieldSorting('id'));
         $criteria->setLimit(2);
         $criteria->setTotalCountMode(Criteria::TOTAL_COUNT_MODE_EXACT);
 
@@ -634,7 +676,7 @@ class EntitySearcherTest extends TestCase
 
         $criteria = $this->createScoreRankedCriteria($ids);
         $criteria->addState(Criteria::STATE_SORTING_RANKED_GROUPING);
-        $criteria->addSorting(new FieldSorting('name', FieldSorting::ASCENDING));
+        $criteria->addSorting(new FieldSorting('name', FieldSorting::ASCENDING), new FieldSorting('id'));
         $criteria->setLimit(1);
         $criteria->setOffset(1);
         $criteria->setTotalCountMode(Criteria::TOTAL_COUNT_MODE_EXACT);

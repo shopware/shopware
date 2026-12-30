@@ -56,10 +56,7 @@ const manyAddresses = Array.from({ length: 60 }, (_, index) =>
 );
 
 function addressMatchesSearch(address, searchTerm) {
-    return [
-        address.street,
-        address.city,
-    ].some((value) => value.toLowerCase().includes(searchTerm.toLowerCase()));
+    return [address.street, address.city].some((value) => value.toLowerCase().includes(searchTerm.toLowerCase()));
 }
 
 function createAddressRepository(availableAddresses) {

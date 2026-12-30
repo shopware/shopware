@@ -59,11 +59,7 @@ describe('build/vue-setup-transform template diagnostic locations', () => {
         expect(error.frame).toContain(`5  |      ${markup}`);
     });
 
-    it.each([
-        '<div />',
-        '{{ count }}',
-        'plain text',
-    ])('locates unsupported override content: %s', (markup) => {
+    it.each(['<div />', '{{ count }}', 'plain text'])('locates unsupported override content: %s', (markup) => {
         const source = `<script setup>\nconst count = 0;\nswDefineOverride({ count });\n</script>\n<template>\n${markup}\n</template>`;
         const error = captureTransformError(source, 'sw-content.override.vue');
 

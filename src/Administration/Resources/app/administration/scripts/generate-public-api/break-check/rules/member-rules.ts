@@ -200,10 +200,12 @@ function hostDeprecationsOf(place: Member): Marker[] {
  */
 function enclosingDeprecations({ kind, name }: Pick<Member, 'kind' | 'name'>, facts: UnitFacts): Marker[] {
     return coveringDeprecation(
-        (facts.members[kind].get(name) ?? []).filter(isTemplateMember).map((place) => [
-            ...(place.block === null ? [] : (facts.blocks.get(place.block)?.deprecations ?? [])),
-            ...hostDeprecationsOf(place),
-        ]),
+        (facts.members[kind].get(name) ?? [])
+            .filter(isTemplateMember)
+            .map((place) => [
+                ...(place.block === null ? [] : (facts.blocks.get(place.block)?.deprecations ?? [])),
+                ...hostDeprecationsOf(place),
+            ]),
     );
 }
 

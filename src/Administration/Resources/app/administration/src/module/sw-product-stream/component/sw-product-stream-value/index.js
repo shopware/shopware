@@ -11,13 +11,7 @@ const { Criteria } = Shopware.Data;
 export default {
     template,
 
-    inject: [
-        'repositoryFactory',
-        'conditionDataProviderService',
-        'productCustomFields',
-        'productTypes',
-        'feature',
-    ],
+    inject: ['repositoryFactory', 'conditionDataProviderService', 'productCustomFields', 'productTypes', 'feature'],
 
     emits: ['empty-change', 'type-change', 'boolean-change'],
 

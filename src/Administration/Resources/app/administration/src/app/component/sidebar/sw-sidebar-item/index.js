@@ -71,12 +71,7 @@ export default {
             required: false,
             default: 'info',
             validator(value) {
-                return [
-                    'info',
-                    'warning',
-                    'error',
-                    'success',
-                ].includes(value);
+                return ['info', 'warning', 'error', 'success'].includes(value);
             },
         },
 

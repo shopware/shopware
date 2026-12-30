@@ -65,10 +65,7 @@ describe('core/factory/async-component.factory.ts - native extension points in T
     });
 
     describe('v-if chains split by an extension point', () => {
-        const branches = [
-            '.on',
-            '.off',
-        ];
+        const branches = ['.on', '.off'];
 
         async function mountChain(componentName, blocks) {
             registerNativeExtensionTargets({ component: componentName, blocks });
@@ -87,24 +84,9 @@ describe('core/factory/async-component.factory.ts - native extension points in T
         }
 
         it.each([
-            [
-                'the v-if block',
-                'nep-chain-if',
-                ['nep_chain_if'],
-            ],
-            [
-                'the v-else block',
-                'nep-chain-else',
-                ['nep_chain_else'],
-            ],
-            [
-                'each block',
-                'nep-chain-both',
-                [
-                    'nep_chain_if',
-                    'nep_chain_else',
-                ],
-            ],
+            ['the v-if block', 'nep-chain-if', ['nep_chain_if']],
+            ['the v-else block', 'nep-chain-else', ['nep_chain_else']],
+            ['each block', 'nep-chain-both', ['nep_chain_if', 'nep_chain_else']],
         ])('renders exactly one branch and follows the condition when %s is the target', async (_label, name, blocks) => {
             const wrapper = await mountChain(name, blocks);
 

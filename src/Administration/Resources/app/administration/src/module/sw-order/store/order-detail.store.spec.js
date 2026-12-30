@@ -142,10 +142,7 @@ describe('src/module/sw-order/state/order-detail.store', () => {
         state.setOrderAddressIds(firstShipmentSelection);
         state.setOrderAddressIds(secondShipmentSelection);
 
-        expect(state.orderAddressIds).toEqual([
-            firstShipmentSelection,
-            secondShipmentSelection,
-        ]);
+        expect(state.orderAddressIds).toEqual([firstShipmentSelection, secondShipmentSelection]);
 
         state.setOrderAddressIds({ ...secondShipmentSelection, customerAddressId: 'order-address' });
 
@@ -180,13 +177,7 @@ describe('src/module/sw-order/state/order-detail.store', () => {
             const get = jest.fn(() => Promise.resolve(customer));
             mockCustomerRepository(get);
 
-            const [
-                billing,
-                shipping,
-            ] = await Promise.all([
-                state.loadCustomer(customerId),
-                state.loadCustomer(customerId),
-            ]);
+            const [billing, shipping] = await Promise.all([state.loadCustomer(customerId), state.loadCustomer(customerId)]);
 
             expect(get).toHaveBeenCalledTimes(1);
             expect(billing).toBe(shipping);

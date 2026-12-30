@@ -116,9 +116,7 @@ class McpToolPrivilegeEnforcer
     private function withDefaults(string $toolName, array $arguments): array
     {
         foreach ($this->argumentDefaults[$toolName] ?? [] as $name => $default) {
-            if (!isset($arguments[$name])) {
-                $arguments[$name] = $default;
-            }
+            $arguments[$name] ??= $default;
         }
 
         return $arguments;

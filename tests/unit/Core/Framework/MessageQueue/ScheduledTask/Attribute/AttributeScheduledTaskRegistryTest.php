@@ -117,7 +117,7 @@ class AttributeScheduledTaskRegistryTest extends TestCase
             new ParameterBag(),
         );
 
-        $this->expectExceptionObject(MessageQueueException::unknownAttributeScheduledTask(InvokableTask::class));
+        $this->expectExceptionObject(MessageQueueException::scheduledTaskMethodNotCallable(InvokableTask::class, 'missing'));
 
         $registry->run(InvokableTask::class);
     }

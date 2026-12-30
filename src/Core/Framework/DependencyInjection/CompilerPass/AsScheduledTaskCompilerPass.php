@@ -31,7 +31,7 @@ class AsScheduledTaskCompilerPass implements CompilerPassInterface
 
         $tasks = [];
         $services = [];
-        $names = [];
+        $names = $this->getTaskNamesOfScheduledTaskClasses($container);
 
         foreach (array_keys($container->findTaggedServiceIds(self::TAG)) as $serviceId) {
             $class = $container->getParameterBag()->resolveValue($container->findDefinition($serviceId)->getClass() ?? $serviceId);
@@ -73,5 +73,26 @@ class AsScheduledTaskCompilerPass implements CompilerPassInterface
         $container->getDefinition(AttributeScheduledTaskRegistry::class)
             ->setArgument(0, $tasks)
             ->setArgument(1, ServiceLocatorTagPass::register($container, $services));
+    }
+
+    /**
+     * Run-single, deactivation and interval overrides address a task by its name,
+     * so an attribute task must not reuse the name of a {@see ScheduledTask} class either.
+     *
+     * @return array<string, string> the service ids, indexed by the task name
+     */
+    private function getTaskNamesOfScheduledTaskClasses(ContainerBuilder $container): array
+    {
+        $names = [];
+
+        foreach (array_keys($container->findTaggedServiceIds('shopware.scheduled.task')) as $serviceId) {
+            $class = $container->getParameterBag()->resolveValue($container->findDefinition($serviceId)->getClass() ?? $serviceId);
+
+            if (\is_string($class) && is_subclass_of($class, ScheduledTask::class)) {
+                $names[$class::getTaskName()] = $serviceId;
+            }
+        }
+
+        return $names;
     }
 }

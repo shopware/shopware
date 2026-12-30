@@ -74,7 +74,12 @@ final class ExampleCleanupTask
 Autoconfigured services are picked up automatically, other services need the `shopware.as_scheduled_task` tag.
 Use `rescheduleOnFailure: true` to log and reschedule a failed run, and `method` to call a method other than `__invoke()`.
 Implement `ConditionalScheduledTask::shouldRun()` to skip the task depending on container parameters.
-The task is stored in `scheduled_task` under the class of the service, so converting an existing task to the attribute registers it as a new task with the default interval.
+The task is stored in `scheduled_task` under the class of the service.
+Converting an existing task to the attribute registers it as a new task, which resets a customized `run_interval` and an `inactive` status.
+Update `scheduled_task_class` of the existing row in a migration to keep them.
+All attribute tasks are dispatched as the same message class, so `shopware.messenger.routing_overwrite` and `framework.messenger.routing` can't route a single attribute task to another transport.
+`ScheduledTaskEntity::getScheduledTaskClass()` returns the service class for these tasks, which does not extend `ScheduledTask`.
+Check the class with `is_a($class, ScheduledTask::class, true)` before you instantiate it.
 Implement `DynamicallyScheduledTask::getNextExecutionTime()` to compute the next execution time yourself, the counterpart of `DynamicallyScheduledTaskHandler`.
 
 ### MCP write results report the operation of every record

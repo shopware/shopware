@@ -22,6 +22,7 @@ class MessageQueueException extends HttpException
     public const NOT_FOUND_CODE = 'FRAMEWORK__SCHEDULED_TASK_NOT_FOUND';
     public const SCHEDULED_TASK_NOT_IMPLEMENTING_INTERFACE = 'FRAMEWORK__SCHEDULED_TASK_NOT_IMPLEMENTING_INTERFACE';
     public const SCHEDULED_TASK_EXECUTOR_NOT_SET = 'FRAMEWORK__SCHEDULED_TASK_EXECUTOR_NOT_SET';
+    final public const SCHEDULED_TASK_METHOD_NOT_CALLABLE = 'FRAMEWORK__SCHEDULED_TASK_METHOD_NOT_CALLABLE';
     final public const UNKNOWN_ATTRIBUTE_SCHEDULED_TASK = 'FRAMEWORK__UNKNOWN_ATTRIBUTE_SCHEDULED_TASK';
 
     public static function validReceiverNameNotProvided(): self
@@ -139,6 +140,16 @@ class MessageQueueException extends HttpException
             self::UNKNOWN_ATTRIBUTE_SCHEDULED_TASK,
             'The class "{{ class }}" is not registered as scheduled task with the #[AsScheduledTask] attribute.',
             ['class' => $class]
+        );
+    }
+
+    public static function scheduledTaskMethodNotCallable(string $class, string $method): self
+    {
+        return new self(
+            Response::HTTP_INTERNAL_SERVER_ERROR,
+            self::SCHEDULED_TASK_METHOD_NOT_CALLABLE,
+            'The method "{{ method }}" of the scheduled task "{{ class }}" is not callable.',
+            ['class' => $class, 'method' => $method]
         );
     }
 

@@ -76,10 +76,11 @@ class AttributeScheduledTaskRegistry
 
     public function run(string $taskClass): void
     {
-        $callable = [$this->locator->get($taskClass), $this->get($taskClass)['method']];
+        $method = $this->get($taskClass)['method'];
+        $callable = [$this->locator->get($taskClass), $method];
 
         if (!\is_callable($callable)) {
-            throw MessageQueueException::unknownAttributeScheduledTask($taskClass);
+            throw MessageQueueException::scheduledTaskMethodNotCallable($taskClass, $method);
         }
 
         $callable();

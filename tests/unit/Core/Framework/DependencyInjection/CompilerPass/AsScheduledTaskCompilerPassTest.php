@@ -123,6 +123,16 @@ class AsScheduledTaskCompilerPassTest extends TestCase
         (new AsScheduledTaskCompilerPass())->process($this->container);
     }
 
+    public function testNameOfAScheduledTaskClassCanNotBeReused(): void
+    {
+        $this->container->register(TaskClassWithInvokableName::class, TaskClassWithInvokableName::class)->addTag('shopware.scheduled.task');
+        $this->registerTask(InvokableTask::class);
+
+        $this->expectExceptionObject(DependencyInjectionException::duplicateScheduledTaskName('test.invokable', TaskClassWithInvokableName::class, InvokableTask::class));
+
+        (new AsScheduledTaskCompilerPass())->process($this->container);
+    }
+
     /**
      * @param class-string $class
      */
@@ -177,5 +187,21 @@ class TaskWithDuplicateName
 {
     public function __invoke(): void
     {
+    }
+}
+
+/**
+ * @internal
+ */
+class TaskClassWithInvokableName extends ScheduledTask
+{
+    public static function getTaskName(): string
+    {
+        return 'test.invokable';
+    }
+
+    public static function getDefaultInterval(): int
+    {
+        return 60;
     }
 }

@@ -12,6 +12,7 @@ use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\QueueTestBehaviour;
 use Shopware\Core\Framework\Util\Hasher;
 use Symfony\Component\Mailer\Transport\TransportInterface;
+use Symfony\Component\Mailer\Transport\Transports;
 use Symfony\Component\Mime\Email;
 
 /**
@@ -39,7 +40,7 @@ class EmailSenderTest extends TestCase
         KernelLifecycleManager::ensureKernelShutdown();
         $container = static::getContainer();
         $transport = $this->createMock(TransportInterface::class);
-        $container->set('mailer.transports', $transport);
+        $container->set('mailer.transports', new Transports(['main' => $transport]));
         $mailFactory = $container->get(MailFactory::class);
         static::assertInstanceOf(MailFactory::class, $mailFactory);
         $filesystem = $container->get('shopware.filesystem.private');

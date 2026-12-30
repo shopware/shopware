@@ -133,6 +133,9 @@ class TestSessionStorage implements SessionStorageInterface
 
     public function getMetadataBag(): MetadataBag
     {
-        return new MetadataBag();
+        $metadataBag = new MetadataBag();
+        $metadataBag->stampNew();
+
+        return $metadataBag;
     }
 }

@@ -130,7 +130,7 @@ class MySQLInvalidatorStorageTest extends TestCase
         $storage = new MySQLInvalidatorStorage(
             $this->connection,
             $this->logger,
-            fn () => $this->connection->insert('invalidation_tags', ['id' => Uuid::fromHexToBytes('0190000000007000800000000000000b'), 'tag' => 'tag2']),
+            fn (): int|string => $this->connection->insert('invalidation_tags', ['id' => Uuid::fromHexToBytes('0190000000007000800000000000000b'), 'tag' => 'tag2']),
         );
 
         $this->connection->insert('invalidation_tags', ['id' => Uuid::fromHexToBytes('0190000000007000800000000000000a'), 'tag' => 'tag1']);

@@ -23,28 +23,19 @@ class CsvReaderTest extends TestCase
     private const BOM_UTF8 = "\xEF\xBB\xBF";
 
     /**
-     * @var list<array{process: resource, stdout: resource, stderr: resource}>
+     * @var list<resource>
      */
-    private array $openProcesses = [];
+    private array $openStreams = [];
 
     protected function tearDown(): void
     {
-        foreach ($this->openProcesses as ['process' => $process, 'stdout' => $stdout, 'stderr' => $stderr]) {
-            if (\is_resource($stdout)) {
-                fclose($stdout);
-            }
-
-            if (\is_resource($stderr)) {
-                stream_get_contents($stderr);
-                fclose($stderr);
-            }
-
-            if (\is_resource($process)) {
-                proc_close($process);
+        foreach ($this->openStreams as $stream) {
+            if (\is_resource($stream)) {
+                fclose($stream);
             }
         }
 
-        $this->openProcesses = [];
+        $this->openStreams = [];
 
         parent::tearDown();
     }
@@ -377,34 +368,40 @@ class CsvReaderTest extends TestCase
      */
     private function openNonSeekableStream(string $content)
     {
-        $command = \sprintf(
-            'fwrite(STDOUT, base64_decode(%s));',
-            var_export(base64_encode($content), true)
-        );
-        $process = proc_open(
-            [\PHP_BINARY, '-r', $command],
-            [
-                1 => ['pipe', 'w'],
-                2 => ['pipe', 'w'],
-            ],
-            $pipes
-        );
+        $server = stream_socket_server('tcp://127.0.0.1:0', $errno, $errstr);
+        static::assertIsResource($server, \sprintf('Failed to create loopback server: %s (%d)', (string) $errstr, (int) $errno));
 
-        static::assertIsResource($process);
-        static::assertIsArray($pipes);
+        $accepted = false;
+        try {
+            $address = stream_socket_get_name($server, false);
+            static::assertIsString($address);
 
-        $resource = $pipes[1] ?? null;
-        static::assertIsResource($resource);
-        static::assertArrayHasKey(2, $pipes);
-        static::assertIsResource($pipes[2]);
-        static::assertFalse(stream_get_meta_data($resource)['seekable']);
+            $client = stream_socket_client('tcp://' . $address, $errno, $errstr, 5);
+            static::assertIsResource($client, \sprintf('Failed to connect to loopback server: %s (%d)', (string) $errstr, (int) $errno));
+            $this->openStreams[] = $client;
 
-        $this->openProcesses[] = [
-            'process' => $process,
-            'stdout' => $resource,
-            'stderr' => $pipes[2],
-        ];
+            $accepted = stream_socket_accept($server, 5);
+            static::assertIsResource($accepted);
 
-        return $resource;
+            // Assumes the test payload fits into OS loopback TCP buffers before the client reads it.
+            $totalLength = \strlen($content);
+            $written = 0;
+            while ($written < $totalLength) {
+                $chunk = fwrite($accepted, substr($content, $written));
+                static::assertIsInt($chunk);
+                static::assertGreaterThan(0, $chunk);
+                $written += $chunk;
+            }
+        } finally {
+            if (\is_resource($accepted)) {
+                fclose($accepted);
+            }
+
+            fclose($server);
+        }
+
+        static::assertFalse(stream_get_meta_data($client)['seekable']);
+
+        return $client;
     }
 }

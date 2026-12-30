@@ -462,8 +462,11 @@ class ProductStreamUpdaterTest extends TestCase
             ->withAnyParameters()
             ->willReturnCallback(static fn (callable $operation) => $operation());
 
-        $firstPage = array_map(static fn (): string => Uuid::randomHex(), range(1, $pageSize));
-        $allMatches = [...$firstPage, Uuid::randomHex()];
+        $firstPage = [];
+        for ($i = 1; $i <= $pageSize; ++$i) {
+            $firstPage[] = \sprintf('%032x', $i);
+        }
+        $allMatches = [...$firstPage, \sprintf('%032x', $pageSize + 1)];
 
         $definition = new ProductDefinition();
         $repository = StaticEntityRepository::of(ProductCollection::class, [

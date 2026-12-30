@@ -461,7 +461,8 @@ abstract class AbstractImportExportTestCase extends TestCase
         ?string $profileId = null,
         bool $dryRun = false,
         bool $absolutePath = false,
-        bool $useBatchImport = false
+        bool $useBatchImport = false,
+        int $batchSize = 5
     ): Progress {
         $factory = static::getContainer()->get(ImportExportFactory::class);
 
@@ -484,7 +485,7 @@ abstract class AbstractImportExportTestCase extends TestCase
         $progress = new Progress($logEntity->getId(), Progress::STATE_PROGRESS, 0, null);
         do {
             $progress = $importExportService->getProgress($logEntity->getId(), $progress->getOffset());
-            $importExport = $factory->create($logEntity->getId(), 5, 5, $useBatchImport);
+            $importExport = $factory->create($logEntity->getId(), $batchSize, $batchSize, $useBatchImport);
             $progress = $importExport->import($context, $progress->getOffset());
         } while (!$progress->isFinished());
 

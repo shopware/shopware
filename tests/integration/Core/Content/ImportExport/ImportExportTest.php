@@ -461,22 +461,22 @@ class ImportExportTest extends AbstractImportExportTestCase
         static::assertStringEqualsFile(__DIR__ . '/fixtures/advanced_prices.csv', $csv);
     }
 
-    public function importCategoryCsv(): void
+    public function importCategoryCsv(bool $useBatchImport = false, int $batchSize = 5): void
     {
         $context = Context::createDefaultContext();
         $context->addState(EntityIndexerRegistry::DISABLE_INDEXING);
 
-        $progress = $this->import($context, CategoryDefinition::ENTITY_NAME, '/fixtures/categories.csv', 'categories.csv');
+        $progress = $this->import($context, CategoryDefinition::ENTITY_NAME, '/fixtures/categories.csv', 'categories.csv', useBatchImport: $useBatchImport, batchSize: $batchSize);
 
         static::assertImportExportSucceeded($progress, $this->getInvalidLogContent($progress->getInvalidRecordsLogId()));
     }
 
-    public function importPropertyCsv(): void
+    public function importPropertyCsv(bool $useBatchImport = false, int $batchSize = 5): void
     {
         $context = Context::createDefaultContext();
         $context->addState(EntityIndexerRegistry::DISABLE_INDEXING);
 
-        $progress = $this->import($context, PropertyGroupOptionDefinition::ENTITY_NAME, '/fixtures/properties.csv', 'properties.csv');
+        $progress = $this->import($context, PropertyGroupOptionDefinition::ENTITY_NAME, '/fixtures/properties.csv', 'properties.csv', useBatchImport: $useBatchImport, batchSize: $batchSize);
 
         static::assertImportExportSucceeded($progress, $this->getInvalidLogContent($progress->getInvalidRecordsLogId()));
     }
@@ -523,7 +523,9 @@ class ImportExportTest extends AbstractImportExportTestCase
             PropertyGroupOptionDefinition::ENTITY_NAME,
             '/fixtures/properties_with_empty_names.csv',
             'properties.csv',
-            $clonedPropertyProfile->getId()
+            $clonedPropertyProfile->getId(),
+            useBatchImport: true,
+            batchSize: 250
         );
 
         // import should succeed even if required names are empty (they will be replaced by default values)
@@ -562,7 +564,9 @@ class ImportExportTest extends AbstractImportExportTestCase
             PropertyGroupOptionDefinition::ENTITY_NAME,
             '/fixtures/properties.csv',
             'properties.csv',
-            $clonedPropertyProfile->getId()
+            $clonedPropertyProfile->getId(),
+            useBatchImport: true,
+            batchSize: 250
         );
 
         // import should fail even if all system required fields are set,
@@ -584,14 +588,14 @@ class ImportExportTest extends AbstractImportExportTestCase
         $context = Context::createDefaultContext();
         $context->addState(EntityIndexerRegistry::DISABLE_INDEXING);
 
-        $this->importCategoryCsv();
-        $this->importPropertyCsv();
+        $this->importCategoryCsv(useBatchImport: true, batchSize: 250);
+        $this->importPropertyCsv(useBatchImport: true, batchSize: 250);
         $this->importPropertyCsvWithoutIds();
 
         $this->importPropertyWithDefaultsCsv();
         $this->importPropertyWithUserRequiredCsv();
 
-        $progress = $this->import($context, ProductDefinition::ENTITY_NAME, '/fixtures/products.csv', 'products.csv');
+        $progress = $this->import($context, ProductDefinition::ENTITY_NAME, '/fixtures/products.csv', 'products.csv', batchSize: 250);
 
         static::assertImportExportSucceeded($progress, $this->getInvalidLogContent($progress->getInvalidRecordsLogId()));
 
@@ -1899,8 +1903,8 @@ SWTEST;1;' . $productName . ';9.35;10;0c17372fe6aa46059a97fc28b40f46c4;7;7%%;%s'
 
     public function testImportProductsWithUpdateByMapping(): void
     {
-        $this->importCategoryCsv();
-        $this->importPropertyCsv();
+        $this->importCategoryCsv(useBatchImport: true, batchSize: 250);
+        $this->importPropertyCsv(useBatchImport: true, batchSize: 250);
 
         $context = Context::createDefaultContext();
         $context->addState(EntityIndexerRegistry::DISABLE_INDEXING);

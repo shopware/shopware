@@ -49,7 +49,7 @@ describe('src/app/asyncComponent/media/sw-media-preview-v2', () => {
         );
     };
 
-    it('should render broken icon when file type is unknown', async () => {
+    it.deprecated('v6.8.0.0')('should render broken icon when file type is unknown', async () => {
         const wrapper = await createWrapper();
         await wrapper.setProps({
             mediaIsPrivate: false,
@@ -67,7 +67,7 @@ describe('src/app/asyncComponent/media/sw-media-preview-v2', () => {
         );
     });
 
-    it('should render normal icon when image preview failed and media is private', async () => {
+    it.deprecated('v6.8.0.0')('should render normal icon when image preview failed and media is private', async () => {
         const wrapper = await createWrapper();
         await wrapper.setProps({
             mediaIsPrivate: true,
@@ -119,7 +119,7 @@ describe('src/app/asyncComponent/media/sw-media-preview-v2', () => {
         expect(wrapper.find('.sw-media-preview-v2__locked-icon').exists()).toBe(false);
     });
 
-    it('should render correct icon for all defined file types', async () => {
+    it.deprecated('v6.8.0.0')('should render correct icon for all defined file types', async () => {
         const fileTypes = {
             'application/adobe.illustrator': 'icons-multicolor-file-thumbnail-ai',
             'application/illustrator': 'icons-multicolor-file-thumbnail-ai',

@@ -86,6 +86,19 @@ $sw-media-preview-v2-play-icon-circle-size: 42px;
         padding: 0;
     }
 
+    // The icon takes its size from the `size` of `mt-file-icon`, which the preview picks for its own size.
+    .sw-media-preview-v2__file-icon {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        display: flex;
+
+        &.is--above-player {
+            top: 40%;
+        }
+    }
+
     .sw-media-preview-v2__locked-icon {
         position: absolute;
         top: 2px;
@@ -95,8 +108,8 @@ $sw-media-preview-v2-play-icon-circle-size: 42px;
 
     .sw-media-preview-v2__warning-icon {
         position: absolute;
-        bottom: 2px;
-        left: 2px;
+        bottom: var(--scale-size-8);
+        left: var(--scale-size-8);
         z-index: $sw-media-preview-v2-locked-icon-z-index;
     }
 

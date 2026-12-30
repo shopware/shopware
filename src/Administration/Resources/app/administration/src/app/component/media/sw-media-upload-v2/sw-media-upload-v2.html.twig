@@ -169,7 +169,6 @@
                         v-if="showPreview && !showFileIcon && (source || preview)"
                         class="sw-media-upload-v2__preview"
                         :source="source || preview"
-                        hide-play-button
                         @media-preview-load-error="videoPreviewFailed = true"
                     />
                     {% endblock %}

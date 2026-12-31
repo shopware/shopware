@@ -4,7 +4,7 @@
 
 import { config, enableAutoUnmount } from '@vue/test-utils';
 
-import '@testing-library/jest-dom';
+import registerLazyJestDomMatchers from '../_helper_/lazy-jest-dom';
 
 import VirtualCallStackPlugin from 'src/app/plugin/virtual-call-stack.plugin';
 import MeteorSdkDataPlugin from 'src/app/plugin/meteor-sdk-data.plugin';
@@ -87,6 +87,7 @@ if (Object.keys(FeatureMock.getAll()).length === 0) {
 }
 
 setDefaultActiveFeatureFlags([...global.activeFeatureFlags]);
+registerLazyJestDomMatchers();
 
 // initialize the Stores
 import '../../src/module/sw-cms/store/cms-page.store';

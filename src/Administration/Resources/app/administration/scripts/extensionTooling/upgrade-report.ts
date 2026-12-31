@@ -104,16 +104,30 @@ function renderExtension(extension: ExtensionUpgrade, write: boolean): string[] 
     return lines;
 }
 
+/** Quotes a value for a POSIX shell when it holds more than path characters, e.g. a folder name with a space. */
+function shellValue(value: string): string {
+    return /^[\w./:@,+-]+$/.test(value) ? value : `'${value.replace(/'/g, "'\\''")}'`;
+}
+
 function commandArguments(result: UpgradeExtensionsResult, names: string[], write: boolean): string {
+    const selection =
+        result.extensionPaths.length > 0
+            ? result.extensionPaths.map((extensionPath) => `--extension=${shellValue(extensionPath)}`)
+            : [`--only=${names.join(',')}`];
+
     return [
-        `--only=${names.join(',')}`,
+        ...selection,
         `--target=${result.target}`,
         ...(result.optIns.length > 0 ? [`--with=${result.optIns.join(',')}`] : []),
         ...(write ? ['--write'] : []),
     ].join(' ');
 }
 
-export function renderUpgradeReport(result: UpgradeExtensionsResult, commands: ToolingCommands): string {
+/**
+ * `commands` is absent for a run outside a shop (`--extension` without a project root): no composer script or
+ * bin/console command exists there, so the hints only name the options.
+ */
+export function renderUpgradeReport(result: UpgradeExtensionsResult, commands?: ToolingCommands): string {
     const mode = result.write ? 'writing' : 'dry run';
     const lines = [colors.dim(`Administration codemods · target ${result.target} · ${mode}`), ''];
 
@@ -156,7 +170,11 @@ export function renderUpgradeReport(result: UpgradeExtensionsResult, commands: T
     if (!result.write) {
         lines.push(
             colors.cyan('Dry run, nothing was written.'),
-            colors.dim(`Apply with: ${commands.upgrade} -- ${commandArguments(result, names, true)}`),
+            colors.dim(
+                commands
+                    ? `Apply with: ${commands.upgrade} -- ${commandArguments(result, names, true)}`
+                    : 'Apply with: the same command plus --write',
+            ),
         );
 
         return lines.join('\n');
@@ -178,7 +196,10 @@ export function renderUpgradeReport(result: UpgradeExtensionsResult, commands: T
         lines.push(colors.dim('In each extension folder, undo them with: git checkout . && git clean -f'));
     }
 
-    lines.push(colors.dim(`Next: ${commands.check} -- --only=${names.join(',')}`));
+    // The check command finds extensions through var/plugins.json only, so it cannot follow a run via --extension.
+    if (commands && result.extensionPaths.length === 0) {
+        lines.push(colors.dim(`Next: ${commands.check} -- --only=${names.join(',')}`));
+    }
 
     return lines.join('\n');
 }

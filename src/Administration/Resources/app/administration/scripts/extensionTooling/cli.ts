@@ -19,6 +19,8 @@ interface FlagSpec {
     value?: 'required';
     /** Placeholder rendered in help and errors, e.g. "<Extension>:<dir>". */
     valueName?: string;
+    /** A value flag that may be given more than once; its values land in `lists`, not `values`. */
+    repeatable?: true;
     description: string;
 }
 
@@ -32,6 +34,8 @@ export interface CommandSpec {
 interface ParsedArgs {
     /** Values of `--name=value` options, keyed by flag name including dashes. */
     values: Record<string, string | undefined>;
+    /** Every value of a repeatable option, in the given order, keyed by flag name including dashes. */
+    lists: Record<string, string[] | undefined>;
     /** Boolean flags that were present, by flag name including dashes. */
     flags: Set<string>;
     help: boolean;
@@ -44,7 +48,7 @@ export function parseCli(argv: string[], spec: CommandSpec): ParsedArgs {
     // Help wins over everything else: a user asking for help must get it even
     // when the rest of the invocation would not validate.
     if (argv.includes('--help') || argv.includes('-h')) {
-        return { values: {}, flags: new Set(), help: true };
+        return { values: {}, lists: {}, flags: new Set(), help: true };
     }
 
     let parsed;
@@ -55,7 +59,10 @@ export function parseCli(argv: string[], spec: CommandSpec): ParsedArgs {
             options: Object.fromEntries(
                 spec.flags.map((flag) => [
                     flag.name.replace(/^--/, ''),
-                    { type: flag.value === 'required' ? ('string' as const) : ('boolean' as const) },
+                    {
+                        type: flag.value === 'required' ? ('string' as const) : ('boolean' as const),
+                        multiple: flag.repeatable === true,
+                    },
                 ]),
             ),
             strict: true,
@@ -73,6 +80,7 @@ export function parseCli(argv: string[], spec: CommandSpec): ParsedArgs {
     }
 
     const values: Record<string, string | undefined> = {};
+    const lists: Record<string, string[] | undefined> = {};
     const flags = new Set<string>();
 
     for (const flag of spec.flags) {
@@ -88,16 +96,22 @@ export function parseCli(argv: string[], spec: CommandSpec): ParsedArgs {
             continue;
         }
 
+        const given = Array.isArray(value) ? value : [value];
+
         // parseArgs accepts `--name=` as an empty string; the flags that take a
         // value are never meaningful without one.
-        if (value === '') {
+        if (given.some((entry) => entry === '')) {
             throw new CliUsageError(`${flag.name} requires a value: ${optionLabel(flag)}`);
         }
 
-        values[flag.name] = value;
+        if (flag.repeatable) {
+            lists[flag.name] = given.filter((entry): entry is string => typeof entry === 'string');
+        } else if (typeof value === 'string') {
+            values[flag.name] = value;
+        }
     }
 
-    return { values, flags, help: false };
+    return { values, lists, flags, help: false };
 }
 
 function optionLabel(flag: FlagSpec): string {

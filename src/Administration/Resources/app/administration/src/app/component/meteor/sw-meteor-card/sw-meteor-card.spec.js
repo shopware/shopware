@@ -31,6 +31,11 @@ function createMtTabsStub() {
                 type: String,
                 required: true,
             },
+            small: {
+                type: Boolean,
+                required: false,
+                default: undefined,
+            },
         },
         template: '<div class="mt-tabs"></div>',
     };
@@ -278,6 +283,7 @@ describe('src/app/component/meteor/sw-meteor-card', () => {
 
         expect(tabs.exists()).toBe(true);
         expect(tabs.props('positionIdentifier')).toBe('sw-meteor-card');
+        expect(tabs.props('small')).toBe(false);
         expect(tabs.props('defaultItem')).toBe('tab1');
         expect(tabs.props('items')).toEqual([
             {

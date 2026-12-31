@@ -65,6 +65,11 @@ async function createWrapper(slotsData = {}, { routeName = undefined } = {}) {
                             type: String,
                             required: true,
                         },
+                        small: {
+                            type: Boolean,
+                            required: false,
+                            default: undefined,
+                        },
                     },
                     template: '<div class="mt-tabs"></div>',
                 },
@@ -260,6 +265,7 @@ describe('src/app/component/meteor/sw-meteor-page', () => {
         const tabs = wrapper.findComponent({ name: 'mt-tabs' });
         expect(tabs.exists()).toBe(true);
         expect(tabs.props('positionIdentifier')).toBe('sw-meteor-page');
+        expect(tabs.props('small')).toBe(false);
         expect(tabs.props('defaultItem')).toBe('tab.two');
 
         const items = tabs.props('items');

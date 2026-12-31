@@ -262,7 +262,7 @@ class WebhookManager implements ResetInterface
 
     /**
      * @return array{
-     *     data: array{payload: array<string, mixed>, event: string},
+     *     data: array{payload: array<mixed>, event: string},
      *     source: array{url: string, eventId: string, action?: string}
      * }|array<string, mixed>
      */
@@ -302,7 +302,7 @@ class WebhookManager implements ResetInterface
     /**
      * @param array<string, mixed> $payload
      *
-     * @return array<string, mixed>
+     * @return array<mixed>
      */
     private function filterPayloadByLiveVersion(array $payload, Webhook $webhook, Hookable $event): array
     {
@@ -310,9 +310,13 @@ class WebhookManager implements ResetInterface
             return $payload;
         }
 
-        return array_filter($payload, static function (array $writeResult): bool {
-            return isset($writeResult['versionId']) && $writeResult['versionId'] === Defaults::LIVE_VERSION;
+        // only write results of entities without versions have no version id, the live version setting does not affect them
+        $livePayload = array_filter($payload, static function (array $writeResult): bool {
+            return !isset($writeResult['versionId']) || $writeResult['versionId'] === Defaults::LIVE_VERSION;
         });
+
+        // the payload is sent as a JSON list, also when an entry in front was removed
+        return array_values($livePayload);
     }
 
     /**

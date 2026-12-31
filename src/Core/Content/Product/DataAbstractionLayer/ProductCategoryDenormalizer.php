@@ -59,12 +59,12 @@ class ProductCategoryDenormalizer
 
         // One transaction: until the new rows are inserted, other connections would see these products without
         // categories, and e.g. ProductStreamUpdater::updateProducts() would drop them from category based streams
-        RetryableTransaction::retryable($this->connection, function () use ($categories, $changes, $versionId): void {
+        RetryableTransaction::retryable($this->connection, function () use ($ids, $context, $changes, $versionId): void {
             $storedColumns = $this->lockProducts(array_keys($changes), $versionId);
 
             $this->write(
                 $this->diff(
-                    array_intersect_key($categories, $storedColumns),
+                    array_intersect_key($this->fetchMapping($ids, $context), $storedColumns),
                     $storedColumns,
                     $this->fetchStoredTrees(array_keys($storedColumns), $versionId)
                 ),
@@ -119,8 +119,8 @@ class ProductCategoryDenormalizer
         $updates = new MultiUpdateQueryQueue($this->connection, 'product', chunkSize: $this->indexingBatchSize);
         $deletes = [];
 
-        foreach ($changes as $productId => $change) {
-            $productId = Uuid::fromHexToBytes((string) $productId);
+        foreach ($changes as $hexProductId => $change) {
+            $productId = Uuid::fromHexToBytes((string) $hexProductId);
 
             $updates->addUpdate($productId, ['category_tree' => $change['tree']]);
 
@@ -134,7 +134,7 @@ class ProductCategoryDenormalizer
             }
 
             foreach ($change['deleted'] as $id) {
-                $deletes[] = ['product_id' => $productId, 'category_id' => Uuid::fromHexToBytes($id)];
+                $deletes[] = [(string) $hexProductId, $id];
             }
         }
 
@@ -182,8 +182,8 @@ class ProductCategoryDenormalizer
         }
 
         $rows = $this->connection->fetchAllAssociative(
-            'SELECT LOWER(HEX(product_id)), LOWER(HEX(category_id)) as category_id FROM product_category_tree WHERE product_id IN (:ids) AND product_version_id = :version',
-            ['ids' => Uuid::fromHexToBytesList(array_map(strval(...), $productIds)), 'version' => $versionId],
+            'SELECT LOWER(HEX(product_id)), LOWER(HEX(category_id)) as category_id FROM product_category_tree WHERE product_id IN (:ids) AND product_version_id = :version AND category_version_id = :live',
+            ['ids' => Uuid::fromHexToBytesList(array_map(strval(...), $productIds)), 'version' => $versionId, 'live' => Uuid::fromHexToBytes(Defaults::LIVE_VERSION)],
             ['ids' => ArrayParameterType::BINARY]
         );
 
@@ -223,33 +223,20 @@ class ProductCategoryDenormalizer
     }
 
     /**
-     * `category_version_id` is intentionally not constrained: the inserts always write the live
-     * category version, so matching it against `$versionId` would never delete anything in a non
-     * live version context.
+     * The rows always reference the live category version, also in a non live version context.
      *
-     * @param list<array{product_id: string, category_id: string}> $deletes
+     * @param list<array{string, string}> $deletes
      */
     private function deleteTree(array $deletes, string $versionId): void
     {
-        if ($deletes === []) {
-            return;
-        }
-
         foreach (array_chunk($deletes, 250) as $chunk) {
-            // one placeholder pair per row to delete, so the whole chunk is a single statement
-            $tuples = implode(', ', array_fill(0, \count($chunk), '(?, ?)'));
-
-            $parameters = [$versionId];
-            foreach ($chunk as $delete) {
-                $parameters[] = $delete['product_id'];
-                $parameters[] = $delete['category_id'];
-            }
+            $removed = implode(' UNION ALL ', array_fill(0, \count($chunk), 'SELECT UNHEX(?) AS product_id, UNHEX(?) AS category_id'));
 
             $this->connection->executeStatement(
-                'DELETE FROM product_category_tree
-                    WHERE `product_version_id` = ?
-                        AND (`product_id`, `category_id`) IN (' . $tuples . ')',
-                $parameters
+                'DELETE tree FROM product_category_tree tree
+                    INNER JOIN (' . $removed . ') removed ON removed.product_id = tree.product_id AND removed.category_id = tree.category_id
+                    WHERE tree.product_version_id = ? AND tree.category_version_id = ?',
+                [...array_merge(...$chunk), $versionId, Uuid::fromHexToBytes(Defaults::LIVE_VERSION)]
             );
         }
     }

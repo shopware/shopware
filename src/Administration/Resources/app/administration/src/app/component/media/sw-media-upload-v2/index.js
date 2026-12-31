@@ -1,4 +1,11 @@
 import { startC2pa } from 'src/core/helper/ai-origin.helper';
+import {
+    getFileIconFormat,
+    getFileNameOfUrl,
+    getMimeTypeByFileName,
+    isPlayableMediaFormat,
+    shouldShowUnsupportedFormatWarning,
+} from 'src/app/service/media-format.service';
 import template from './sw-media-upload-v2.html.twig';
 import './sw-media-upload-v2.scss';
 
@@ -172,6 +179,11 @@ export default {
             multiSelect: this.allowMultiSelect,
             inputType: INPUT_TYPE_FILE_UPLOAD,
             preview: null,
+            // File name of a URL upload, including the extension entered in the URL form.
+            // Only applies to the `preview` of that upload, a URL passed as `source` is resolved from the URL itself.
+            urlUploadFileName: '',
+            // The browser could not load a frame of the selected video, so it falls back to the file icon.
+            videoPreviewFailed: false,
             isDragActive: false,
             defaultFolderId: null,
             isUploadUrlFeatureEnabled: Shopware.Store.get('context').app.config?.settings?.enableUrlFeature ?? false,
@@ -194,6 +206,101 @@ export default {
 
         showPreview() {
             return !this.multiSelect;
+        },
+
+        /**
+         * The file shown in the preview box: the selected media entity, or the picked file until it is uploaded.
+         */
+        previewFile() {
+            return this.source || this.preview || null;
+        },
+
+        previewFileName() {
+            const file = this.previewFile;
+
+            if (file instanceof URL) {
+                return this.getFileNameByUrl(file);
+            }
+
+            // A media entity keeps name and extension apart, a browser `File` has only the full name.
+            if (file?.fileName) {
+                return this.mediaNameFilter(file, file.fileName);
+            }
+
+            return file?.name ?? '';
+        },
+
+        previewMimeType() {
+            const file = this.previewFile;
+
+            if (file instanceof URL) {
+                return getMimeTypeByFileName(this.previewFileName, this.fileValidationService);
+            }
+
+            return file?.mimeType ?? file?.type ?? '';
+        },
+
+        /**
+         * Format of the file icon, from the mime type the server detected for a stored media entity. A picked file
+         * and a URL have no such mime type, so the icon derives their format from the file name.
+         */
+        previewFileFormat() {
+            return getFileIconFormat(this.previewFile?.mimeType, this.fileValidationService);
+        },
+
+        /**
+         * Accessible name of the file icon. A picked file has no separate file name text, so the icon carries it.
+         * The broken icon only shows a cross, so its name says what happened.
+         */
+        previewFileLabel() {
+            if (this.previewFileBroken) {
+                return this.$t('sw-media.sidebar.infoMissingFile.titleMissingFile');
+            }
+
+            return this.previewFileName || this.previewMimeType;
+        },
+
+        /**
+         * The file cannot be shown: the browser could not load the video, or the media has no file.
+         * Same rule as `fileIconBroken` of `sw-media-preview-v2`, which reports a failed image itself.
+         */
+        previewFileBroken() {
+            return this.videoPreviewFailed || (!this.previewMimeType && !this.previewFileName);
+        },
+
+        /**
+         * A video is shown like an image, with its cover or first frame. That needs a format the browser plays
+         * and a file to load it from: a stored media entity or a picked file, but not a URL.
+         */
+        hasVideoPreview() {
+            const file = this.previewFile;
+            const mimeType = this.previewMimeType;
+
+            if (this.videoPreviewFailed || !mimeType.startsWith('video/') || !isPlayableMediaFormat(mimeType)) {
+                return false;
+            }
+
+            return file instanceof File || !!file?.url;
+        },
+
+        /**
+         * Files without an image or video preview are shown as a file icon.
+         */
+        showFileIcon() {
+            const file = this.previewFile;
+
+            if (!file || typeof file !== 'object') {
+                return false;
+            }
+
+            return !this.previewMimeType.startsWith('image/') && !this.hasVideoPreview;
+        },
+
+        /**
+         * The file icon replaces the preview, which warns about video and audio formats not every browser plays.
+         */
+        showUnsupportedFormatWarning() {
+            return shouldShowUnsupportedFormatWarning(this.previewMimeType);
         },
 
         hasOpenMediaButtonListener() {
@@ -256,6 +363,10 @@ export default {
             if (newValue) {
                 this.isDragActive = false;
             }
+        },
+
+        previewFile() {
+            this.videoPreviewFailed = false;
         },
     },
 
@@ -390,12 +501,25 @@ export default {
             this.$emit('media-upload-sidebar-open');
         },
 
+        /**
+         * Resolves the file name of a URL. The name stored by a URL upload wins for the preview of that upload,
+         * as it may carry an extension the URL itself does not have.
+         */
+        getFileNameByUrl(url) {
+            if (url === this.preview) {
+                return this.urlUploadFileName;
+            }
+
+            return getFileNameOfUrl(url);
+        },
+
         onRemoveMediaItem() {
             if (this.disabled) {
                 return;
             }
 
             this.preview = null;
+            this.urlUploadFileName = '';
             this.$emit('media-upload-remove-image');
         },
 
@@ -424,6 +548,11 @@ export default {
             if (fileExtension) {
                 fileInfo.extension = fileExtension;
             }
+
+            this.urlUploadFileName = this.mediaNameFilter(
+                { fileName: fileInfo.fileName, fileExtension: fileInfo.extension },
+                fileInfo.fileName,
+            );
 
             const targetEntity = this.getMediaEntityForUpload();
 

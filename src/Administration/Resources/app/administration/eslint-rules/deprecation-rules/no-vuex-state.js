@@ -6,12 +6,19 @@
  * templates, the `mapVuex*` component helpers, imports of `vuex` and `VuexRootState`. The text depends on the
  * form: `get('<id>')` names the Pinia store id, `getters`, `commit`, `dispatch`, `registerModule`, `watch` and the
  * subscriptions name their Pinia counterpart. The texts are in `no-vuex-state.data.js`.
+ *
+ * When `vuex-migration` runs in the same upgrade, the runner passes the source folders as `sourceDirectories`. The
+ * rule then leaves out what that codemod moves or explains: the uses of a module the extension registers itself,
+ * Vuex uses that do not name their module, and the aliases of `Shopware.State`, whose uses are marked anyway.
  */
 
 const { createTodoRule } = require('./upgrade-helpers/create-todo-rule');
 const { stringValue } = require('./upgrade-helpers/component-tags');
 const { propertyName } = require('./upgrade-helpers/member-usage');
 const { isFactoryContainer } = require('./upgrade-helpers/global-calls');
+const { scriptSpots, templateStoreUses } = require('./upgrade-helpers/vuex-access');
+const { templateTextOf } = require('./upgrade-helpers/vuex-anchor');
+const { getVuexIndex } = require('./upgrade-helpers/vuex-index');
 const data = require('./no-vuex-state.data');
 
 function isObjectOf(parent, node) {
@@ -68,8 +75,52 @@ function shapeOf(access) {
     }
 }
 
+/**
+ * What `vuex-migration` takes over in the linted file, or `null` when it does not run or the extension registers
+ * no Vuex module itself: `{ script(node), template(offset) }` say whether a spot is left to it.
+ */
+function migrationCoverage(context, api) {
+    const directories = context.options[0]?.sourceDirectories ?? [];
+    const index = directories.length > 0 ? getVuexIndex(directories) : null;
+
+    if (!index || index.modules.size === 0) {
+        return null;
+    }
+
+    const covers = (module) => module === null || index.modules.has(module);
+    const { ast, text } = context.sourceCode;
+    let ranges = null;
+    let offsets = null;
+
+    return {
+        script(node) {
+            ranges ??= scriptSpots(ast, api.aliases())
+                .filter((spot) => covers(spot.module))
+                .map((spot) => spot.node.range);
+
+            return ranges.some(([start, end]) => start <= node.range[0] && node.range[1] <= end);
+        },
+        template(offset) {
+            offsets ??= new Set(
+                templateStoreUses(templateTextOf(text))
+                    .filter((use) => covers(use.module))
+                    .map((use) => use.index),
+            );
+
+            return offsets.has(offset);
+        },
+    };
+}
+
 module.exports = createTodoRule({
     ...data,
+    schema: [
+        {
+            type: 'object',
+            properties: { sourceDirectories: { type: 'array', items: { type: 'string' } } },
+            additionalProperties: false,
+        },
+    ],
     visitors: (context, api) => {
         /** How `node` reaches Vuex, or `null`. */
         const vuexRoot = (node) => {
@@ -85,13 +136,21 @@ module.exports = createTodoRule({
 
             return null;
         };
+        const coverage = migrationCoverage(context, api);
+        const todo = (node, message) => {
+            if (!coverage?.script(node)) {
+                api.todo(node, message);
+            }
+        };
+        const isAlias = (node) =>
+            node.parent?.type === 'VariableDeclarator' && node.parent.init === node && node.parent.id.type === 'Identifier';
 
         return {
             MemberExpression(node) {
                 const objectRoot = vuexRoot(node.object);
 
                 if (objectRoot) {
-                    api.todo(node, data.stateMessage(objectRoot, shapeOf(node)));
+                    todo(node, data.stateMessage(objectRoot, shapeOf(node)));
 
                     return;
                 }
@@ -99,12 +158,17 @@ module.exports = createTodoRule({
                 // `const State = Shopware.State`, `const { get } = Shopware.State`, `register(this.$store)`
                 const root = vuexRoot(node);
 
-                if (root && !isObjectOf(node.parent, node)) {
-                    api.todo(node, data.stateMessage(root, { kind: 'other' }));
+                if (root && !isObjectOf(node.parent, node) && !(coverage && isAlias(node))) {
+                    todo(node, data.stateMessage(root, { kind: 'other' }));
                 }
             },
             VariableDeclarator(node) {
-                if (node.id.type !== 'ObjectPattern' || node.init?.type !== 'Identifier' || node.init.name !== 'Shopware') {
+                if (
+                    coverage ||
+                    node.id.type !== 'ObjectPattern' ||
+                    node.init?.type !== 'Identifier' ||
+                    node.init.name !== 'Shopware'
+                ) {
                     return;
                 }
 
@@ -118,13 +182,13 @@ module.exports = createTodoRule({
                 const callee = node.callee.type === 'Identifier' ? node.callee.name : propertyName(node.callee);
 
                 if (Object.hasOwn(data.mapHelpers, callee ?? '')) {
-                    api.todo(node, data.mapHelperMessage(callee, stringValue(node.arguments[0])));
+                    todo(node, data.mapHelperMessage(callee, stringValue(node.arguments[0])));
                 }
             },
             'ObjectPattern > Property'(node) {
                 const name = !node.computed && node.key.type === 'Identifier' ? node.key.name : null;
 
-                if (Object.hasOwn(data.mapHelpers, name ?? '')) {
+                if (!coverage && Object.hasOwn(data.mapHelpers, name ?? '')) {
                     api.todo(node, data.mapHelperMessage(name, null));
                 }
             },
@@ -135,36 +199,53 @@ module.exports = createTodoRule({
             },
         };
     },
-    templateVisitors: (context, api) => ({
-        // In `.html.twig` files the parser keeps `{{ … }}` as Twig text, so `$store` there is only visible in the text.
-        VText(node) {
-            const text = context.sourceCode.text.slice(node.range[0], node.range[1]);
+    templateVisitors: (context, api) => {
+        const coverage = migrationCoverage(context, api);
 
-            for (const match of text.matchAll(/\{\{[^}]*?(?<![\w$.])(\$store\b[\w$.[\]'"/-]*)/g)) {
-                const offset = node.range[0] + match.index + match[0].length - match[1].length;
-                const [, stateModule, stateRest] = /^\$store\.state\.([\w$]+)(\.[\w$]+)?/.exec(match[1]) ?? [];
-                const [, getter] = /^\$store\.getters\[['"]([^'"]+)['"]\]/.exec(match[1]) ?? [];
-                let shape = { kind: 'other' };
+        return {
+            // In `.html.twig` files the parser keeps `{{ … }}` as Twig text, so `$store` there is only visible in the text.
+            VText(node) {
+                const text = context.sourceCode.text.slice(node.range[0], node.range[1]);
 
-                if (stateModule) {
-                    shape = { kind: 'get', module: stateModule, rest: stateRest ?? '' };
-                } else if (getter) {
-                    shape = { kind: 'getter', ...splitPath(getter) };
+                for (const match of text.matchAll(/\{\{[^}]*?(?<![\w$.])(\$store\b[\w$.[\]'"/-]*)/g)) {
+                    const offset = node.range[0] + match.index + match[0].length - match[1].length;
+                    const [, stateModule, stateRest] = /^\$store\.state\.([\w$]+)(\.[\w$]+)?/.exec(match[1]) ?? [];
+                    const [, getter] = /^\$store\.getters\[['"]([^'"]+)['"]\]/.exec(match[1]) ?? [];
+                    let shape = { kind: 'other' };
+
+                    if (stateModule) {
+                        shape = { kind: 'get', module: stateModule, rest: stateRest ?? '' };
+                    } else if (getter) {
+                        shape = { kind: 'getter', ...splitPath(getter) };
+                    }
+
+                    if (!coverage?.template(offset)) {
+                        api.todo(
+                            { range: [offset, offset + match[1].length] },
+                            data.stateMessage('$store', shape),
+                            'template',
+                        );
+                    }
+                }
+            },
+            Identifier(node) {
+                const parent = node.parent;
+
+                if (
+                    node.name !== '$store' ||
+                    (parent.type === 'MemberExpression' && parent.property === node && !parent.computed)
+                ) {
+                    return;
                 }
 
-                api.todo({ range: [offset, offset + match[1].length] }, data.stateMessage('$store', shape), 'template');
-            }
-        },
-        Identifier(node) {
-            const parent = node.parent;
+                if (coverage?.template(node.range[0])) {
+                    return;
+                }
 
-            if (node.name !== '$store' || (parent.type === 'MemberExpression' && parent.property === node && !parent.computed)) {
-                return;
-            }
+                const shape = isObjectOf(parent, node) ? shapeOf(parent) : { kind: 'other' };
 
-            const shape = isObjectOf(parent, node) ? shapeOf(parent) : { kind: 'other' };
-
-            api.todo(node, data.stateMessage('$store', shape), 'template');
-        },
-    }),
+                api.todo(node, data.stateMessage('$store', shape), 'template');
+            },
+        };
+    },
 });

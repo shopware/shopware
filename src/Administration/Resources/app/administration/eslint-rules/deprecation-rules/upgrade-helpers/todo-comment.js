@@ -168,5 +168,9 @@ module.exports = {
     isTwigFile,
     wrapComment,
     lineIndentation,
+    lineStartIndex,
+    indentationAt,
+    templateLineStart,
+    splitsScriptToken,
     reportTodo,
 };

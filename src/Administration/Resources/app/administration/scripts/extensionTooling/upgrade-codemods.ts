@@ -32,6 +32,11 @@ export interface EslintCodemod extends BaseCodemod {
     rule: string;
     options?: Record<string, unknown>;
     scope: CodemodScope;
+    /**
+     * Adds the extension's source folders to the options as `sourceDirectories`, for a rule that reads the whole
+     * extension. `{ with: <id> }` adds them only to runs that also apply that codemod.
+     */
+    sourceDirectories?: true | { with: string };
 }
 
 export interface SfcMigrationCodemod extends BaseCodemod {
@@ -396,6 +401,17 @@ export const CODEMODS: Codemod[] = [
         scope: 'script',
     },
     {
+        id: 'vuex-migration',
+        title: 'Own Vuex modules → Pinia stores',
+        target: '6.8',
+        optIn: true,
+        group: 'Global APIs',
+        kind: 'eslint',
+        rule: 'sw-deprecation-rules/migrate-vuex-state',
+        scope: 'both',
+        sourceDirectories: true,
+    },
+    {
         id: 'vuex-state',
         title: 'Vuex Shopware.State → Pinia',
         target: '6.8',
@@ -405,6 +421,8 @@ export const CODEMODS: Codemod[] = [
         kind: 'eslint',
         rule: 'sw-deprecation-rules/no-vuex-state',
         scope: 'both',
+        // Leaves the modules that vuex-migration moves or explains to it.
+        sourceDirectories: { with: 'vuex-migration' },
     },
     {
         id: 'axios-v1',

@@ -22,7 +22,7 @@ nightlies and the release gate. Change one and you change all three contexts.
 | `php-phpunit-11.yml` | the `unit` and `migration` suites on PHP 8.2 and PHPUnit 11, nightly and release gate only |
 | `integration.yml` | PHPUnit integration shards, dynamic matrix |
 | `integration-major.yml` | the same, plus Jest, with the upcoming major flag enabled (`V6_8_0_0=1`) |
-| `admin.yml` | ESLint, Stylelint and Jest for the Administration, and its build with Vite 8 (`ADMIN_VITE_8`) |
+| `admin.yml` | ESLint, Stylelint and Jest for the Administration, its build with Vite 8 (`ADMIN_VITE_8`), and a run of the `@shopware-ag/admin-tooling` package on a sample extension |
 | `storefront.yml` | ESLint, Stylelint, snippet and Twig lints, Jest and Vitest |
 | `acceptance.yml` | Playwright acceptance runs, reused by the label-triggered `acceptance-major.yml` PR entry point |
 | `lint-actions.yml` | actionlint, yamlfmt, zizmor, and the tests, ESLint and Prettier checks for the scripts under `.github` |

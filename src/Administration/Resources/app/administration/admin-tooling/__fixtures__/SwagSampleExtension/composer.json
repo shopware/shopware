@@ -1,0 +1,9 @@
+{
+  "name": "swag/sample-extension",
+  "description": "Sample extension the admin-tooling package is run against in CI",
+  "type": "shopware-platform-plugin",
+  "license": "MIT",
+  "extra": {
+    "shopware-plugin-class": "Swag\\SampleExtension\\SwagSampleExtension"
+  }
+}

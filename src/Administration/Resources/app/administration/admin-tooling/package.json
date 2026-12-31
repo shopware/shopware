@@ -1,0 +1,22 @@
+{
+  "name": "@shopware-ag/admin-tooling",
+  "version": "0.1.0",
+  "description": "Runs the upgrade codemods of the Shopware Administration on an extension folder, without a Shopware project.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/shopware/shopware.git",
+    "directory": "src/Administration/Resources/app/administration/admin-tooling"
+  },
+  "bin": {
+    "admin-tooling": "bin/admin-tooling.js"
+  },
+  "files": [
+    "bin",
+    "lib",
+    "!lib/**/*.spec.ts"
+  ],
+  "engines": {
+    "node": "^20.19.0 || >=22.12.0"
+  }
+}

@@ -111,6 +111,9 @@ const config: Config = shopwareAdminJest({
         '!scripts/extensionTooling/**/*.spec.ts',
         '!scripts/extensionTooling/**/*.spec/**',
         '!scripts/extensionTooling/test-helpers.ts',
+
+        // The npm package that runs the upgrade tooling without a Shopware project.
+        'admin-tooling/lib/**/*.js',
     ],
 
     // CI only uploads the Cobertura report, the HTML report is for local runs.
@@ -177,6 +180,7 @@ const config: Config = shopwareAdminJest({
         '<rootDir>/test/transformer/**/*.spec.ts',
         '!<rootDir>/src/**/*.spec.vue2.js',
         '<rootDir>/scripts/**/*.spec.ts',
+        '<rootDir>/admin-tooling/**/*.spec.ts',
     ],
 
     testPathIgnorePatterns: [

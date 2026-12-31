@@ -1,0 +1,11 @@
+{% block swag_sample_list %}
+<div class="swag-sample-list">
+    {% block swag_sample_list_loader %}
+    <sw-loader v-if="isLoading" />
+    {% endblock %}
+
+    {% block swag_sample_list_title %}
+    <h2>{{ title }}</h2>
+    {% endblock %}
+</div>
+{% endblock %}

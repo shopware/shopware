@@ -61,6 +61,7 @@
     ],
     "ignorePatterns": [
         "!build/**",
+        "admin-tooling/__fixtures__/**",
         "scripts/codemods/sfc-migration/__fixtures__/**",
         "scripts/generate-public-api/testing/__fixtures__/**"
     ],

@@ -46,6 +46,7 @@
     "noErrorTruncation": false,
   },
   "include": [
+    "./admin-tooling/**/*.ts",
     "build.ts",
     "./src/**/*",
     "./vite.config.mts",

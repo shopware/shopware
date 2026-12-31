@@ -73,6 +73,111 @@ class ZugferdDocumentTest extends TestCase
             );
     }
 
+    public function testViolationsAcrossProfiles(): void
+    {
+        $calculator = new AmountCalculator(
+            new CashRounding(),
+            new PercentageTaxRuleBuilder(),
+            new TaxCalculator()
+        );
+
+        $order = new OrderEntity();
+        $order->setTaxStatus(CartPrice::TAX_STATE_GROSS);
+        $order->setAmountTotal(0.0);
+        $order->setAmountNet(0.0);
+        $order->setItemRounding(new CashRoundingConfig(2, .01, false));
+        $order->setTotalRounding(new CashRoundingConfig(2, .01, false));
+
+        try {
+            (new ZugferdDocument(ZugferdDocumentBuilder::createNew(ZugferdProfiles::PROFILE_XRECHNUNG_3)))
+                ->getContent($order, $calculator);
+            static::fail('Expected DocumentException for empty XRechnung document');
+        } catch (DocumentException $e) {
+            static::assertSame(DocumentException::GENERATION_ERROR, $e->getErrorCode());
+            static::assertMatchesRegularExpression('/Unable to generate document\. [0-9]+ violation\(s\) found/', $e->getMessage());
+        }
+
+        $this->expectException(DocumentException::class);
+        $this->expectExceptionMessageMatches('/Unable to generate document. ([0-9]+) violation\(s\) found/');
+
+        (new ZugferdDocument(ZugferdDocumentBuilder::createNew(ZugferdProfiles::PROFILE_BASIC)))
+            ->getContent($order, $calculator);
+    }
+
+    public function testValidDocumentSucceedsAfterViolationsOnSameProfile(): void
+    {
+        $calculator = new AmountCalculator(
+            new CashRounding(),
+            new PercentageTaxRuleBuilder(),
+            new TaxCalculator()
+        );
+
+        $order = new OrderEntity();
+        $order->setTaxStatus(CartPrice::TAX_STATE_GROSS);
+        $order->setAmountTotal(119.0);
+        $order->setAmountNet(100.0);
+        $order->setItemRounding(new CashRoundingConfig(2, .01, false));
+        $order->setTotalRounding(new CashRoundingConfig(2, .01, false));
+        $order->setPrice(new CartPrice(
+            100.0,
+            119.0,
+            119.0,
+            new CalculatedTaxCollection([new CalculatedTax(19.0, 19.0, 119.0)]),
+            new TaxRuleCollection(),
+            CartPrice::TAX_STATE_GROSS,
+        ));
+
+        try {
+            (new ZugferdDocument(ZugferdDocumentBuilder::createNew(ZugferdProfiles::PROFILE_XRECHNUNG_3)))
+                ->getContent($order, $calculator);
+            static::fail('Expected DocumentException for empty XRechnung document');
+        } catch (DocumentException $e) {
+            static::assertSame(DocumentException::GENERATION_ERROR, $e->getErrorCode());
+            static::assertMatchesRegularExpression('/Unable to generate document\. [0-9]+ violation\(s\) found/', $e->getMessage());
+        }
+
+        $country = new CountryEntity();
+        $country->setIso('DE');
+
+        $customer = new OrderCustomerEntity();
+        $customer->setFirstName('Max');
+        $customer->setLastName('Mustermann');
+        $customer->setEmail('max@example.com');
+
+        $billingAddress = new OrderAddressEntity();
+        $billingAddress->setStreet('Ebbinghoff 10');
+        $billingAddress->setZipcode('48624');
+        $billingAddress->setCity('Schöppingen');
+        $billingAddress->setCountry($country);
+
+        $config = DocumentConfigurationFactory::createConfiguration([
+            'companyName' => 'Shopware AG',
+            'companyStreet' => 'Ebbinghoff 10',
+            'companyZipcode' => '48624',
+            'companyCity' => 'Schöppingen',
+            'companyCountryId' => Uuid::randomHex(),
+            'companyEmail' => 'info@shopware.com',
+            'companyPhone' => '+49 2555 928850',
+            'taxNumber' => '123456',
+            'vatId' => 'DE123456789',
+            'executiveDirector' => 'Shopware AG',
+        ]);
+        $config->setCompanyCountry($country);
+
+        $xml = (new ZugferdDocument(ZugferdDocumentBuilder::createNew(ZugferdProfiles::PROFILE_XRECHNUNG_3), true))
+            ->withBuyerInformation($customer, $billingAddress)
+            ->withSellerInformation($config)
+            ->withDocumentInformation('2024-01-01', '1001', 'EUR', ZugferdInvoiceType::INVOICE)
+            ->withDelivery(new OrderDeliveryCollection())
+            ->withTaxes($order->getPrice())
+            ->withBuyerReference('10000')
+            ->withProductLineItem($this->createOrderLineItem(119.0, 19.0, true, 1), '1')
+            ->getContent($order, $calculator);
+
+        static::assertStringStartsWith('<?xml', $xml);
+        static::assertStringContainsString('<ram:ID>1001</ram:ID>', $xml);
+    }
+
     public function testWithUnsetPrice(): void
     {
         static::expectExceptionObject(DocumentException::generationError('Price can\'t be null'));

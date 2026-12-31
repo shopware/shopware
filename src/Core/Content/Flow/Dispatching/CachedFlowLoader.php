@@ -38,6 +38,7 @@ class CachedFlowLoader extends AbstractFlowLoader implements EventSubscriberInte
     {
         return [
             FlowEvents::FLOW_WRITTEN_EVENT => 'invalidate',
+            FlowEvents::FLOW_DELETED_EVENT => 'invalidate',
         ];
     }
 

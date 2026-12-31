@@ -10,6 +10,7 @@ use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Shopware\Core\Framework\Test\TestCaseHelper\CallableClass;
+use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\Test\Integration\EventDispatcher\EventHookDispatcher;
 
 /**
@@ -24,7 +25,30 @@ class CacheFlowLoaderTest extends TestCase
     {
         static::assertSame([
             FlowEvents::FLOW_WRITTEN_EVENT => 'invalidate',
+            FlowEvents::FLOW_DELETED_EVENT => 'invalidate',
         ], CachedFlowLoader::getSubscribedEvents());
+    }
+
+    public function testDeletedFlowIsRemovedFromTheCacheImmediately(): void
+    {
+        $context = Context::createDefaultContext();
+        $repository = static::getContainer()->get('flow.repository');
+        $loader = static::getContainer()->get(CachedFlowLoader::class);
+        $id = Uuid::randomHex();
+        $event = CheckoutOrderPlacedEvent::EVENT_NAME;
+
+        $repository->create([[
+            'id' => $id,
+            'name' => 'Create Order',
+            'eventName' => $event,
+            'priority' => 1,
+            'active' => true,
+        ]], $context);
+        static::assertContains($id, array_column($loader->load()[$event], 'id'));
+
+        $repository->delete([['id' => $id]], $context);
+
+        static::assertNotContains($id, array_column($loader->load()[$event] ?? [], 'id'));
     }
 
     public function testClearFlowCache(): void

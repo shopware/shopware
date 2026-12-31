@@ -52,6 +52,10 @@ describe('src/module/sw-users-permissions/components/sw-users-permissions-detail
     });
 
     afterAll(() => {
+        if (!originalDefinitions) {
+            return;
+        }
+
         const definitionRegistry = Shopware.Application.getContainer('factory').entityDefinition.getDefinitionRegistry();
 
         definitionRegistry.clear();

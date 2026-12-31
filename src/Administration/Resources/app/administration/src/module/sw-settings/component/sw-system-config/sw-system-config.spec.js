@@ -833,6 +833,10 @@ function createConfig() {
 function createSingleFieldConfig(fieldName) {
     const element = createConfig()[0].cards[0].elements.find((candidate) => candidate.name === fieldName);
 
+    if (!element) {
+        throw new Error(`Unknown system config field "${fieldName}"`);
+    }
+
     return [
         {
             name: null,

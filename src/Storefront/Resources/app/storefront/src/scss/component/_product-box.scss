@@ -36,6 +36,53 @@ $box-image-height-img: 332px;
             object-fit: cover;
         }
     }
+
+    // Boxes in a row or slider share the height of the tallest one.
+    // Pushing the price and the buy button to the bottom keeps the buttons of all boxes on one line.
+    &.box-standard,
+    &.box-minimal,
+    &.box-image {
+        .card-body {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .product-image-wrapper {
+            flex: 0 0 auto;
+        }
+
+        .product-info {
+            display: flex;
+            flex-direction: column;
+            flex-grow: 1;
+        }
+
+        .product-price-info {
+            margin-top: auto;
+            padding-top: 10px;
+        }
+
+        // The bottom alignment keeps the prices in line, so the price slots no longer need to reserve space.
+        .product-price-unit {
+            height: auto;
+            margin-bottom: 10px;
+
+            &:not(:has(*)) {
+                margin-bottom: 0;
+            }
+        }
+
+        .product-cheapest-price {
+            &:not(:has(*)) {
+                min-height: 0;
+                margin-bottom: 0;
+            }
+
+            &:has(*):not(.with-regulation-price, .with-list-price, .with-from-price) {
+                margin-bottom: 10px;
+            }
+        }
+    }
 }
 
 .product-variant-characteristics {

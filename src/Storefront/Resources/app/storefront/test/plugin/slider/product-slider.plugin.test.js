@@ -89,4 +89,126 @@ describe('ProductSliderPlugin tests', () => {
 
         expect(plugin._getInnerWidth()).toBe(800);
     });
+
+    describe('outside arrow overhang', () => {
+        let resizeCallback;
+        let observe;
+
+        function rect(left, right) {
+            return { left, right, width: right - left, top: 0, bottom: 100, height: 100 };
+        }
+
+        /**
+         * Builds `column > cms element > slider` with a 400px wide viewport.
+         * The slider sits in the column's content box, 20px from each column edge.
+         */
+        function createOutsideSlider({ sliderCls = 'has-nav-outside', columnPadding = '20px', cmsElementOverflow = 'visible', sliderRect = rect(20, 380) } = {}) {
+            document.body.innerHTML = `
+                <div class="col">
+                    <div class="cms-element-product-slider">
+                        <div class="base-slider product-slider has-nav ${sliderCls} js-slider-initialized" data-product-slider="true">
+                            <div class="product-slider-container" data-product-slider-container="true"></div>
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            const column = document.querySelector('.col');
+            const cmsElement = document.querySelector('.cms-element-product-slider');
+            const element = document.querySelector('.base-slider');
+
+            column.style.padding = `0 ${columnPadding}`;
+            cmsElement.style.overflowX = cmsElementOverflow;
+            element.style.setProperty('--product-slider-nav-overhang', '15px');
+
+            jest.spyOn(column, 'getBoundingClientRect').mockReturnValue(rect(0, 400));
+            jest.spyOn(cmsElement, 'getBoundingClientRect').mockReturnValue(sliderRect);
+            jest.spyOn(element, 'getBoundingClientRect').mockReturnValue(sliderRect);
+            jest.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(400);
+
+            return new ProductSliderPlugin(element);
+        }
+
+        beforeEach(() => {
+            resizeCallback = null;
+            observe = jest.fn();
+
+            window.ResizeObserver = jest.fn((callback) => {
+                resizeCallback = callback;
+
+                return { observe };
+            });
+            window.CSS = { supports: jest.fn(() => true) };
+        });
+
+        afterEach(() => {
+            delete window.ResizeObserver;
+            delete window.CSS;
+            jest.restoreAllMocks();
+        });
+
+        test('lets the arrows overhang when the column padding leaves enough room', () => {
+            const plugin = createOutsideSlider();
+
+            expect(observe).toHaveBeenCalledWith(plugin.el);
+
+            resizeCallback();
+
+            expect(plugin.el.classList.contains('has-nav-overhang')).toBe(true);
+        });
+
+        test('keeps the arrows inside when the column padding is smaller than the overhang', () => {
+            const plugin = createOutsideSlider({ columnPadding: '10px' });
+
+            resizeCallback();
+
+            expect(plugin.el.classList.contains('has-nav-overhang')).toBe(false);
+        });
+
+        test('keeps the arrows inside when a clipping ancestor leaves no room', () => {
+            const plugin = createOutsideSlider({ cmsElementOverflow: 'hidden' });
+
+            resizeCallback();
+
+            expect(plugin.el.classList.contains('has-nav-overhang')).toBe(false);
+        });
+
+        test('removes the overhang again when the room shrinks', () => {
+            const plugin = createOutsideSlider();
+
+            resizeCallback();
+            expect(plugin.el.classList.contains('has-nav-overhang')).toBe(true);
+
+            jest.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(390);
+            resizeCallback();
+
+            expect(plugin.el.classList.contains('has-nav-overhang')).toBe(false);
+        });
+
+        test('keeps the arrows inside while the slider is hidden', () => {
+            const plugin = createOutsideSlider({ sliderRect: rect(0, 0) });
+
+            resizeCallback();
+
+            expect(plugin.el.classList.contains('has-nav-overhang')).toBe(false);
+        });
+
+        test.each([
+            ['inside arrows', 'has-nav-inside'],
+            ['a bordered slider', 'has-nav-outside has-border'],
+        ])('does not observe %s', (name, sliderCls) => {
+            createOutsideSlider({ sliderCls });
+
+            expect(window.ResizeObserver).not.toHaveBeenCalled();
+        });
+
+        test('does not observe without overflow clip support', () => {
+            window.CSS.supports.mockReturnValue(false);
+
+            createOutsideSlider();
+
+            expect(window.CSS.supports).toHaveBeenCalledWith('overflow-x', 'clip');
+            expect(window.ResizeObserver).not.toHaveBeenCalled();
+        });
+    });
 });

@@ -7,10 +7,23 @@ based on "base-slider" component and "tiny-slider" (https://github.com/ganlanyua
 */
 
 .product-slider {
+    // How far outside arrows reach beyond the slider. ProductSliderPlugin sets `has-nav-overhang` only if the layout leaves this much free room.
+    --product-slider-nav-overhang: 15px;
+
     &.has-border {
         border: 1px solid $border-color;
         border-radius: $border-radius;
         padding: 25px;
+    }
+
+    // The base slider clips everything at its edge, which would cut the arrows off.
+    // Clipping the slide track horizontally instead still hides the neighbouring slides.
+    &.has-nav-overhang {
+        overflow: visible;
+
+        .tns-ovh {
+            overflow-x: clip;
+        }
     }
 }
 
@@ -26,12 +39,53 @@ based on "base-slider" component and "tiny-slider" (https://github.com/ganlanyua
             flex: 0 0 min(100%, var(--product-slider-item-min-width, 300px));
         }
     }
+
+    // tiny-slider renders the slides as `inline-block`, so each product box only gets the height of its own content.
+    // As flex items the slides stretch to the tallest one, and the box grows to fill its slide.
+    // `flex-grow` instead of the box's `height: 100%` keeps a margin on the box (e.g. in cross-selling) inside the slide.
+    &.tns-horizontal.tns-subpixel {
+        display: flex;
+
+        .product-slider-item {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .product-box {
+            height: auto;
+            flex-grow: 1;
+        }
+    }
 }
 
 .product-slider-controls-prev,
 .product-slider-controls-next {
     border-color: transparent;
     background: none;
+
+    // Outside arrows sit in the slider's 25px side padding, so they are narrower than the base 30px to leave a gap to the boxes.
+    // Widening the padding instead would lower the number of boxes per slide, which is computed from the inner width.
+    &.is-nav-prev-outside,
+    &.is-nav-next-outside {
+        width: 20px;
+
+        // With free room around the slider, the arrows keep their full width and reach into that room instead.
+        .has-nav-overhang & {
+            width: 30px;
+        }
+    }
+
+    &.is-nav-prev-outside {
+        .has-nav-overhang & {
+            left: calc(var(--product-slider-nav-overhang) * -1);
+        }
+    }
+
+    &.is-nav-next-outside {
+        .has-nav-overhang & {
+            right: calc(var(--product-slider-nav-overhang) * -1);
+        }
+    }
 
     &.is-nav-prev-inside,
     &.is-nav-next-inside {
@@ -40,11 +94,7 @@ based on "base-slider" component and "tiny-slider" (https://github.com/ganlanyua
 }
 
 .product-slider-controls-prev {
-    left: -10px;
-
-    &.has-border {
-        left: 0;
-    }
+    left: 0;
 
     &.is-nav-prev-inside {
         left: 0;
@@ -56,11 +106,7 @@ based on "base-slider" component and "tiny-slider" (https://github.com/ganlanyua
 }
 
 .product-slider-controls-next {
-    right: -10px;
-
-    &.has-border {
-        right: 0;
-    }
+    right: 0;
 
     &.is-nav-next-inside {
         right: 0;

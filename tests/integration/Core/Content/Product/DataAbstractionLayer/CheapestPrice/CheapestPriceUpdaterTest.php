@@ -19,6 +19,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
+use Shopware\Core\Framework\Test\TestCaseBase\SalesChannelApiTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextFactory;
 use Shopware\Core\Test\Assert\Serialization;
@@ -32,6 +33,7 @@ use Shopware\Core\Test\TestDefaults;
 class CheapestPriceUpdaterTest extends TestCase
 {
     use IntegrationTestBehaviour;
+    use SalesChannelApiTestBehaviour;
 
     public function testUnchangedPricesStillMigrateStorage(): void
     {
@@ -365,6 +367,66 @@ class CheapestPriceUpdaterTest extends TestCase
 
         static::assertSame([$ids->get('parent')], $this->searchProductIds($this->priceCriteria($ids->get('parent'), 80.0)));
         static::assertSame([], $this->searchProductIds($this->priceCriteria($ids->get('parent'), 100.0)));
+    }
+
+    public function testParentPriceIgnoresVariantsHiddenInOneOfItsSalesChannels(): void
+    {
+        $ids = new IdsCollection();
+        $otherSalesChannelId = Uuid::randomHex();
+        $this->createSalesChannel(['id' => $otherSalesChannelId, 'domains' => []]);
+
+        $this->getContainer()->get('product.repository')->create([
+            (new ProductBuilder($ids, 'parent'))
+                ->price(100.0)
+                ->visibility()
+                ->visibility($otherSalesChannelId)
+                ->variant((new ProductBuilder($ids, 'hidden'))->price(40.0)->visibility($otherSalesChannelId)->build())
+                ->variant((new ProductBuilder($ids, 'visible'))->price(90.0)->visibility()->visibility($otherSalesChannelId)->build())
+                ->build(),
+            (new ProductBuilder($ids, 'parent-in-one-channel'))
+                ->price(100.0)
+                ->visibility()
+                ->variant((new ProductBuilder($ids, 'visible-in-more'))->price(80.0)->visibility()->visibility($otherSalesChannelId)->build())
+                ->build(),
+            (new ProductBuilder($ids, 'only-hidden-variants'))
+                ->price(100.0)
+                ->visibility()
+                ->visibility($otherSalesChannelId)
+                ->variant((new ProductBuilder($ids, 'hidden-only'))->price(40.0)->visibility($otherSalesChannelId)->build())
+                ->build(),
+        ], Context::createDefaultContext());
+
+        static::assertSame([], $this->searchProductIds($this->priceCriteria($ids->get('parent'), 40.0)));
+        static::assertSame([$ids->get('parent')], $this->searchProductIds($this->priceCriteria($ids->get('parent'), 90.0)));
+        static::assertSame([$ids->get('parent-in-one-channel')], $this->searchProductIds($this->priceCriteria($ids->get('parent-in-one-channel'), 80.0)));
+        static::assertSame([], $this->searchProductIds($this->priceCriteria($ids->get('only-hidden-variants'), 40.0)));
+    }
+
+    public function testRulePriceWithoutListPriceHasNoDiscount(): void
+    {
+        $ids = new IdsCollection();
+
+        $this->getContainer()->get('product.repository')->create([
+            (new ProductBuilder($ids, 'simple'))
+                ->price(80.0, listPriceGross: 160.0)
+                ->prices('rule', 60.0)
+                ->visibility()
+                ->build(),
+            (new ProductBuilder($ids, 'parent'))
+                ->price(100.0)
+                ->visibility()
+                ->variant((new ProductBuilder($ids, 'discounted'))->price(80.0, listPriceGross: 160.0)->build())
+                ->variant((new ProductBuilder($ids, 'cheapest-by-rule'))->price(90.0)->prices('rule', 60.0)->build())
+                ->build(),
+        ], Context::createDefaultContext());
+
+        $productIds = array_values($ids->getList(['simple', 'parent']));
+        foreach (['product.cheapestPrice.percentage' => 50.0, 'product.cheapestPrice.listPrice' => 160.0] as $field => $value) {
+            $criteria = (new Criteria($productIds))->addFilter(new EqualsFilter($field, $value));
+
+            static::assertEqualsCanonicalizing($productIds, $this->searchProductIds($criteria), $field);
+            static::assertSame([], $this->searchProductIds($criteria, [$ids->get('rule')]), $field);
+        }
     }
 
     private function priceCriteria(string $productId, float $price): Criteria

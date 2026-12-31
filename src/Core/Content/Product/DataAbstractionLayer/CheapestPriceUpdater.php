@@ -125,7 +125,15 @@ class CheapestPriceUpdater
 
             $isParent = $variantIds !== [$productId];
             if ($isParent) {
-                $accessors[$productId] = $accessors === [] ? null : $this->buildParentAccessor($accessors);
+                /** @var array{parent: list<string>, variants: array<string, list<string>>} $salesChannelIds */
+                $salesChannelIds = $prices['sales_channel_ids'];
+                // All sales channels share the price of the parent, so variants that are hidden in one of them do not count
+                $visibleAccessors = array_filter(
+                    $accessors,
+                    static fn (string $variantId): bool => array_diff($salesChannelIds['parent'], $salesChannelIds['variants'][$variantId] ?? $salesChannelIds['parent']) === [],
+                    \ARRAY_FILTER_USE_KEY
+                );
+                $accessors[$productId] = $visibleAccessors === [] ? null : $this->buildParentAccessor($visibleAccessors);
             }
 
             foreach ($accessors as $id => $accessor) {
@@ -179,7 +187,7 @@ class CheapestPriceUpdater
     }
 
     /**
-     * Approximation: several active rules, prices per currency and the visibility of variants are not considered.
+     * Approximation: several active rules and prices per currency are not considered.
      *
      * @param non-empty-array<string, array<string, mixed>> $variantAccessors
      *

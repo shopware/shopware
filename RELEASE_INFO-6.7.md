@@ -173,10 +173,13 @@ Feeds of shops with this setting enabled contain fewer products after the next g
 
 Main products with variants now store the price of their cheapest active variant for filters and sortings on `cheapestPrice`.
 Previously they never matched such a filter, so product comparison exports without variants left them out.
-The stored price is an approximation if several price rules are active, prices are set per currency, or variants are only visible in some sales channels.
+The stored price is an approximation if several price rules are active or prices are set per currency.
+Variants that are hidden in one of the sales channels of the main product do not count, and without any other variant the main product has no price to filter by.
 Searches on `sales_channel.product`, including `/store-api/product`, that filter by `cheapestPrice` now also return the main product.
 Exclude products whose `displayGroup` is `null` to leave it out.
 Dynamic product groups with a price condition and "Keep matching variants grouped" turned off now also show the main product in listings and cross-selling, like groups without a price condition.
+Filters, sortings and aggregations on `cheapestPrice.percentage` and filters and sortings on `cheapestPrice.listPrice` now only use the list price that belongs to the matching rule price.
+Previously a rule price without a list price used the discount of the next matching rule or the default price, also for products without variants.
 The update queues the product indexer to fill the prices of existing products.
 
 ### Larger batches for dynamic product group rebuilds

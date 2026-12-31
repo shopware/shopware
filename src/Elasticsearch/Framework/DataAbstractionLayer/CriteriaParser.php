@@ -478,11 +478,9 @@ class CriteriaParser
                 $tax,
             ]);
 
-            if ($percentage) {
-                $key .= '_percentage';
-            }
-
-            $accessors[] = ['key' => $key, 'factor' => 1];
+            $accessors[] = $percentage
+                ? ['priceKey' => $key, 'key' => $key . '_percentage', 'factor' => 1]
+                : ['key' => $key, 'factor' => 1];
 
             if ($context->getCurrencyId() === Defaults::CURRENCY) {
                 continue;
@@ -495,11 +493,9 @@ class CriteriaParser
                 $tax,
             ]);
 
-            if ($percentage) {
-                $key .= '_percentage';
-            }
-
-            $accessors[] = ['key' => $key, 'factor' => $context->getCurrencyFactor()];
+            $accessors[] = $percentage
+                ? ['priceKey' => $key, 'key' => $key . '_percentage', 'factor' => $context->getCurrencyFactor()]
+                : ['key' => $key, 'factor' => $context->getCurrencyFactor()];
         }
 
         return $accessors;

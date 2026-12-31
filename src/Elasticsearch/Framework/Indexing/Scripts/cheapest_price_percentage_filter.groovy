@@ -1,11 +1,13 @@
 String getPercentageKey(def accessors, def doc) {
     for (accessor in accessors) {
-        def key = accessor['key'];
-        if (!doc.containsKey(key) || doc[key].empty) {
+        def priceKey = accessor['priceKey'];
+        if (!doc.containsKey(priceKey) || doc[priceKey].empty) {
             continue;
         }
 
-        return key;
+        def key = accessor['key'];
+
+        return doc.containsKey(key) && !doc[key].empty ? key : '';
     }
 
     return '';

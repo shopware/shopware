@@ -282,20 +282,26 @@ EOT,
                         'source' => <<<EOT
 double getRatio(def accessors, def doc) {
     for (accessor in accessors) {
-        def key = accessor['key'];
-        if (!doc.containsKey(key) || doc[key].empty) {
+        def priceKey = accessor['priceKey'];
+        if (!doc.containsKey(priceKey) || doc[priceKey].empty) {
             continue;
-        }\n
-        return 100 - (double) doc[key].value;
-    }\n
+        }
+
+        def key = accessor['key'];
+
+        return doc.containsKey(key) && !doc[key].empty ? 100 - (double) doc[key].value : 0;
+    }
+
     return 0;
-}\n
+}
+
 return getRatio(params['accessors'], doc);\n
 EOT,
                         'lang' => 'painless',
                         'params' => [
                             'accessors' => [
                                 [
+                                    'priceKey' => 'cheapest_price_ruledefault_currencyb7d2554b0ce847cd82f3ac9bd1c0dfca_gross',
                                     'key' => 'cheapest_price_ruledefault_currencyb7d2554b0ce847cd82f3ac9bd1c0dfca_gross_percentage',
                                     'factor' => 1,
                                 ],
@@ -694,12 +700,14 @@ EOT,
                         'source' => <<<EOT
 String getPercentageKey(def accessors, def doc) {
     for (accessor in accessors) {
-        def key = accessor['key'];
-        if (!doc.containsKey(key) || doc[key].empty) {
+        def priceKey = accessor['priceKey'];
+        if (!doc.containsKey(priceKey) || doc[priceKey].empty) {
             continue;
         }
 
-        return key;
+        def key = accessor['key'];
+
+        return doc.containsKey(key) && !doc[key].empty ? key : '';
     }
 
     return '';
@@ -741,6 +749,7 @@ EOT,
                             'eq' => 10.0,
                             'accessors' => [
                                 [
+                                    'priceKey' => 'cheapest_price_ruledefault_currencyb7d2554b0ce847cd82f3ac9bd1c0dfca_gross',
                                     'key' => 'cheapest_price_ruledefault_currencyb7d2554b0ce847cd82f3ac9bd1c0dfca_gross_percentage',
                                     'factor' => 1,
                                 ],
@@ -865,6 +874,7 @@ EOT,
                 'params' => [
                     'accessors' => [
                         [
+                            'priceKey' => 'cheapest_price_ruledefault_currencyb7d2554b0ce847cd82f3ac9bd1c0dfca_gross',
                             'key' => 'cheapest_price_ruledefault_currencyb7d2554b0ce847cd82f3ac9bd1c0dfca_gross_percentage',
                             'factor' => 1,
                         ],
@@ -907,10 +917,12 @@ EOT,
                 'params' => [
                     'accessors' => [
                         [
+                            'priceKey' => 'cheapest_price_ruledefault_currencyfoo_gross',
                             'key' => 'cheapest_price_ruledefault_currencyfoo_gross_percentage',
                             'factor' => 1,
                         ],
                         [
+                            'priceKey' => 'cheapest_price_ruledefault_currencyb7d2554b0ce847cd82f3ac9bd1c0dfca_gross',
                             'key' => 'cheapest_price_ruledefault_currencyb7d2554b0ce847cd82f3ac9bd1c0dfca_gross_percentage',
                             'factor' => 1.0,
                         ],
@@ -1293,6 +1305,7 @@ EOT,
                             RangeFilter::GTE => 10,
                             'accessors' => [
                                 [
+                                    'priceKey' => 'cheapest_price_ruledefault_currencyb7d2554b0ce847cd82f3ac9bd1c0dfca_gross',
                                     'key' => 'cheapest_price_ruledefault_currencyb7d2554b0ce847cd82f3ac9bd1c0dfca_gross_percentage',
                                     'factor' => 1,
                                 ],
@@ -1465,6 +1478,7 @@ EOT,
                 'params' => [
                     'accessors' => [
                         [
+                            'priceKey' => 'cheapest_price_ruledefault_currencyb7d2554b0ce847cd82f3ac9bd1c0dfca_gross',
                             'key' => 'cheapest_price_ruledefault_currencyb7d2554b0ce847cd82f3ac9bd1c0dfca_gross_percentage',
                             'factor' => 1,
                         ],
@@ -1507,10 +1521,12 @@ EOT,
                 'params' => [
                     'accessors' => [
                         [
+                            'priceKey' => 'cheapest_price_ruledefault_currencyfoo_gross',
                             'key' => 'cheapest_price_ruledefault_currencyfoo_gross_percentage',
                             'factor' => 1,
                         ],
                         [
+                            'priceKey' => 'cheapest_price_ruledefault_currencyb7d2554b0ce847cd82f3ac9bd1c0dfca_gross',
                             'key' => 'cheapest_price_ruledefault_currencyb7d2554b0ce847cd82f3ac9bd1c0dfca_gross_percentage',
                             'factor' => 1.0,
                         ],

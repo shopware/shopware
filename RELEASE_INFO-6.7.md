@@ -1209,6 +1209,25 @@ See [Recovering production after a shop copy took over](https://developer.shopwa
 
 ## Administration
 
+### System config component exposes a provide/inject contract for custom widgets
+
+The `sw-system-config` component now provides a `swSystemConfig` object to its descendants, in particular custom components rendered through `config.xml`.
+It contains the reactive values `actualConfigData` (the loaded config values keyed by sales channel id) and `currentSalesChannelId`, and the `registerValidator` function.
+Custom widgets can inject it instead of traversing `$parent` or overriding `sw-system-config`.
+The existing `swSystemConfigCurrentSalesChannelId` injection key remains available.
+
+```js
+inject: {
+    swSystemConfig: { default: null },
+},
+```
+
+`registerValidator(fieldName, validator)` registers a validator for a config field and returns a function that removes it again.
+Before `saveAll()` saves, the validator runs for the current scope and every changed scope, receives the field value, resolved with inheritance like the form displays it, and a context with `actualConfigData`, `config`, `currentSalesChannelId`, `salesChannelId` and `fieldName`.
+Returning `true`, `null`, `undefined` or an empty string marks the value as valid; returning `false`, a message, an `Error` or a rejected promise blocks the save, shows the error on the field and rejects `saveAll()`.
+Validators may return a promise.
+`registerValidator(validator)` registers a scope-wide validator that receives the current scope config and the context instead of a single field value.
+
 ### First Run Wizard offers AI discoverability
 
 The "Default values" step of the First Run Wizard has a new "AI discoverability" option, ticked by default.

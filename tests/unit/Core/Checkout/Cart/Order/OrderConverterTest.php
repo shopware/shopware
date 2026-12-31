@@ -56,6 +56,7 @@ use Shopware\Core\Content\Product\State;
 use Shopware\Core\Content\Rule\RuleCollection;
 use Shopware\Core\Content\Rule\RuleEntity;
 use Shopware\Core\Defaults;
+use Shopware\Core\Framework\Api\Context\SystemSource;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityCollection;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
@@ -70,6 +71,7 @@ use Shopware\Core\Framework\ShopwareHttpException;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\Country\Aggregate\CountryState\CountryStateEntity;
 use Shopware\Core\System\Country\CountryEntity;
+use Shopware\Core\System\Currency\CurrencyEntity;
 use Shopware\Core\System\NumberRange\ValueGenerator\NumberRangeValueGeneratorInterface;
 use Shopware\Core\System\SalesChannel\Context\AbstractSalesChannelContextFactory;
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextFactory;
@@ -953,6 +955,42 @@ class OrderConverterTest extends TestCase
         static::assertInstanceOf(CustomerAddressEntity::class, $shippingAddress);
         static::assertSame('order-address-id', $billingAddress->getId());
         static::assertSame($billingAddress->getId(), $shippingAddress->getId());
+    }
+
+    #[DataProvider('currencyFactorProvider')]
+    public function testAssembleSalesChannelContextRestoresTheCurrencyFactor(string $orderCurrencyId, float $orderFactor, float $expectedFactor): void
+    {
+        $order = $this->getOrder();
+        $order->setCurrencyId($orderCurrencyId);
+        $order->setCurrencyFactor($orderFactor);
+
+        $currentCurrency = new CurrencyEntity();
+        $currentCurrency->setId('currency-id');
+        $currentCurrency->setFactor(1.3);
+        $createdContext = Generator::generateSalesChannelContext(
+            baseContext: new Context(new SystemSource(), currencyId: 'currency-id', currencyFactor: 1.3),
+            currency: $currentCurrency,
+        );
+
+        $context = $this->getOrderConverter(
+            [$this->getCustomer(false)],
+            [$this->getOrderAddress()],
+            static fn (): SalesChannelContext => $createdContext,
+        )->assembleSalesChannelContext($order, Context::createDefaultContext());
+
+        static::assertSame($expectedFactor, $context->getCurrency()->getFactor());
+        static::assertSame($expectedFactor, $context->getContext()->getCurrencyFactor());
+        static::assertSame(1.3, $currentCurrency->getFactor(), 'the currency can be shared with other contexts');
+    }
+
+    /**
+     * @return iterable<string, array{string, float, float}>
+     */
+    public static function currencyFactorProvider(): iterable
+    {
+        yield 'the factor of the order is used' => ['currency-id', 1.1, 1.1];
+        yield 'an order without a factor uses the current one' => ['currency-id', 0.0, 1.3];
+        yield 'a context in another currency keeps its factor' => ['other-currency-id', 1.1, 1.3];
     }
 
     private function getSalesChannelContext(bool $loginCustomer, bool $customerWithoutBillingAddress = false): SalesChannelContext

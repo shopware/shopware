@@ -448,6 +448,8 @@ class OrderConverter
             $salesChannelContext->setTotalRounding($order->getTotalRounding());
         }
 
+        $this->restoreCurrencyFactor($order, $salesChannelContext);
+
         if ($order->getRuleIds() !== null) {
             $salesChannelContext->setRuleIds($order->getRuleIds());
             $salesChannelContext->setAreaRuleIds($this->fetchRuleAreas($order->getRuleIds(), $context));
@@ -457,6 +459,24 @@ class OrderConverter
         $this->eventDispatcher->dispatch($event);
 
         return $salesChannelContext;
+    }
+
+    /**
+     * Recalculated prices and the saved order use the exchange rate of the checkout, not the current one
+     */
+    private function restoreCurrencyFactor(OrderEntity $order, SalesChannelContext $salesChannelContext): void
+    {
+        // the options can set another currency, and migrated orders can have no factor
+        if ($salesChannelContext->getCurrencyId() !== $order->getCurrencyId() || $order->getCurrencyFactor() <= 0.0) {
+            return;
+        }
+
+        // the currency can be shared with other contexts
+        $currency = clone $salesChannelContext->getCurrency();
+        $currency->setFactor($order->getCurrencyFactor());
+
+        $salesChannelContext->assign(['currency' => $currency]);
+        $salesChannelContext->getContext()->assign(['currencyFactor' => $order->getCurrencyFactor()]);
     }
 
     private function toCustomerAddress(OrderAddressEntity $orderAddress, ?string $customerId): CustomerAddressEntity

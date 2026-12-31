@@ -907,6 +907,13 @@ Update the entities instead, or turn the task off with `bin/console scheduled-ta
 If your extension registers a SEO URL route, the `foreign_key` of its SEO URLs must be the ID of the entity in the route config.
 Otherwise, the task treats these SEO URLs as orphaned.
 
+### Order contexts keep the currency factor of the order
+
+`OrderConverter::assembleSalesChannelContext()` now sets the `currencyFactor` of the order on the context and its currency.
+Before, an order that was edited after an exchange rate changed was saved with the current factor, and added products were priced with it.
+Extensions that need the current factor have to read it from the `currency` entity instead of an order context.
+Orders with a factor of `0` and contexts created for another currency keep using the current factor.
+
 ## API
 
 ### Throttled Admin API logins will return `FRAMEWORK__AUTH_THROTTLED` with 6.8

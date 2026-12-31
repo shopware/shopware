@@ -298,6 +298,7 @@ class ProductCrossSellingRoute extends AbstractProductCrossSellingRoute
 
         $criteria = new Criteria();
         $criteria->setTitle('cross-selling::parents-with-available-variant');
+        $criteria->addState(Criteria::STATE_ELASTICSEARCH_AWARE);
         $criteria->addFilter(new EqualsAnyFilter('product.parentId', array_values($parentIds)));
         $criteria->addAggregation(new TermsAggregation('parentIds', 'product.parentId'));
 

@@ -77,6 +77,7 @@ methods
   confirmEntryPointOverwrite(): any
   createdComponent(): any
   deleteSpecifcKeys(sections: any): any  [deprecated tag:v6.8.0]
+  discardSeoUrlEdits(): any  [private]
   extractSlotOverrides(origin: any, changes: any): any  [deprecated tag:v6.8.0]
   getAssignedCmsPage(): Promise<any>
   getAssignedCmsPageForLandingPage(): Promise<any>
@@ -101,6 +102,7 @@ methods
   saveOnLanguageChange(): any
   setCategory(): any
   setLandingPage(): Promise<any>
+  unsavedSeoUrls(): any  [private]
   updateCmsPageDataMapping(): any
   updateCmsPageDataMappingForLandingPage(): any
   updateSeoUrls(): Promise<any>

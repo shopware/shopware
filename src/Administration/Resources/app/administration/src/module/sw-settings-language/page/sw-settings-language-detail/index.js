@@ -12,13 +12,7 @@ const { mapPropertyErrors } = Shopware.Component.getComponentHelper();
 export default {
     template,
 
-    inject: [
-        'repositoryFactory',
-        'translationService',
-        'acl',
-        'customFieldDataProviderService',
-        'feature',
-    ],
+    inject: ['repositoryFactory', 'translationService', 'acl', 'customFieldDataProviderService', 'feature'],
 
     mixins: [Mixin.getByName('notification'), Mixin.getByName('placeholder')],
 
@@ -196,12 +190,7 @@ export default {
         },
 
         showSnippetUpdateButton() {
-            return [
-                'notLinked',
-                'linking',
-                'updateAvailable',
-                'updating',
-            ].includes(this.snippetUpdateState);
+            return ['notLinked', 'linking', 'updateAvailable', 'updating'].includes(this.snippetUpdateState);
         },
 
         snippetUpdateButtonLabel() {

@@ -108,4 +108,19 @@ describe('module/sw-product/page/sw-product-list criteria', () => {
             query: Criteria.equalsAny('id', ['parent-id']),
         });
     });
+
+    it('drops the cached variant parent ids when leaving the list', () => {
+        const invalidateCaches = jest.spyOn(Shopware.Service('cacheService'), 'invalidateCaches');
+        const next = jest.fn();
+
+        swProductList.beforeRouteLeave.call(
+            { $nextTick: (callback) => callback() },
+            { name: 'sw.dashboard.index' },
+            {},
+            next,
+        );
+
+        expect(invalidateCaches).toHaveBeenCalledWith({ cacheKey: ['sw-product-list-variant-parents'] });
+        expect(next).toHaveBeenCalled();
+    });
 });

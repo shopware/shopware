@@ -23,6 +23,7 @@ use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Api\Context\AdminApiSource;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
+use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Mcp\Context\McpContextProvider;
 use Shopware\Core\Framework\Mcp\Privilege\McpToolPrivilegeEnforcer;
@@ -39,6 +40,7 @@ use Shopware\Core\Framework\Mcp\Tool\EntitySyncTool;
 use Shopware\Core\Framework\Mcp\Tool\EntityUpsertTool;
 use Shopware\Core\Framework\Mcp\Tool\MediaUploadTool;
 use Shopware\Core\Framework\Mcp\Tool\OrderStateTool;
+use Shopware\Core\Framework\Mcp\Tool\StateTransitionTool;
 use Shopware\Core\Framework\Mcp\Tool\SystemConfigReadTool;
 use Shopware\Core\Framework\Mcp\Tool\SystemConfigWriteTool;
 use Shopware\Core\Framework\Test\TestCaseBase\DatabaseTransactionBehaviour;
@@ -111,6 +113,11 @@ class McpToolDeclaredPrivilegesTest extends TestCase
     #[DataProvider('callProvider')]
     public function testACallNeedsExactlyTheDeclaredPrivileges(string $toolName, string $toolClass, array $arguments, array $privileges, array $reported = []): void
     {
+        if ($toolName === 'shopware-order-state') {
+            // The deprecated tool is removed with the major flag.
+            Feature::skipTestIfActive('v6.8.0.0', $this);
+        }
+
         $this->useContext($this->contextWith($privileges));
 
         static::assertSame($privileges, $this->enforcer()->requiredPrivileges($toolName, $arguments), 'The declaration of the tool differs from what the call needs.');
@@ -132,6 +139,11 @@ class McpToolDeclaredPrivilegesTest extends TestCase
     #[DataProvider('callProvider')]
     public function testACallWithoutADeclaredPrivilegeNeverReachesTheTool(string $toolName, string $toolClass, array $arguments, array $privileges, array $reported = []): void
     {
+        if ($toolName === 'shopware-order-state') {
+            // The deprecated tool is removed with the major flag.
+            Feature::skipTestIfActive('v6.8.0.0', $this);
+        }
+
         $before = $this->writableState();
 
         foreach ($privileges as $missing) {
@@ -157,6 +169,10 @@ class McpToolDeclaredPrivilegesTest extends TestCase
     {
         $declared = array_keys(static::getContainer()->getParameter('shopware.mcp.tool_privilege_rules'));
         $covered = array_unique(array_column(iterator_to_array(self::callProvider(), false), 0));
+        if (Feature::isActive('v6.8.0.0')) {
+            // The deprecated tool is removed with the major flag.
+            $covered = array_diff($covered, ['shopware-order-state']);
+        }
 
         sort($declared);
         sort($covered);
@@ -225,6 +241,8 @@ class McpToolDeclaredPrivilegesTest extends TestCase
         yield 'entity sync deletes' => ['shopware-entity-sync', EntitySyncTool::class, ['operations' => '[{"entity":"tax","action":"delete","payload":[{"id":"' . self::MISSING_ID . '"}]}]'], ['tax:delete']];
         yield 'entity sync commits a translation and a new record' => ['shopware-entity-sync', EntitySyncTool::class, ['operations' => '[{"entity":"currency_translation","action":"upsert","payload":[{"currencyId":"' . Defaults::CURRENCY . '","languageId":"' . Defaults::LANGUAGE_SYSTEM . '","shortName":"MCP"}]},{"entity":"tax","action":"upsert","payload":[{"name":"MCP","taxRate":5}]}]', 'dryRun' => false], ['currency:update', 'tax:create']];
         yield 'entity sync creates, updates and deletes on several entities' => ['shopware-entity-sync', EntitySyncTool::class, ['operations' => '[{"entity":"tax","action":"upsert","payload":[{"name":"MCP","taxRate":5}]},{"entity":"currency","action":"upsert","payload":[{"id":"' . Defaults::CURRENCY . '","name":"MCP"}]},{"entity":"tax","action":"delete","payload":[{"id":"' . self::MISSING_ID . '"}]}]'], ['tax:create', 'currency:update', 'tax:delete'], ['currency:update' => ['currency:create', 'currency:update']]];
+        yield 'state transition preview' => ['shopware-state-transition', StateTransitionTool::class, ['transitions' => self::stateTransitions('order', 'order_delivery')], ['order:read', 'order_delivery:read']];
+        yield 'state transition commit' => ['shopware-state-transition', StateTransitionTool::class, ['transitions' => self::stateTransitions('order', 'order_transaction', 'order'), 'dryRun' => false], ['order:read', 'order_transaction:read', 'order:update', 'order_transaction:update']];
         yield 'media upload' => ['shopware-media-upload', MediaUploadTool::class, ['url' => 'not-a-url'], ['media:create']];
         yield 'media upload to a product' => ['shopware-media-upload', MediaUploadTool::class, ['url' => 'not-a-url', 'productId' => self::MISSING_ID], ['media:create', 'product:update', 'product_media:create']];
         yield 'theme config read' => ['shopware-theme-config', ThemeConfigTool::class, ['salesChannelId' => 'No such sales channel'], ['theme:read']];
@@ -241,6 +259,14 @@ class McpToolDeclaredPrivilegesTest extends TestCase
         // test that sends an in-process request (the OAuth token request of authorizeBrowser()) then fails.
         while ($requestStack->pop() !== null) {
         }
+    }
+
+    private static function stateTransitions(string ...$entities): string
+    {
+        return json_encode(array_map(
+            static fn (string $entity): array => ['entity' => $entity, 'id' => self::MISSING_ID, 'action' => 'cancel'],
+            $entities,
+        ), \JSON_THROW_ON_ERROR);
     }
 
     /**

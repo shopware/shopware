@@ -98,12 +98,7 @@ async function createWrapper(privileges = []) {
                         template: '<div><slot></slot></div>',
                     },
                     'sw-text-field': {
-                        props: [
-                            'label',
-                            'value',
-                            'disabled',
-                            'copyable',
-                        ],
+                        props: ['label', 'value', 'disabled', 'copyable'],
                         template: `
                         <div class="sw-text-field-stub"
                              :label="label"
@@ -343,30 +338,10 @@ describe('src/module/sw-settings-customer-group/page/sw-settings-customer-group-
         });
 
         it.each([
-            [
-                false,
-                'net',
-                'net',
-                'net',
-            ],
-            [
-                true,
-                'gross',
-                'gross',
-                'gross',
-            ],
-            [
-                false,
-                'gross',
-                'net',
-                'gross',
-            ],
-            [
-                true,
-                'net',
-                'gross',
-                'net',
-            ],
+            [false, 'net', 'net', 'net'],
+            [true, 'gross', 'gross', 'gross'],
+            [false, 'gross', 'net', 'gross'],
+            [true, 'net', 'gross', 'net'],
         ])(
             'should check the stored values for displayGross %s and price basis %s',
             async (displayGross, priceBasis, checkedTaxDisplay, checkedPriceBasis) => {
@@ -423,22 +398,12 @@ describe('src/module/sw-settings-customer-group/page/sw-settings-customer-group-
                     )
                     .map((radio) => radio.element.disabled);
 
-            expect(radioStates()).toEqual([
-                false,
-                false,
-                false,
-                false,
-            ]);
+            expect(radioStates()).toEqual([false, false, false, false]);
 
             wrapper = await createWrapper();
             await flushPromises();
 
-            expect(radioStates()).toEqual([
-                true,
-                true,
-                true,
-                true,
-            ]);
+            expect(radioStates()).toEqual([true, true, true, true]);
         });
     });
 
@@ -463,5 +428,35 @@ describe('src/module/sw-settings-customer-group/page/sw-settings-customer-group-
             expect(wrapper.vm.customerGroupRepository.save).toHaveBeenCalledTimes(1);
             expect(onLoadCustomerGroupSpy).toHaveBeenCalled();
         });
+    });
+
+    it('should load the new customer group when the customerGroupId changes', async () => {
+        const wrapper = await createWrapper();
+        await flushPromises();
+
+        expect(wrapper.find('input[name="sw-field--customerGroup-name"]').element.value).toBe('Net price customer group');
+
+        const getSpy = jest.spyOn(customerGroupRepository, 'get').mockImplementation((id) => {
+            return Promise.resolve({
+                id,
+                name: 'Gross price customer group',
+                registrationActive: true,
+                registrationTitle: 'Foobar',
+                registrationSalesChannels: [],
+                isNew: () => false,
+            });
+        });
+
+        await wrapper.setData({ registrationTitleError: { code: 'previous-error', detail: 'Previous error' } });
+
+        expect(wrapper.text()).toContain('Previous error');
+
+        await wrapper.setProps({ customerGroupId: '2' });
+        await flushPromises();
+
+        expect(getSpy).toHaveBeenCalledWith('2', expect.anything(), expect.anything());
+        expect(wrapper.find('input[name="sw-field--customerGroup-name"]').element.value).toBe('Gross price customer group');
+        expect(wrapper.find('input[name="sw-field--customerGroup-registrationTitle"]').element.value).toBe('Foobar');
+        expect(wrapper.text()).not.toContain('Previous error');
     });
 });

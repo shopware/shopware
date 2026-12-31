@@ -1,3 +1,17 @@
+# 6.7.18.0
+
+## The Store API MCP endpoint has to be switched on per sales channel
+
+`/store-api/_mcp` is now off by default and answers `404` with `MCP__STORE_API_DISABLED` until it is switched on.
+If you use the endpoint, switch it on with "AI agent access (MCP)" in the "Status" card of the sales channel, or with the system config `core.mcp.storeApiEnabled`:
+
+```bash
+bin/console system:config:set --json core.mcp.storeApiEnabled true
+bin/console system:config:set --json --salesChannelId=<id> core.mcp.storeApiEnabled true
+```
+
+The first command switches it on for every sales channel without its own value, the second for one sales channel.
+
 # 6.7.16.0
 
 ## Reorder no longer posts its line items
@@ -2628,6 +2642,38 @@ After:
 <mt-url-field v-model="myValue" />
 ```
 
+### "mt-url-field" has no property "size" with value "medium" anymore
+
+Replace the value "medium" of the "size" prop with "default"
+
+Before:
+
+```html
+<sw-url-field size="medium" />
+```
+
+After:
+
+```html
+<mt-url-field size="default" />
+```
+
+### "mt-url-field" has no property "isInvalid" anymore
+
+Remove all occurrences of the "isInvalid" prop
+
+Before:
+
+```html
+<sw-url-field isInvalid />
+```
+
+After:
+
+```html
+<mt-url-field />
+```
+
 ### "mt-url-field" has no event "update:value" anymore
 Replace all occurrences of the "update:value" event with "update:model-value"
 
@@ -2659,22 +2705,6 @@ After:
 </mt-url-field>
 ```
 
-### "mt-url-field" has no slot "hint" anymore
-Remove all occurrences of the "hint" slot. There is no replacement for this slot.
-
-Before:
-```html
-<sw-url-field>
-    <template #hint>
-        My Hint
-    </template>
-</sw-url-field>
-```
-
-After:
-```html
-<mt-url-field />
-```
 ### Removal of "sw-progress-bar":
 The old "sw-progress-bar" component will be removed in the next major version. Please use the new "mt-progress-bar" component instead.
 

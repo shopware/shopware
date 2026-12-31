@@ -25,6 +25,16 @@ abstract class AbstractToolSearchTool extends McpToolResponse
     final public const NAME = 'shopware-tool-search';
 
     /**
+     * Deprecated tools stay callable by name, but search leaves them out when their replacement is a candidate:
+     * their name matches the words a merchant uses ("order", "state") better than their replacement does, so they
+     * would win the query. Without the replacement (for example, an allowlist that names only the deprecated tool),
+     * the deprecated tool stays searchable.
+     *
+     * @var array<string, string> deprecated tool name => replacement tool name
+     */
+    final public const DEPRECATED_TOOLS = [OrderStateTool::NAME => 'shopware-state-transition'];
+
+    /**
      * The search takes time in proportion to the length of the query, about 7 seconds for a megabyte. A query is a few
      * keywords, the longest an evaluated model sent had nine words, so this leaves ample room and costs milliseconds.
      */
@@ -72,8 +82,16 @@ abstract class AbstractToolSearchTool extends McpToolResponse
                 continue;
             }
 
-            $tools[] = $tool;
+            $tools[$tool->name] = $tool;
         }
+
+        foreach (self::DEPRECATED_TOOLS as $deprecated => $replacement) {
+            if (isset($tools[$replacement])) {
+                unset($tools[$deprecated]);
+            }
+        }
+
+        $tools = array_values($tools);
 
         // Without toolsets-list, a stateless client learns the toolset to put into `?toolsets=` from here.
         $toolsetOf = $stateless ? $this->toolsetsByTool() : null;

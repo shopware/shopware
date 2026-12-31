@@ -12,12 +12,7 @@ const { Criteria } = Shopware.Data;
 export default {
     template,
 
-    inject: [
-        'repositoryFactory',
-        'acl',
-        'feature',
-        'mediaService',
-    ],
+    inject: ['repositoryFactory', 'acl', 'feature', 'mediaService'],
 
     emits: ['generator-open', 'delivery-open', 'variants-finish-update'],
 
@@ -600,10 +595,10 @@ export default {
             });
 
             if (foundVariantIndex >= 0) {
-                delete variant.price[foundVariantIndex];
+                variant.price.splice(foundVariantIndex, 1);
             }
 
-            if (variant.price.length <= 0 || Object.keys(variant.price).length <= 0) {
+            if (variant.price.length <= 0) {
                 variant.price = null;
             }
         },

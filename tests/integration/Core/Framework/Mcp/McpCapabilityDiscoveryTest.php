@@ -4,6 +4,7 @@ namespace Shopware\Tests\Integration\Core\Framework\Mcp;
 
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Mcp\McpToolsetRegistry;
 use Shopware\Core\Framework\Mcp\McpToolsetSessionStorage;
@@ -232,6 +233,7 @@ class McpCapabilityDiscoveryTest extends TestCase
         static::assertNotContains('shopware-entity-delete', $tools);
         static::assertNotContains('shopware-system-config-read', $tools);
         static::assertNotContains('shopware-order-state', $tools);
+        static::assertNotContains('shopware-state-transition', $tools);
 
         // shopware-toolsets-list takes no parameters. Its empty `properties` must reach the client
         // as a JSON object, or strict clients reject the whole tools/list (#18722).
@@ -273,7 +275,13 @@ class McpCapabilityDiscoveryTest extends TestCase
 
         // The description is what a model routes on, so every core toolset carries an authored one
         // instead of the generated fallback.
-        foreach (['entity', 'media', 'order', 'system-config', 'theme'] as $toolset) {
+        $coreToolsets = ['entity', 'media', 'state', 'system-config', 'theme'];
+        if (!Feature::isActive('v6.8.0.0')) {
+            // The order toolset only holds the deprecated shopware-order-state tool, which is removed with the major flag.
+            $coreToolsets[] = 'order';
+        }
+
+        foreach ($coreToolsets as $toolset) {
             static::assertArrayHasKey($toolset, $descriptions);
             static::assertIsString($descriptions[$toolset]);
             static::assertStringNotContainsString('Tools explicitly assigned', $descriptions[$toolset], \sprintf('toolset "%s" has no authored description', $toolset));

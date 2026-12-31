@@ -11,12 +11,7 @@ Shopware.Service('privileges').addPrivilegeMappingEntry({
             dependencies: [],
         },
         editor: {
-            privileges: [
-                'custom_field_set:update',
-                'custom_field:update',
-                'custom_field:create',
-                'custom_field:delete',
-            ],
+            privileges: ['custom_field_set:update', 'custom_field:update', 'custom_field:create', 'custom_field:delete'],
             dependencies: ['custom_field.viewer'],
         },
         creator: {

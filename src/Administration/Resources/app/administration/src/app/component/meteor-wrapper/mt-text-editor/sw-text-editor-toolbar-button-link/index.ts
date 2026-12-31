@@ -130,12 +130,7 @@ export default Shopware.Component.wrapComponentConfig({
         },
 
         showOpenInNewTabToggle() {
-            return [
-                'link',
-                'detail',
-                'navigation',
-                'media',
-            ].includes(this.linkType);
+            return ['link', 'detail', 'navigation', 'media'].includes(this.linkType);
         },
 
         productEntityFilter(): CriteriaType {

@@ -8,6 +8,11 @@ import { searchRankingPoint } from 'src/app/service/search-ranking.service';
 const { HIGH_SEARCH_RANKING } = searchRankingPoint as { HIGH_SEARCH_RANKING: number };
 
 /**
+ * @private
+ */
+export const VARIANT_PARENTS_CACHE_KEY = 'sw-product-list-variant-parents';
+
+/**
  * The criteria of the search for the variants that match the product listing's search term,
  * copied from the listing's criteria before they are limited to main products.
  *
@@ -32,9 +37,18 @@ export function createVariantCriteria(criteria: Criteria): Criteria {
  */
 export async function rankParentsOfMatchingVariants(
     productRepository: Repository<'product'>,
-    { criteria, variantCriteria }: { criteria: Criteria; variantCriteria: Criteria },
+    { criteria, variantCriteria, silent = false }: { criteria: Criteria; variantCriteria: Criteria; silent?: boolean },
 ): Promise<void> {
-    const variants = await productRepository.search(variantCriteria, { ...Shopware.Context.api, inheritance: true });
+    const { languageId } = Shopware.Context.api;
+    const variants = await productRepository.search(
+        variantCriteria,
+        { ...Shopware.Context.api, inheritance: true },
+        {
+            cacheKey: [VARIANT_PARENTS_CACHE_KEY, languageId, variantCriteria.parse()],
+            ttl: 5 * 60 * 1000,
+            forceReload: silent,
+        },
+    );
     if (variants.length === 0) return;
 
     // The variant criteria only find variants, and every variant has a parent.

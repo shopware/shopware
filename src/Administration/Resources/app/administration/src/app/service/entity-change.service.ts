@@ -10,6 +10,15 @@ import type { Extension } from 'src/app/store/extensions.store';
 export type { EntityChange };
 
 /**
+ * The IDs that the changes report as deleted.
+ *
+ * @private
+ */
+export function deletedIds(changes: EntityChange[]): string[] {
+    return changes.filter(({ operation }) => operation === 'delete').flatMap(({ ids }) => ids);
+}
+
+/**
  * The changes to one entity that one app reported in one message.
  *
  * @private

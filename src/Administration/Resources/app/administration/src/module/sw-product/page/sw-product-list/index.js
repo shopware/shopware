@@ -3,7 +3,7 @@
  */
 
 import { createListingLoads } from 'src/app/helper/listing-load.helper';
-import { createVariantCriteria, rankParentsOfMatchingVariants } from './variant-parent-ranking';
+import { createVariantCriteria, rankParentsOfMatchingVariants, VARIANT_PARENTS_CACHE_KEY } from './variant-parent-ranking';
 import template from './sw-product-list.html.twig';
 import './sw-product-list.scss';
 
@@ -14,12 +14,7 @@ const { Criteria } = Shopware.Data;
 export default {
     template,
 
-    inject: [
-        'repositoryFactory',
-        'numberRangeService',
-        'acl',
-        'filterFactory',
-    ],
+    inject: ['repositoryFactory', 'numberRangeService', 'acl', 'filterFactory'],
 
     mixins: [Mixin.getByName('notification'), Mixin.getByName('listing'), Mixin.getByName('placeholder')],
 
@@ -298,6 +293,7 @@ export default {
     },
 
     beforeRouteLeave(to, from, next) {
+        Shopware.Service('cacheService').invalidateCaches({ cacheKey: [VARIANT_PARENTS_CACHE_KEY] });
         const goingToProductDetailPage = to.name === 'sw.product.detail.base';
 
         if (goingToProductDetailPage && this.showVariantModal) {
@@ -365,7 +361,8 @@ export default {
             }
 
             try {
-                if (this.term) await rankParentsOfMatchingVariants(this.productRepository, { criteria, variantCriteria });
+                if (this.term)
+                    await rankParentsOfMatchingVariants(this.productRepository, { criteria, variantCriteria, silent });
 
                 const currencyCriteria = new Criteria(1, 500).addSorting(Criteria.sort('name', 'ASC', false));
 

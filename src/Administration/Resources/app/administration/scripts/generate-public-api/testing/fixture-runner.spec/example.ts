@@ -400,20 +400,25 @@ export const FIXTURE: FixtureCase = {
 /** @private */
 export const NO_FAILURES: ExpectedFailures = { views: [], comparisons: [] };
 
+function comparisons(output: CaseOutput, expectedFailures = NO_FAILURES) {
+    const snapshots: Record<string, SnapshotFiles> = {
+        [FIXTURE.beforeRoot]: { files: output.before },
+        [FIXTURE.afterRoot]: { files: output.after },
+    };
+
+    return fixtureTests([FIXTURE], expectedFailures, {
+        generateSnapshot: (administrationRoot) => snapshots[administrationRoot],
+        classifyChanges: () => output.findings,
+    });
+}
+
 /**
  * @private
  *
  * The comparison `name` of the example case, against a generator and a break check that produce `output`.
  */
 export function comparison(name: string, output: CaseOutput, expectedFailures = NO_FAILURES) {
-    const snapshots: Record<string, SnapshotFiles> = {
-        [FIXTURE.beforeRoot]: { files: output.before },
-        [FIXTURE.afterRoot]: { files: output.after },
-    };
-    const test = fixtureTests([FIXTURE], expectedFailures, {
-        generateSnapshot: (administrationRoot) => snapshots[administrationRoot],
-        classifyChanges: () => output.findings,
-    }).find((candidate) => candidate.name === name);
+    const test = comparisons(output, expectedFailures).find((candidate) => candidate.name === name);
 
     if (test === undefined) {
         throw new Error(`No comparison is named ${name}`);
@@ -450,15 +455,19 @@ export const VIEWS = [
     'complete',
 ];
 
-function matches(name: string, output: CaseOutput): boolean {
-    const { actual, expected } = comparison(name, output);
-
-    return isDeepStrictEqual(actual(), expected);
-}
-
 /** @private */
 export function failingViews(output: CaseOutput): string[] {
-    return VIEWS.filter((view) => !matches(`example/${view}`, output));
+    const tests = new Map(comparisons(output).map((test) => [test.name, test]));
+
+    return VIEWS.filter((view) => {
+        const test = tests.get(`example/${view}`);
+
+        if (test === undefined) {
+            throw new Error(`No comparison is named example/${view}`);
+        }
+
+        return !isDeepStrictEqual(test.actual(), test.expected);
+    });
 }
 
 /** @private */

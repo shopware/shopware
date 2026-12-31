@@ -30,12 +30,14 @@ interface Transformed {
 /**
  * Runs the transforms of the compiler without generating code. Vue reports a template it cannot compile and
  * then fails in the code generation, which nothing here needs.
+ *
+ * `prefixIdentifiers` runs Babel expression parsing across the whole template; only scope probing needs it.
  */
-function transformed(template: string): Transformed {
+function transformed(template: string, prefixIdentifiers = false): Transformed {
     const errors: CompilerError[] = [];
     const options = { onError: (error: CompilerError) => errors.push(error), onWarn: () => {} };
     const ast = parse(template, options);
-    const [nodeTransforms, directiveTransforms] = getBaseTransformPreset(true);
+    const [nodeTransforms, directiveTransforms] = getBaseTransformPreset(prefixIdentifiers);
     const probes: Transformed['probes'] = [];
     const collect = (node: TemplateChildNode | RootNode): void => {
         if (node.type === NodeTypes.ELEMENT && node.tag === PROBE_TAG) {
@@ -51,7 +53,7 @@ function transformed(template: string): Transformed {
         });
     };
 
-    transform(ast, { ...options, prefixIdentifiers: true, nodeTransforms, directiveTransforms });
+    transform(ast, { ...options, prefixIdentifiers, nodeTransforms, directiveTransforms });
     collect(ast);
 
     return { errors, probes };
@@ -112,6 +114,10 @@ function withBlock(component: RuntimeComponent, block: string, replacement: (con
 
 /** Vue skips what is below an element it rejects, and a probe can break the `v-if` chain of its neighbours. */
 function isCompiled(probe: ElementNode): boolean {
+    return probe.codegenNode !== undefined && boundValues(probe).length > 0;
+}
+
+function isPrefixed(probe: ElementNode): boolean {
     return boundValues(probe)[0].startsWith(FROM_COMPONENT);
 }
 
@@ -144,13 +150,14 @@ function scopeVariables(component: RuntimeComponent, candidates: string[]): stri
             (_name, content, occurrence) =>
                 `<${PROBE_TAG} occurrence="${occurrence}" ${attributes}></${PROBE_TAG}>${content}`,
         ),
+        true,
     );
     const outside = new Set<string>();
     const compiled = new Set<string>();
 
     probes
         .map(({ element }) => element)
-        .filter(isCompiled)
+        .filter(isPrefixed)
         .forEach((probe) => {
             const block = blockOf(probe, occurrences);
 
@@ -174,8 +181,20 @@ function tagErrors(template: string): number {
     return count(errors, TAG_ERRORS);
 }
 
-function orphanedBranches(template: string): number {
-    return count(transformed(template).errors, [ErrorCodes.X_V_ELSE_NO_ADJACENT_IF]);
+function orphanedBranchesIfBalanced(template: string, balanced: number): number | null {
+    const errors: CompilerError[] = [];
+    const options = { onError: (error: CompilerError) => errors.push(error), onWarn: () => {} };
+    const ast = parse(template, options);
+
+    if (count(errors, TAG_ERRORS) !== balanced) {
+        return null;
+    }
+
+    const [nodeTransforms, directiveTransforms] = getBaseTransformPreset(false);
+
+    transform(ast, { ...options, prefixIdentifiers: false, nodeTransforms, directiveTransforms });
+
+    return count(errors, [ErrorCodes.X_V_ELSE_NO_ADJACENT_IF]);
 }
 
 describe('scripts/generate-public-api/read/template/block-structure against the Vue compiler', () => {
@@ -267,15 +286,36 @@ describe('scripts/generate-public-api/read/template/block-structure against the 
         const different = components
             .map((component) => {
                 const inside = containment(component.unit);
-                const orphaned = orphanedBranches(vueTemplate(component.tokens));
-                const balanced = tagErrors(vueTemplate(component.tokens));
-                // An override that adds an element to a block without content breaks a chain that only passes it.
-                const replaced = (name: string): string =>
-                    withBlock(component, name, (content) => (content.trim() === '' ? content : '<i></i>'));
-                // A block that takes one tag of an element along changes which elements are neighbours at all.
-                const names = unique(component.unit.blocks.map(({ name }) => name)).filter(
-                    (name) => tagErrors(replaced(name)) === balanced,
-                );
+                const base = vueTemplate(component.tokens);
+                const baseErrors = transformed(base).errors;
+                const orphaned = count(baseErrors, [ErrorCodes.X_V_ELSE_NO_ADJACENT_IF]);
+                const balanced = count(baseErrors, TAG_ERRORS);
+                const names: string[] = [];
+                const compiler: string[] = [];
+
+                unique(component.unit.blocks.map(({ name }) => name)).forEach((name) => {
+                    // An override that adds an element to a block without content breaks a chain that only passes it.
+                    const replaced = withBlock(component, name, (content) => (content.trim() === '' ? content : '<i></i>'));
+
+                    if (replaced === base) {
+                        names.push(name);
+
+                        return;
+                    }
+
+                    // A block that takes one tag of an element along changes which elements are neighbours at all.
+                    const replacedOrphaned = orphanedBranchesIfBalanced(replaced, balanced);
+
+                    if (replacedOrphaned === null) {
+                        return;
+                    }
+
+                    names.push(name);
+
+                    if (replacedOrphaned > orphaned) {
+                        compiler.push(name);
+                    }
+                });
 
                 return {
                     name: component.unit.name,
@@ -284,7 +324,7 @@ describe('scripts/generate-public-api/read/template/block-structure against the 
                             ({ kind, opens, closes }) => kind === 'chain' && inside(name, opens) && !inside(name, closes),
                         ),
                     ),
-                    compiler: names.filter((name) => orphanedBranches(replaced(name)) > orphaned),
+                    compiler,
                 };
             })
             .filter(({ generated, compiler }) => JSON.stringify(generated) !== JSON.stringify(compiler));

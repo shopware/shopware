@@ -4,6 +4,7 @@
  * @module core/service/utils
  */
 import { chunk, flattenDeep, flow, intersectionBy, remove, slice, throttle, uniqBy } from 'lodash-es';
+// Keep as a subpath import so `_jest.config.ts`'s `^lodash-es/debounce$` mock continues to match.
 import debounce from 'lodash-es/debounce';
 import { uuidv7 } from 'uuidv7';
 

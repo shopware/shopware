@@ -181,7 +181,7 @@ class JsonApiEncoderTest extends TestCase
         static::assertStringNotContainsString('"links":[]', $actual);
         static::assertStringContainsString('"links":{}', $actual);
 
-        $this->assertValues($fixture->getAdminJsonApiFixtures(), json_decode((string) $actual, true, 512, \JSON_THROW_ON_ERROR));
+        $this->assertValues($fixture->getAdminJsonApiFixtures(), json_decode($actual, true, 512, \JSON_THROW_ON_ERROR));
     }
 
     /**
@@ -207,7 +207,7 @@ class JsonApiEncoderTest extends TestCase
         static::assertStringNotContainsString('"attributes":[]', $actual);
         static::assertStringContainsString('"attributes":{}', $actual);
 
-        $this->assertValues($fixture->getAdminJsonApiFixtures(), json_decode((string) $actual, true, 512, \JSON_THROW_ON_ERROR));
+        $this->assertValues($fixture->getAdminJsonApiFixtures(), json_decode($actual, true, 512, \JSON_THROW_ON_ERROR));
     }
 
     public function testEncodeEntityWithToOneEntityExtension(): void

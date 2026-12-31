@@ -226,6 +226,7 @@ class CreateAppCommandTest extends TestCase
             (string) preg_replace('/\s+/', ' ', trim($commandTester->getDisplay(true)))
         );
 
+        $commandTester = $this->getCommandTester();
         $commandTester->execute(['name' => self::APP_NAME]);
 
         static::assertStringContainsString(

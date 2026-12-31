@@ -41,6 +41,9 @@ use Shopware\Tests\Unit\Storefront\Controller\Stub\AuthControllerStub;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
+use Symfony\Component\Routing\Route;
+use Symfony\Component\Routing\RouteCollection;
+use Symfony\Component\Routing\RouterInterface;
 use Symfony\Component\Validator\Constraints\Email;
 use Symfony\Component\Validator\ConstraintViolationList;
 use Symfony\Component\Validator\Validation;
@@ -187,6 +190,33 @@ class AuthControllerTest extends TestCase
         $this->controller->loginPage(new Request(), new RequestDataBag(), $context);
 
         static::assertArrayHasKey('frontend.account.logout.page', $this->controller->recorder()->redirected);
+    }
+
+    public function testGuestCustomerOnLoginPageWithAccountRedirectShouldBeLoggedOut(): void
+    {
+        $context = Generator::generateSalesChannelContext();
+        $context->getCustomer()?->setGuest(true);
+
+        $request = new Request();
+        $request->query->set('redirectTo', 'frontend.account.home.page');
+
+        $this->controller->loginPage($request, new RequestDataBag(), $context);
+
+        static::assertArrayHasKey('frontend.account.logout.page', $this->controller->recorder()->redirected);
+        static::assertArrayNotHasKey('frontend.account.home.page', $this->controller->recorder()->redirected);
+    }
+
+    public function testGuestCustomerOnLoginPageWithGuestRedirectKeepsRedirect(): void
+    {
+        $context = Generator::generateSalesChannelContext();
+        $context->getCustomer()?->setGuest(true);
+
+        $request = new Request();
+        $request->query->set('redirectTo', 'frontend.checkout.confirm.page');
+
+        $this->controller->loginPage($request, new RequestDataBag(), $context);
+
+        static::assertArrayHasKey('frontend.checkout.confirm.page', $this->controller->recorder()->redirected);
     }
 
     #[DataProvider('loginRedirectProvider')]
@@ -371,6 +401,16 @@ class AuthControllerTest extends TestCase
         $abstractConvertGuestRoute = static::createStub(AbstractConvertGuestRoute::class);
         $systemConfigService = static::createStub(SystemConfigService::class);
 
+        $routes = new RouteCollection();
+        $routes->add('frontend.account.home.page', new Route('/account', [PlatformRequest::ATTRIBUTE_LOGIN_REQUIRED => true]));
+        $routes->add('frontend.account.logout.page', new Route('/account/logout'));
+        $routes->add('frontend.checkout.confirm.page', new Route('/checkout/confirm', [
+            PlatformRequest::ATTRIBUTE_LOGIN_REQUIRED => true,
+            PlatformRequest::ATTRIBUTE_LOGIN_REQUIRED_ALLOW_GUEST => true,
+        ]));
+        $router = static::createStub(RouterInterface::class);
+        $router->method('getRouteCollection')->willReturn($routes);
+
         $controller = new AuthControllerStub(
             $accountLoginPageLoader ?? $this->accountLoginPageLoader,
             $passwordRecoveryPageLoader ?? $this->passwordRecoveryPageLoader,
@@ -381,7 +421,8 @@ class AuthControllerTest extends TestCase
             $cartFacade,
             $recoverPasswordRoute,
             $abstractConvertGuestRoute,
-            $systemConfigService
+            $systemConfigService,
+            $router
         );
 
         $containerBuilder = new ContainerBuilder();

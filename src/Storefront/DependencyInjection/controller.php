@@ -143,6 +143,7 @@ use Shopware\Storefront\Pagelet\Wishlist\GuestWishlistPageletLoader;
 use Shopware\Storefront\Storybook\StorybookService;
 use Shopware\Storefront\System\SalesChannel\SalesChannelAnalyticsLoader;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
+use Symfony\Component\Routing\RouterInterface;
 
 use function Symfony\Component\DependencyInjection\Loader\Configurator\param;
 use function Symfony\Component\DependencyInjection\Loader\Configurator\service;
@@ -218,6 +219,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(AccountRecoverPasswordPageLoader::class),
             service(ConvertGuestRoute::class),
             service(SystemConfigService::class),
+            service(RouterInterface::class),
         ])
         ->call('setContainer', [service('service_container')]);
 

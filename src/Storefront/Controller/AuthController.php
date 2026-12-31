@@ -44,6 +44,7 @@ use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Routing\Exception\InvalidParameterException;
 use Symfony\Component\Routing\Exception\MissingMandatoryParametersException;
 use Symfony\Component\Routing\Exception\RouteNotFoundException;
+use Symfony\Component\Routing\RouterInterface;
 use Symfony\Component\Validator\Constraints\EqualTo;
 use Symfony\Component\Validator\Constraints\NotBlank;
 
@@ -69,6 +70,7 @@ class AuthController extends StorefrontController
         private readonly AccountRecoverPasswordPageLoader $recoverPasswordPageLoader,
         private readonly AbstractConvertGuestRoute $convertGuestRoute,
         private readonly SystemConfigService $systemConfigService,
+        private readonly RouterInterface $router,
     ) {
     }
 
@@ -94,6 +96,11 @@ class AuthController extends StorefrontController
             ?? ($customer?->getGuest() ? 'frontend.account.logout.page' : 'frontend.account.home.page'));
 
         if ($customer !== null) {
+            // Guests cannot open login-required pages; redirecting there would loop.
+            if ($customer->getGuest() && !$this->isGuestAccessibleRoute($redirect)) {
+                $redirect = 'frontend.account.logout.page';
+            }
+
             $request->request->set('redirectTo', $redirect);
 
             return $this->createActionResponse($request);
@@ -113,6 +120,18 @@ class AuthController extends StorefrontController
             'errorSnippet' => $request->attributes->get('errorSnippet'),
             'data' => $data,
         ]);
+    }
+
+    private function isGuestAccessibleRoute(string $routeName): bool
+    {
+        $route = $this->router->getRouteCollection()->get($routeName);
+
+        if ($route === null) {
+            return false;
+        }
+
+        return !$route->getDefault(PlatformRequest::ATTRIBUTE_LOGIN_REQUIRED)
+            || (bool) $route->getDefault(PlatformRequest::ATTRIBUTE_LOGIN_REQUIRED_ALLOW_GUEST);
     }
 
     #[Route(

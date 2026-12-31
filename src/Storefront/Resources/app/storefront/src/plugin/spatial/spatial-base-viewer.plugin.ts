@@ -1,10 +1,13 @@
-// @ts-ignore
 import Plugin from 'src/plugin-system/plugin.class';
-// @ts-ignore
-import type NativeEventEmitter from 'src/helper/emitter.helper';
 import type { QuickView } from '@shopware-ag/dive/quickview';
 import type { StateData } from '@shopware-ag/dive/state';
 import { loadDIVE } from './utils/spatial-dive-load-util';
+
+type SpatialBaseViewerOptions = {
+    modelUrl: string;
+    sliderPosition: number;
+    sceneStateUrl: string | null;
+};
 
 /**
  * How long the viewer waits for its scene state before it gives up and shows its error state, in milliseconds.
@@ -16,8 +19,7 @@ const SCENE_STATE_TIMEOUT = 15000;
  *
  * @experimental stableVersion:v6.8.0 feature:SPATIAL_BASES
  */
-// @ts-ignore
-export default class SpatialBaseViewerPlugin extends Plugin {
+export default class SpatialBaseViewerPlugin extends Plugin<SpatialBaseViewerOptions, HTMLElement> {
 
     /**
      * Without a `sceneStateUrl`, the viewer shows the model behind `modelUrl`.
@@ -31,13 +33,6 @@ export default class SpatialBaseViewerPlugin extends Plugin {
     public canvas: HTMLCanvasElement | undefined;
 
     public ready = false;
-    $emitter: NativeEventEmitter;
-
-    public options!: {
-        modelUrl: string;
-        sliderPosition: number;
-        sceneStateUrl: string | null;
-    };
 
     protected dive: QuickView | undefined;
 

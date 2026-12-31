@@ -3,6 +3,7 @@
 namespace Shopware\Tests\Integration\Core\System\User\Service;
 
 use PHPUnit\Framework\TestCase;
+use Shopware\Core\Framework\Api\Context\AdminApiSource;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
@@ -138,5 +139,55 @@ class UserValidationServiceTest extends TestCase
 
         $userIdToTest = Uuid::randomHex();
         static::assertFalse($this->userValidationService->checkUsernameUnique('some User', $userIdToTest, $context));
+    }
+
+    public function testIsAdminUserReturnsTrueForAdmin(): void
+    {
+        $userId = $this->createUser(admin: true);
+
+        static::assertTrue($this->userValidationService->isAdminUser($userId, Context::createDefaultContext()));
+    }
+
+    public function testIsAdminUserReturnsFalseForNonAdmin(): void
+    {
+        $userId = $this->createUser(admin: false);
+
+        static::assertFalse($this->userValidationService->isAdminUser($userId, Context::createDefaultContext()));
+    }
+
+    public function testIsAdminUserReturnsFalseForUnknownUser(): void
+    {
+        static::assertFalse($this->userValidationService->isAdminUser(Uuid::randomHex(), Context::createDefaultContext()));
+    }
+
+    public function testIsAdminUserFindsAdminForCallerWithoutUserReadPermission(): void
+    {
+        $userId = $this->createUser(admin: true);
+
+        $source = new AdminApiSource(Uuid::randomHex());
+        $source->setPermissions(['user:create', 'user:update']);
+
+        static::assertTrue($this->userValidationService->isAdminUser($userId, Context::createDefaultContext($source)));
+    }
+
+    private function createUser(bool $admin): string
+    {
+        $userId = Uuid::randomHex();
+        $context = Context::createDefaultContext();
+
+        $this->userRepository->create([
+            [
+                'id' => $userId,
+                'username' => 'some User',
+                'firstName' => 'first',
+                'lastName' => 'last',
+                'localeId' => $this->localeRepository->searchIds(new Criteria(), $context)->firstId(),
+                'email' => 'user@shopware.com',
+                'password' => TestDefaults::HASHED_PASSWORD,
+                'admin' => $admin,
+            ],
+        ], $context);
+
+        return $userId;
     }
 }

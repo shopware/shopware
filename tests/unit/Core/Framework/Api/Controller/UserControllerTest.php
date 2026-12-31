@@ -17,6 +17,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Sso\SsoService;
 use Shopware\Core\Framework\Uuid\Uuid;
+use Shopware\Core\System\User\Service\UserValidationService;
 use Shopware\Core\System\User\UserCollection;
 use Shopware\Core\System\User\UserDefinition;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
@@ -149,6 +150,65 @@ class UserControllerTest extends TestCase
         $request = Request::create('/', Request::METHOD_PATCH, ['password' => 'new-secret-value']);
 
         $controller->upsertUser($userId, $request, $context, static::createStub(ResponseFactoryInterface::class));
+    }
+
+    public function testUpsertUserAllowsNonAdminSettingAdminFalseForNonAdminUser(): void
+    {
+        $targetUserId = Uuid::randomHex();
+        $source = new AdminApiSource(Uuid::randomHex());
+        $source->setPermissions(['user:update']);
+        $context = Context::createDefaultContext($source);
+        $request = Request::create('/api/user', Request::METHOD_POST, ['admin' => false]);
+
+        $userValidationService = static::createStub(UserValidationService::class);
+        $userValidationService->method('isAdminUser')->willReturn(false);
+
+        $userDefinition = new UserDefinition();
+        $userRepository = StaticEntityRepository::of(UserCollection::class, [], $userDefinition);
+        $responseFactory = static::createStub(ResponseFactoryInterface::class);
+        $response = new Response();
+        $responseFactory->method('createRedirectResponse')->willReturn($response);
+
+        $controller = $this->createController(
+            userRepository: $userRepository,
+            userDefinition: $userDefinition,
+            userValidationService: $userValidationService,
+        );
+
+        $result = $controller->upsertUser($targetUserId, $request, $context, $responseFactory);
+
+        static::assertSame($response, $result);
+        static::assertSame([['id' => $targetUserId]], $userRepository->upserts[0]);
+        static::assertSame([], $userRepository->updates);
+    }
+
+    #[DataProvider('upsertUserDeniedAdminFlagAsNonAdminProvider')]
+    public function testUpsertUserDeniesNonAdminChangingAdminFlag(bool $adminFlag, bool $targetIsAdmin): void
+    {
+        $targetUserId = Uuid::randomHex();
+        $source = new AdminApiSource(Uuid::randomHex());
+        $source->setPermissions(['user:update']);
+        $context = Context::createDefaultContext($source);
+        $request = Request::create('/api/user', Request::METHOD_POST, ['admin' => $adminFlag]);
+
+        $userValidationService = static::createStub(UserValidationService::class);
+        $userValidationService->method('isAdminUser')->willReturn($targetIsAdmin);
+
+        $controller = $this->createController(userValidationService: $userValidationService);
+
+        static::expectExceptionObject(new PermissionDeniedException());
+
+        $controller->upsertUser($targetUserId, $request, $context, static::createStub(ResponseFactoryInterface::class));
+    }
+
+    /**
+     * @return iterable<string, array{bool, bool}>
+     */
+    public static function upsertUserDeniedAdminFlagAsNonAdminProvider(): iterable
+    {
+        yield 'admin false for existing admin is denied' => [false, true];
+
+        yield 'admin true for non-admin user is denied' => [true, false];
     }
 
     public function testUpdateMeAllowsChangingTimezone(): void
@@ -291,6 +351,7 @@ class UserControllerTest extends TestCase
         ?SsoService $ssoService = null,
         ?EntityRepository $userRepository = null,
         ?UserDefinition $userDefinition = null,
+        ?UserValidationService $userValidationService = null,
     ): UserController {
         $connection = static::createStub(Connection::class);
         $connection->method('transactional')->willReturnCallback(static fn (\Closure $func) => $func($connection));
@@ -303,6 +364,7 @@ class UserControllerTest extends TestCase
             $userDefinition ?? static::createStub(UserDefinition::class),
             $ssoService ?? static::createStub(SsoService::class),
             $connection,
+            $userValidationService ?? static::createStub(UserValidationService::class),
         );
     }
 }

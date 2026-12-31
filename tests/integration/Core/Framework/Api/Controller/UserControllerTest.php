@@ -406,6 +406,25 @@ class UserControllerTest extends TestCase
         static::assertSame(Response::HTTP_FORBIDDEN, $response->getStatusCode());
     }
 
+    public function testCreateUserWithAdminFalseAsNonAdmin(): void
+    {
+        $this->authorizeBrowser($this->getBrowser(), [UserVerifiedScope::IDENTIFIER], ['user:create', 'user:update']);
+        $client = $this->getBrowser();
+
+        $client->jsonRequest('POST', '/api/user', [
+            'email' => 'regular@example.com',
+            'firstName' => 'Firstname',
+            'lastName' => 'Lastname',
+            'password' => TestDefaults::HASHED_PASSWORD,
+            'username' => 'regular',
+            'localeId' => static::getContainer()->get(Connection::class)->fetchOne('SELECT LOWER(HEX(id)) FROM locale LIMIT 1'),
+            'admin' => false,
+        ]);
+
+        $response = $client->getResponse();
+        static::assertSame(Response::HTTP_NO_CONTENT, $response->getStatusCode(), (string) $response->getContent());
+    }
+
     public function testPreventUpdateUserWithAdminFlagAsNonAdmin(): void
     {
         $ids = new IdsCollection();

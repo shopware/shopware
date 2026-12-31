@@ -39,6 +39,9 @@ class PromotionException extends HttpException
     public const PRICE_NOT_FOUND_FOR_ITEM = 'CHECKOUT__PRICE_NOT_FOUND_FOR_ITEM';
     public const FILTER_SORTER_NOT_FOUND = 'CHECKOUT__FILTER_SORTER_NOT_FOUND';
     public const FILTER_PICKER_NOT_FOUND = 'CHECKOUT__FILTER_PICKER_NOT_FOUND';
+    /**
+     * @deprecated tag:v6.8.0 - Will be removed without replacement, as the exception is never thrown
+     */
     public const PROMOTION_USAGE_LOCKED = 'CHECKOUT__PROMOTION_USAGE_LOCKED';
     public const PROMOTION_USED_DELETE_RESTRICTION = 'CHECKOUT__PROMOTION_USED_DELETE_RESTRICTION';
 
@@ -252,8 +255,13 @@ class PromotionException extends HttpException
         );
     }
 
+    /**
+     * @deprecated tag:v6.8.0 - Will be removed without replacement, as the redemption lock is acquired blocking and never fails with this exception
+     */
     public static function promotionUsageLocked(string $promotionCodeOrId): self
     {
+        Feature::triggerDeprecationOrThrow('v6.8.0.0', Feature::deprecatedMethodMessage(self::class, __METHOD__, 'v6.8.0.0'));
+
         return new self(
             Response::HTTP_CONFLICT,
             self::PROMOTION_USAGE_LOCKED,

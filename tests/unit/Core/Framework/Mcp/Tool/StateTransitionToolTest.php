@@ -134,7 +134,7 @@ class StateTransitionToolTest extends TestCase
         $stateMachineRegistry->method('getAvailableTransitions')->willReturn([$this->transition('cancel', 'cancelled')]);
         $stateMachineRegistry->expects($this->exactly(2))->method('transition')->willReturnCallback(function () use (&$calls): StateMachineStateCollection {
             if (++$calls === 2) {
-                throw StateMachineException::stateMachineTransitionLocked('mcp_one_state', $this->recordId);
+                throw StateMachineException::stateMachineInvalidEntityId('mcp_one_state', $this->recordId);
             }
 
             return new StateMachineStateCollection();
@@ -147,7 +147,7 @@ class StateTransitionToolTest extends TestCase
         );
 
         static::assertSame(McpToolError::TOOL_ERROR, $result->error?->code);
-        static::assertStringContainsString('transitions[1]: State machine transition for entity "mcp_one_state"', $result->error->message);
+        static::assertStringContainsString('transitions[1]: Unable to read entity "mcp_one_state"', $result->error->message);
         static::assertStringContainsString('Applied before it and kept: 1. Not attempted: 1.', $result->error->message);
         static::assertSame(1, $result->error->details['index']);
         static::assertSame($ids[1], $result->error->details['id']);
@@ -157,7 +157,7 @@ class StateTransitionToolTest extends TestCase
         static::assertSame($ids, array_column($transitions, 'id'));
         static::assertSame('cancelled', $transitions[0]['to']);
         static::assertSame(McpToolError::TOOL_ERROR, $transitions[1]['error']['code']);
-        static::assertStringContainsString('is locked', $transitions[1]['error']['message']);
+        static::assertStringContainsString('Unable to read entity', $transitions[1]['error']['message']);
         static::assertSame(['index' => 2, 'entity' => 'mcp_one_state', 'stateField' => 'stateId', 'id' => $ids[2], 'action' => 'cancel', 'status' => 'notAttempted'], $transitions[2]);
     }
 

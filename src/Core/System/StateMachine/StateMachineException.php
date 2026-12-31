@@ -3,6 +3,7 @@
 namespace Shopware\Core\System\StateMachine;
 
 use Shopware\Core\Framework\Api\Exception\MissingPrivilegeException;
+use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\HttpException;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\ShopwareHttpException;
@@ -21,6 +22,9 @@ class StateMachineException extends HttpException
     public const STATE_MACHINE_INVALID_STATE_FIELD = 'SYSTEM__STATE_MACHINE_INVALID_STATE_FIELD';
     public const STATE_MACHINE_NOT_FOUND = 'SYSTEM__STATE_MACHINE_NOT_FOUND';
     public const STATE_MACHINE_STATE_NOT_FOUND = 'SYSTEM__STATE_MACHINE_STATE_NOT_FOUND';
+    /**
+     * @deprecated tag:v6.8.0 - Will be removed without replacement, as the exception is never thrown
+     */
     public const STATE_MACHINE_TRANSITION_LOCKED = 'SYSTEM__STATE_MACHINE_TRANSITION_LOCKED';
     public const STATE_MACHINE_WITHOUT_INITIAL_STATE = 'SYSTEM__STATE_MACHINE_WITHOUT_INITIAL_STATE';
     public const UNNECESSARY_TRANSITION = 'SYSTEM__UNNECESSARY_TRANSITION';
@@ -81,8 +85,13 @@ class StateMachineException extends HttpException
         );
     }
 
+    /**
+     * @deprecated tag:v6.8.0 - Will be removed without replacement, as the transition lock is acquired blocking and never fails with this exception
+     */
     public static function stateMachineTransitionLocked(string $entityName, string $entityId): self
     {
+        Feature::triggerDeprecationOrThrow('v6.8.0.0', Feature::deprecatedMethodMessage(self::class, __METHOD__, 'v6.8.0.0'));
+
         return new self(
             Response::HTTP_CONFLICT,
             self::STATE_MACHINE_TRANSITION_LOCKED,

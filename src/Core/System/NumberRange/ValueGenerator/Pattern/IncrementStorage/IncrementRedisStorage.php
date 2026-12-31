@@ -3,9 +3,13 @@
 namespace Shopware\Core\System\NumberRange\ValueGenerator\Pattern\IncrementStorage;
 
 use Shopware\Core\Framework\Adapter\Cache\RedisConnectionFactory;
+use Shopware\Core\Framework\Adapter\Lock\LockManager;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
+use Shopware\Core\Framework\Deprecation\BCChange\BecomesInternal;
+use Shopware\Core\Framework\Deprecation\BCChange\ParameterTypeNarrowing;
+use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Plugin\Exception\DecorationPatternException;
 use Shopware\Core\System\NumberRange\NumberRangeCollection;
@@ -17,18 +21,37 @@ use Symfony\Component\Lock\LockFactory;
 #[Package('framework')]
 class IncrementRedisStorage extends AbstractIncrementStorage
 {
+    private readonly LockManager $lockManager;
+
     /**
      * @param RedisTypeHint $redis
      * @param EntityRepository<NumberRangeCollection> $numberRangeRepository
      */
+    #[BecomesInternal(version: 'v6.8.0', description: 'The constructor of this DI service may change without notice.')]
+    #[ParameterTypeNarrowing(
+        version: 'v6.8.0',
+        parameterName: 'lockFactory',
+        newType: LockManager::class,
+        description: 'Pass the LockManager service instead of the LockFactory.'
+    )]
     public function __construct(
         /**
          * @phpstan-ignore shopware.propertyNativeType (Cannot type natively, as Symfony might change the implementation in the future)
          */
         private $redis,
-        private readonly LockFactory $lockFactory,
+        LockFactory|LockManager $lockFactory,
         private readonly EntityRepository $numberRangeRepository
     ) {
+        if ($lockFactory instanceof LockFactory) {
+            Feature::triggerDeprecationOrThrow(
+                'v6.8.0.0',
+                'Constructing IncrementRedisStorage with a LockFactory is deprecated, pass the LockManager service instead.'
+            );
+
+            $lockFactory = new LockManager($lockFactory);
+        }
+
+        $this->lockManager = $lockFactory;
     }
 
     /**
@@ -54,24 +77,18 @@ class IncrementRedisStorage extends AbstractIncrementStorage
 
         // if the configured start value is greater than the current increment
         // we need a lock so that the value be only set once to the start value
-        $lock = $this->lockFactory->createLock('number-range-' . $config['id']);
+        return $this->lockManager->runIfFree(
+            'number-range-' . $config['id'],
+            function () use ($key, $start, $increment): int {
+                // to set the current increment to the new configured start we use incrementBy, rather than simply setting the new start value
+                // to prevent issues where maybe the increment value is already increment to higher value by competing requests
+                $newIncr = $this->redis->incrBy($key, $start - $increment); // // @phpstan-ignore-line - because multiple redis implementations phpstan doesn't like this
+                \assert(\is_int($newIncr));
 
-        if (!$lock->acquire()) {
-            // we can't acquire the lock, meaning another request will increase the increment value to the new start value
-            // so we can use the current increment for now
-            return $increment;
-        }
-
-        try {
-            // to set the current increment to the new configured start we use incrementBy, rather than simply setting the new start value
-            // to prevent issues where maybe the increment value is already increment to higher value by competing requests
-            $newIncr = $this->redis->incrBy($key, $start - $increment); // // @phpstan-ignore-line - because multiple redis implementations phpstan doesn't like this
-            \assert(\is_int($newIncr));
-
-            return $newIncr;
-        } finally {
-            $lock->release();
-        }
+                return $newIncr;
+            },
+            static fn (): int => $increment,
+        );
     }
 
     /**
@@ -123,24 +140,20 @@ class IncrementRedisStorage extends AbstractIncrementStorage
     public function increaseToAtLeast(string $configurationId, int $value): void
     {
         $key = $this->getKey($configurationId);
-        $lock = $this->lockFactory->createLock('number-range-' . $configurationId);
-        if (!$lock->acquire(true)) {
-            return;
-        }
+        $this->lockManager->waitAndRun(
+            'number-range-' . $configurationId,
+            function () use ($key, $value): void {
+                $currentValue = $this->redis->get($key);
+                $currentValue = $currentValue === false || $currentValue === null ? 0 : (int) $currentValue;
 
-        try {
-            $currentValue = $this->redis->get($key);
-            $currentValue = $currentValue === false || $currentValue === null ? 0 : (int) $currentValue;
+                $increment = $value - $currentValue;
+                if ($increment <= 0) {
+                    return;
+                }
 
-            $increment = $value - $currentValue;
-            if ($increment <= 0) {
-                return;
-            }
-
-            $this->redis->incrBy($key, $increment); // @phpstan-ignore-line - because multiple redis implementations phpStan doesn't like this
-        } finally {
-            $lock->release();
-        }
+                $this->redis->incrBy($key, $increment); // @phpstan-ignore-line - because multiple redis implementations phpStan doesn't like this
+            },
+        );
     }
 
     public function getDecorated(): AbstractIncrementStorage

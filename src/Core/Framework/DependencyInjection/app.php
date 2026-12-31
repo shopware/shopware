@@ -12,6 +12,7 @@ use Shopware\Core\Content\Media\File\TrustedUrlResolver;
 use Shopware\Core\Content\Media\MediaService;
 use Shopware\Core\Framework\Adapter\Asset\AssetService;
 use Shopware\Core\Framework\Adapter\Cache\CacheClearer;
+use Shopware\Core\Framework\Adapter\Lock\LockManager;
 use Shopware\Core\Framework\Adapter\Twig\StringTemplateRenderer;
 use Shopware\Core\Framework\Api\Serializer\JsonEntityEncoder;
 use Shopware\Core\Framework\App\AclToken\AppAclTokenIssuer;
@@ -1130,7 +1131,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             param('kernel.shopware_version'),
             service('cache.app_url_verification'),
             service(HttpClientInterface::class),
-            service('lock.factory'),
+            service(LockManager::class),
             service('logger'),
             service(ClockInterface::class),
             env('APP_URL'),

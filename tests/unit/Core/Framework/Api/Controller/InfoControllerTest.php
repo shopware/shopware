@@ -71,7 +71,8 @@ class InfoControllerTest extends TestCase
     {
         parent::setUp();
         $this->versionHistory = new VersionHistory(new ArrayKeyValueStorage(), new MockClock('2026-11-04T10:00:00+00:00'), '6.6.9999999-dev');
-        $this->versionHistory->record(VersionHistoryEntryType::INSTALL);
+        $this->versionHistory->recordShopwareVersion(VersionHistoryEntryType::INSTALL);
+        $this->versionHistory->recordPluginUpdate('SwagCommercial', '7.17.0', '7.18.0');
         $this->shopIdProvider = $this->createMock(ShopIdProvider::class);
         $this->statsService = static::createStub(StatsService::class);
         $this->migrationInfo = static::createStub(MigrationInfo::class);
@@ -156,6 +157,9 @@ class InfoControllerTest extends TestCase
         static::assertSame([
             ['version' => '6.6.9999999-dev', 'recordedAt' => '2026-11-04T10:00:00+00:00', 'type' => 'install'],
         ], $data['versionHistory']);
+        static::assertSame([
+            ['plugin' => 'SwagCommercial', 'from' => '7.17.0', 'to' => '7.18.0', 'recordedAt' => '2026-11-04T10:00:00+00:00'],
+        ], $data['pluginUpdateHistory']);
     }
 
     public function testReturnsCurrentShopIdIfShopIdFingerprintsHaveChanged(): void

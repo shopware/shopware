@@ -213,7 +213,7 @@ class DatabaseMigratorTest extends TestCase
             [[Kernel::SHOPWARE_FALLBACK_VERSION, 'install']],
             array_map(
                 static fn (array $entry): array => [$entry['version'], $entry['type']],
-                $writtenConfig[VersionHistory::STORAGE_KEY],
+                $writtenConfig[VersionHistory::SHOPWARE_VERSIONS_STORAGE_KEY],
             ),
         );
     }

@@ -167,12 +167,14 @@ class InfoControllerTest extends TestCase
         static::assertIsArray($decodedResponse['settings']['private_allowed_mime_types_by_extension']);
         static::assertContains('application/pdf', $decodedResponse['settings']['private_allowed_mime_types_by_extension']['pdf']);
         static::assertIsArray($decodedResponse['versionHistory']);
+        static::assertIsArray($decodedResponse['pluginUpdateHistory']);
 
         // reset environment-based mismatch
         $decodedResponse['bundles'] = [];
         $decodedResponse['versionRevision'] = $expected['versionRevision'];
         $expected['settings']['firstMigrationDate'] = $decodedResponse['settings']['firstMigrationDate'];
         $expected['versionHistory'] = $decodedResponse['versionHistory'];
+        $expected['pluginUpdateHistory'] = $decodedResponse['pluginUpdateHistory'];
         unset($decodedResponse['settings']['private_allowed_mime_types_by_extension']);
 
         static::assertSame($expected, $decodedResponse);

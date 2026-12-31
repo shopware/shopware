@@ -19,14 +19,24 @@ type VersionHistory = NonNullable<ContextState['app']['config']['versionHistory'
 /**
  * @private
  */
+export interface WhatsNewPlugin {
+    name: string;
+    since: string;
+}
+
+/**
+ * @private
+ */
 export interface WhatsNewItem {
     key: string;
     since: string;
+    plugin?: WhatsNewPlugin;
     userDays?: number;
 }
 
 interface WhatsNewEntry {
     since: string;
+    plugin?: WhatsNewPlugin;
     seenAt: number;
     dismissed?: boolean;
 }
@@ -78,7 +88,11 @@ function getArrivedAt(since: string, versionHistory: VersionHistory): number | n
     return Date.parse(arrival.recordedAt);
 }
 
-function isNewInShop(since: string): boolean {
+function isInShopPeriod(arrivedAt: number): boolean {
+    return Date.now() - arrivedAt < DURATIONS.SHOP_DAYS * DAY_IN_MS;
+}
+
+function isNewByShopwareUpdate(since: string): boolean {
     const { versionHistory } = Shopware.Context.app.config;
     const currentVersion = Shopware.Context.app.config.version ?? '';
 
@@ -92,7 +106,29 @@ function isNewInShop(since: string): boolean {
 
     const arrivedAt = getArrivedAt(since, versionHistory);
 
-    return arrivedAt !== null && Date.now() - arrivedAt < DURATIONS.SHOP_DAYS * DAY_IN_MS;
+    return arrivedAt !== null && isInShopPeriod(arrivedAt);
+}
+
+function isNewByPluginUpdate(plugin: WhatsNewPlugin): boolean {
+    const { pluginUpdateHistory } = Shopware.Context.app.config;
+
+    if (!pluginUpdateHistory) {
+        return false;
+    }
+
+    return pluginUpdateHistory
+        .filter((update) => update.plugin === plugin.name)
+        .filter((update) => compareVersions(update.from, plugin.since) < 0)
+        .filter((update) => compareVersions(update.to, plugin.since) >= 0)
+        .some((update) => isInShopPeriod(Date.parse(update.recordedAt)));
+}
+
+function isNewInShop(since: string, plugin?: WhatsNewPlugin): boolean {
+    if (isNewByShopwareUpdate(since)) {
+        return true;
+    }
+
+    return plugin !== undefined && isNewByPluginUpdate(plugin);
 }
 
 function toEntries(stored: unknown): Record<string, WhatsNewEntry> {
@@ -113,12 +149,12 @@ const whatsNewStore = Shopware.Store.register({
 
     getters: {
         isNewInShop: () => {
-            return (since: string): boolean => isNewInShop(since);
+            return (since: string, plugin?: WhatsNewPlugin): boolean => isNewInShop(since, plugin);
         },
 
         isVisible: (state) => {
             return (item: WhatsNewItem): boolean => {
-                if (!state.isLoaded || !isNewInShop(item.since)) {
+                if (!state.isLoaded || !isNewInShop(item.since, item.plugin)) {
                     return false;
                 }
 
@@ -163,6 +199,7 @@ const whatsNewStore = Shopware.Store.register({
                     item.key,
                     {
                         since: item.since,
+                        plugin: item.plugin,
                         seenAt,
                     },
                 ]);
@@ -182,6 +219,7 @@ const whatsNewStore = Shopware.Store.register({
                     item.key,
                     {
                         since: item.since,
+                        plugin: item.plugin,
                         seenAt: this.entries[item.key]?.seenAt ?? Date.now(),
                         dismissed: true,
                     },
@@ -199,7 +237,10 @@ const whatsNewStore = Shopware.Store.register({
                 ...Object.fromEntries(changedEntries),
             };
 
-            const entriesInPeriod = Object.entries(mergedEntries).filter(([, entry]) => isNewInShop(entry.since));
+            const entriesInPeriod = Object.entries(mergedEntries).filter(([, entry]) =>
+                isNewInShop(entry.since, entry.plugin),
+            );
+
             this.entries = Object.fromEntries(entriesInPeriod);
 
             try {

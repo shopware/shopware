@@ -169,6 +169,7 @@ export default Shopware.Component.wrapComponentConfig({
             return {
                 key: `settings.${settingsItem.name}`,
                 since: settingsItem.since,
+                plugin: settingsItem.plugin,
             };
         },
 

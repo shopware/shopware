@@ -9,14 +9,19 @@ use Shopware\Core\Framework\Log\Package;
 /**
  * @internal
  *
- * @phpstan-type VersionHistoryEntry array{version: string, recordedAt: string, type: value-of<VersionHistoryEntryType>}
+ * @phpstan-type ShopwareVersionEntry array{version: string, recordedAt: string, type: value-of<VersionHistoryEntryType>}
+ * @phpstan-type PluginUpdateEntry array{plugin: string, from: string, to: string, recordedAt: string}
  */
 #[Package('framework')]
 final readonly class VersionHistory
 {
-    final public const STORAGE_KEY = 'core.versionHistory';
+    final public const SHOPWARE_VERSIONS_STORAGE_KEY = 'core.versionHistory';
 
-    private const MAX_ENTRIES = 24;
+    final public const PLUGIN_UPDATES_STORAGE_KEY = 'core.pluginUpdateHistory';
+
+    private const MAX_SHOPWARE_VERSIONS = 24;
+
+    private const PLUGIN_UPDATES_PERIOD = '-30 days';
 
     public function __construct(
         private AbstractKeyValueStorage $storage,
@@ -25,9 +30,9 @@ final readonly class VersionHistory
     ) {
     }
 
-    public function record(VersionHistoryEntryType $type): void
+    public function recordShopwareVersion(VersionHistoryEntryType $type): void
     {
-        $entries = $type === VersionHistoryEntryType::INSTALL ? [] : $this->all();
+        $entries = $type === VersionHistoryEntryType::INSTALL ? [] : $this->shopwareVersions();
 
         if (\in_array($this->shopwareVersion, array_column($entries, 'version'), true)) {
             return;
@@ -40,17 +45,66 @@ final readonly class VersionHistory
         ];
 
         $this->storage->set(
-            self::STORAGE_KEY,
-            \array_slice($entries, -self::MAX_ENTRIES)
+            self::SHOPWARE_VERSIONS_STORAGE_KEY,
+            \array_slice($entries, -self::MAX_SHOPWARE_VERSIONS)
+        );
+    }
+
+    public function recordPluginUpdate(string $plugin, string $from, string $to): void
+    {
+        if ($from === $to) {
+            return;
+        }
+
+        $now = $this->clock->now();
+        $periodStart = $now->modify(self::PLUGIN_UPDATES_PERIOD);
+
+        $entries = array_filter(
+            $this->pluginUpdates(),
+            static fn (array $entry): bool => new \DateTimeImmutable($entry['recordedAt']) > $periodStart,
+        );
+
+        $entries[] = [
+            'plugin' => $plugin,
+            'from' => $from,
+            'to' => $to,
+            'recordedAt' => $now->format(\DateTimeInterface::ATOM),
+        ];
+
+        $this->storage->set(
+            self::PLUGIN_UPDATES_STORAGE_KEY,
+            array_values($entries),
         );
     }
 
     /**
-     * @return list<VersionHistoryEntry>
+     * @return list<ShopwareVersionEntry>
      */
-    public function all(): array
+    public function shopwareVersions(): array
     {
-        $stored = $this->storage->get(self::STORAGE_KEY, []);
+        /** @var list<ShopwareVersionEntry> $entries */
+        $entries = $this->read(self::SHOPWARE_VERSIONS_STORAGE_KEY);
+
+        return $entries;
+    }
+
+    /**
+     * @return list<PluginUpdateEntry>
+     */
+    public function pluginUpdates(): array
+    {
+        /** @var list<PluginUpdateEntry> $entries */
+        $entries = $this->read(self::PLUGIN_UPDATES_STORAGE_KEY);
+
+        return $entries;
+    }
+
+    /**
+     * @return array<mixed>
+     */
+    private function read(string $key): array
+    {
+        $stored = $this->storage->get($key, []);
 
         if (\is_string($stored)) {
             $stored = \json_decode($stored, true);
@@ -60,7 +114,6 @@ final readonly class VersionHistory
             return [];
         }
 
-        /** @var list<VersionHistoryEntry> $stored */
         return $stored;
     }
 }

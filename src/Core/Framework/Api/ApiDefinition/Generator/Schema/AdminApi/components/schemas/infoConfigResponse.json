@@ -186,6 +186,21 @@
               "required": ["version", "recordedAt", "type"],
               "additionalProperties": false
             }
+          },
+          "pluginUpdateHistory": {
+            "type": "array",
+            "description": "Plugin updates of this shop, oldest first. Entries older than 30 days are removed when the next plugin update is recorded.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "plugin": { "type": "string", "description": "Technical name of the plugin." },
+                "from": { "type": "string", "description": "Plugin version before the update." },
+                "to": { "type": "string", "description": "Plugin version after the update." },
+                "recordedAt": { "type": "string", "format": "date-time", "description": "Time the update finished." }
+              },
+              "required": ["plugin", "from", "to", "recordedAt"],
+              "additionalProperties": false
+            }
           }
         },
         "required": ["version", "shopId", "versionRevision", "adminWorker", "bundles", "settings", "inAppPurchases"],

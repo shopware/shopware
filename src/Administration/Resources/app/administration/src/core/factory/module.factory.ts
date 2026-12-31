@@ -9,6 +9,7 @@ import types from 'src/core/service/utils/types.utils';
 import MiddlewareHelper from 'src/core/helper/middleware.helper';
 import type { NavigationGuard, RouteLocationNamedRaw, RouteRecordRedirectOption, RouterLinkProps } from 'vue-router';
 import type { App } from 'vue';
+import type { WhatsNewPlugin } from 'src/app/store/whats-new.store';
 import type { ComponentConfig } from './async-component.factory';
 import type { Snippets } from './locale.factory';
 
@@ -83,6 +84,7 @@ interface SettingsItem {
     name?: string;
     label?: string;
     since?: string;
+    plugin?: WhatsNewPlugin;
 }
 
 /**

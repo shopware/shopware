@@ -557,6 +557,39 @@ describe('module/sw-settings/page/sw-settings-index', () => {
         afterEach(() => {
             Shopware.Context.app.config.version = originalConfig.version;
             Shopware.Context.app.config.versionHistory = originalConfig.versionHistory;
+            Shopware.Context.app.config.pluginUpdateHistory = originalConfig.pluginUpdateHistory;
+        });
+
+        /**
+         * @regression
+         * @see https://github.com/shopware/shopware/issues/22825
+         */
+        it('shows the new badge on the settings item of a plugin that was updated long after core', async () => {
+            Shopware.Context.app.config.versionHistory = [
+                { version: '6.7.17.0', recordedAt: new Date(Date.now() - 86400000 * 40).toISOString(), type: 'update' },
+            ];
+            Shopware.Context.app.config.pluginUpdateHistory = [
+                { plugin: 'SwagCommercial', from: '7.17.0', to: '7.18.0', recordedAt: new Date().toISOString() },
+            ];
+            Shopware.Store.get('settingsItems').addItem({
+                group: 'plugins',
+                to: 'sw.settings.plugin.index',
+                icon: 'regular-cog',
+                id: 'sw-settings-plugin',
+                name: 'settings-plugin',
+                label: 'Plugin setting',
+                since: '6.7.17.0',
+                plugin: {
+                    name: 'SwagCommercial',
+                    since: '7.18.0',
+                },
+            });
+
+            const wrapper = await createWrapper();
+            await flushPromises();
+
+            expect(wrapper.findAll('.sw-settings-item__new-badge')).toHaveLength(1);
+            expect(wrapper.find('#sw-settings-plugin .sw-settings-item__new-badge').exists()).toBe(true);
         });
 
         it('shows the new badge next to the new settings item once the version history arrived and remembers that the user saw it', async () => {

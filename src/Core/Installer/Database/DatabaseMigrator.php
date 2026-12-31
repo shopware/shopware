@@ -77,7 +77,7 @@ class DatabaseMigrator
 
         if ($isFinished) {
             // The installer kernel has no core container, so VersionHistorySubscriber never sees an install event here.
-            (new VersionHistory(new MySQLKeyValueStorage($connection), $this->clock, $this->version))->record(VersionHistoryEntryType::INSTALL);
+            (new VersionHistory(new MySQLKeyValueStorage($connection), $this->clock, $this->version))->recordShopwareVersion(VersionHistoryEntryType::INSTALL);
         }
 
         return [

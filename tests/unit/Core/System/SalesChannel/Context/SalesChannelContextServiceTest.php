@@ -471,6 +471,94 @@ class SalesChannelContextServiceTest extends TestCase
         yield 'no esi request and no cart => true' => [new Request(), false, true];
     }
 
+    #[DataProvider('esiRequestWithoutStoredRulesProvider')]
+    public function testCalculatesRulesForEsiRequestWithoutStoredRules(Request $request): void
+    {
+        $token = Uuid::randomHex();
+        $cart = new Cart($token);
+        $areaRuleIds = [RuleAreas::PRODUCT_AREA => ['rule-1'], RuleAreas::PROMOTION_AREA => ['rule-2']];
+
+        $factory = static::createStub(SalesChannelContextFactory::class);
+        $factory->method('create')->willReturn(Generator::generateSalesChannelContext());
+
+        $cartCalculator = $this->createMock(CartCalculator::class);
+        $cartCalculator
+            ->expects($this->once())
+            ->method('calculateByToken')
+            ->willReturnCallback(static function (string $token, SalesChannelContext $context) use ($cart, $areaRuleIds): Cart {
+                $context->setRuleIds(['rule-1', 'rule-2']);
+                $context->setAreaRuleIds($areaRuleIds);
+
+                return $cart;
+            });
+
+        $cartService = $this->createMock(CartService::class);
+        $cartService->method('hasCart')->willReturn(true);
+        $cartService->expects($this->once())->method('setCart')->with($cart);
+
+        $this->requestStack->push($request);
+
+        $service = new SalesChannelContextService(
+            $factory,
+            $cartCalculator,
+            static::createStub(SalesChannelContextPersister::class),
+            $cartService,
+            static::createStub(EventDispatcherInterface::class),
+            $this->requestStack,
+        );
+
+        $context = $service->get(new SalesChannelContextServiceParameters(TestDefaults::SALES_CHANNEL, $token));
+
+        static::assertSame(['rule-1', 'rule-2'], $context->getRuleIds());
+        static::assertSame($areaRuleIds, $context->getAreaRuleIds());
+    }
+
+    public static function esiRequestWithoutStoredRulesProvider(): \Generator
+    {
+        yield 'request without a session' => [new Request(attributes: ['_esi' => true])];
+
+        $lazySessionRequest = new Request(attributes: ['_esi' => true]);
+        $lazySessionRequest->setSessionFactory(static fn (): never => static::fail('The session must not be initialized.'));
+
+        yield 'request with a session that is not initialized, as in fragments of an error page' => [$lazySessionRequest];
+
+        $emptySessionRequest = new Request(attributes: ['_esi' => true]);
+        $emptySessionRequest->setSession(new Session(new MockArraySessionStorage()));
+
+        yield 'request with a session that holds no rules' => [$emptySessionRequest];
+    }
+
+    public function testReusesStoredEmptyRulesForEsiRequest(): void
+    {
+        $factory = static::createStub(SalesChannelContextFactory::class);
+        $factory->method('create')->willReturn(Generator::generateSalesChannelContext());
+
+        $cartCalculator = $this->createMock(CartCalculator::class);
+        $cartCalculator->expects($this->never())->method(static::anything());
+
+        $cartService = static::createStub(CartService::class);
+        $cartService->method('hasCart')->willReturn(true);
+
+        $this->setupSessionAndRequest([
+            SalesChannelContextService::RULE_IDS => [],
+            SalesChannelContextService::AREA_RULE_IDS => [],
+        ], ['_esi' => true]);
+
+        $service = new SalesChannelContextService(
+            $factory,
+            $cartCalculator,
+            static::createStub(SalesChannelContextPersister::class),
+            $cartService,
+            static::createStub(EventDispatcherInterface::class),
+            $this->requestStack,
+        );
+
+        $context = $service->get(new SalesChannelContextServiceParameters(TestDefaults::SALES_CHANNEL, Uuid::randomHex()));
+
+        static::assertSame([], $context->getRuleIds());
+        static::assertSame([], $context->getAreaRuleIds());
+    }
+
     public function testAddStatesFromOriginalContext(): void
     {
         $token = 'test-token';

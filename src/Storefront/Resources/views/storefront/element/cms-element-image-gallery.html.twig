@@ -35,45 +35,63 @@
         {% endif %}
 
         {% set zoomImageContainerSelector = sliderConfig.zoomImageContainerSelector.value %}
-        {% set arViewerBaseOptions = {
-            snippets: {
-                arErrors: {
-                    desktopNotSupported: {
-                        reason: 'spatial.ar.errors.desktopNotSupported.reason'|trans|striptags,
-                        solution: 'spatial.ar.errors.desktopNotSupported.solution'|trans|striptags
+        {% if hasSpatialMedia %}
+            {% set arViewerBaseOptions = {
+                snippets: {
+                    arErrors: {
+                        desktopNotSupported: {
+                            reason: 'spatial.ar.errors.desktopNotSupported.reason'|trans|striptags,
+                            solution: 'spatial.ar.errors.desktopNotSupported.solution'|trans|striptags
+                        },
+                        notSafariOnIOS: {
+                            reason: 'spatial.ar.errors.notSafariOnIOS.reason'|trans|striptags,
+                            solution: 'spatial.ar.errors.notSafariOnIOS.solution'|trans|striptags
+                        },
+                        IOSVersionMismatch: {
+                            reason: 'spatial.ar.errors.IOSVersionMismatch.reason'|trans|striptags,
+                            solution: 'spatial.ar.errors.IOSVersionMismatch.solution'|trans|striptags
+                        },
+                        unknownIOSError: {
+                            reason: 'spatial.ar.errors.unknownIOSError.reason'|trans|striptags,
+                            solution: 'spatial.ar.errors.unknownIOSError.solution'|trans|striptags
+                        },
+                        unknownARError: {
+                            reason: 'spatial.ar.errors.unknownARError.reason'|trans|striptags,
+                            solution: 'spatial.ar.errors.unknownARError.solution'|trans|striptags
+                        }
                     },
-                    notSafariOnIOS: {
-                        reason: 'spatial.ar.errors.notSafariOnIOS.reason'|trans|striptags,
-                        solution: 'spatial.ar.errors.notSafariOnIOS.solution'|trans|striptags
-                    },
-                    IOSVersionMismatch: {
-                        reason: 'spatial.ar.errors.IOSVersionMismatch.reason'|trans|striptags,
-                        solution: 'spatial.ar.errors.IOSVersionMismatch.solution'|trans|striptags
-                    },
-                    unknownIOSError: {
-                        reason: 'spatial.ar.errors.unknownIOSError.reason'|trans|striptags,
-                        solution: 'spatial.ar.errors.unknownIOSError.solution'|trans|striptags
-                    },
-                    unknownARError: {
-                        reason: 'spatial.ar.errors.unknownARError.reason'|trans|striptags,
-                        solution: 'spatial.ar.errors.unknownARError.solution'|trans|striptags
-                    }
-                },
-                openArView: 'spatial.ar.openArView'|trans|striptags,
-                launchingArView: 'spatial.ar.launchingArView'|trans|striptags,
-            }
-        } %}
+                    openArView: 'spatial.ar.openArView'|trans|striptags,
+                    launchingArView: 'spatial.ar.launchingArView'|trans|striptags,
+                }
+            } %}
+        {% else %}
+            {% set arViewerBaseOptions = {} %}
+        {% endif %}
 
         {# @deprecated tag:v6.8.0 - Product video microdata replaced by JSON-LD in json-ld-product.html.twig. Will be removed. #}
-        {% set isProduct = element.fieldConfig.elements.sliderItems.value == 'product.media' and element.fieldConfig.elements.sliderItems.source == 'mapped' %}
+        {% set isProduct = sliderConfig.sliderItems.value == 'product.media' and sliderConfig.sliderItems.source == 'mapped' %}
+        {% set useFetchPriorityOnFirstItem = sliderConfig.useFetchPriorityOnFirstItem.value is true %}
     {% endif %}
 
     {% if fallbackImageTitle is not defined %}
-        {% set fallbackImageTitle = page.product.translated.name|default('') %}
+        {% set fallbackImageTitle = page.product.translated['name']|default('') %}
     {% endif %}
 
     {# @var mediaItems \Shopware\Core\Content\Media\MediaCollection #}
     {% set imageCount = mediaItems|length %}
+
+    {% if imageCount > 1 %}
+        {% set previousLabel = 'general.previous'|trans|striptags %}
+        {% set nextLabel = 'general.next'|trans|striptags %}
+    {% endif %}
+
+    {% set isJsonLdActive = false %}
+    {% if feature('JSON_LD_DATA') %}
+        {% set isJsonLdActive = true %}
+    {% endif %}
+
+    {% set addProductMicrodata = not isJsonLdActive and isProduct %}
+    {% set isCoverOrContain = displayMode == 'cover' or displayMode == 'contain' %}
 
     {# too many underneath thumbs or slider dots make them hard to see #}
     {% set maxItemsToShowMobileNav = 5 %}
@@ -100,8 +118,8 @@
         }) %}
     {% endif %}
 
-    {% set defaultEnableAugmentedReality = config('core.media.defaultEnableAugmentedReality') %}
-    {% set defaultArPlacement = config('core.media.defaultARPlacement') %}
+    {% set defaultEnableAugmentedReality = (hasSpatialMedia is not defined or hasSpatialMedia) ? config('core.media.defaultEnableAugmentedReality') : false %}
+    {% set defaultArPlacement = (hasSpatialMedia is not defined or hasSpatialMedia) ? config('core.media.defaultARPlacement') : null %}
 
     <div class="cms-element-{{ element.type }}{% if displayMode == 'standard' and verticalAlign %} has-vertical-alignment{% endif %}">
         {% block element_image_gallery_alignment %}
@@ -216,18 +234,20 @@
                                                      data-gallery-slider-container="true">
                                                     {% block element_image_gallery_inner_items %}
                                                         {% for image in mediaItems %}
+                                                            {% set isSpatial = image.isSpatial() %}
+
                                                             {% block element_image_gallery_inner_item %}
                                                                 <div class="gallery-slider-item-container">
                                                                     <div class="gallery-slider-item is-{{ displayMode }} js-magnifier-container"
-                                                                        {% if minHeight and (displayMode == 'cover' or displayMode == 'contain') %} style="min-height: {{ minHeight }}"{% endif %}
-                                                                        {% if (displayMode == 'standard' and image.isSpatial()) %} style="min-height: 240px"{% endif %}>
+                                                                        {% if minHeight and isCoverOrContain %} style="min-height: {{ minHeight }}"{% endif %}
+                                                                        {% if displayMode == 'standard' and isSpatial %} style="min-height: 240px"{% endif %}>
                                                                         {% set attributes = {
                                                                             class: 'img-fluid gallery-slider-image',
-                                                                            title: (image.translated.title ?: fallbackImageTitle)
+                                                                            title: (image.translated['title'] ?: fallbackImageTitle)
                                                                         } %}
 
                                                                         {# @experimental stableVersion:v6.8.0 feature:SPATIAL_BASES #}
-                                                                        {% if image.isSpatial() %}
+                                                                        {% if isSpatial %}
                                                                             {% block element_image_gallery_inner_item_spatial %}
                                                                                  {% block element_image_gallery_inner_item_spatial_loader %}
                                                                                      <span class="badge bg-secondary m-3 position-absolute top-0 end-0 d-md-none">3D</span>
@@ -243,7 +263,7 @@
                                                                                         {% block element_image_gallery_inner_item_spatial_canvas_viewer %}
                                                                                             {% set spatialGalleryViewerOptions = {
                                                                                                 modelUrl: image.url,
-                                                                                                sliderPosition: loop.index0,
+                                                                                                sliderPosition: loop['index0'],
                                                                                             } %}
                                                                                             <canvas
                                                                                                 data-spatial-gallery-slider-viewer
@@ -312,12 +332,8 @@
                                                                             {% endblock %}
                                                                         {% elseif image.getMediaType().getName() === 'VIDEO' %}
                                                                             {% block element_image_gallery_inner_item_video %}
-                                                                                {% set attributes = attributes|merge({ controls: true }) %}
-
                                                                                 {# @deprecated tag:v6.8.0 - Product video microdata replaced by JSON-LD in json-ld-product.html.twig. Will be removed. #}
-                                                                                {% if not feature('JSON_LD_DATA') and isProduct %}
-                                                                                    {% set attributes = attributes|merge({ itemprop: 'video' }) %}
-                                                                                {% endif %}
+                                                                                {% set attributes = attributes|merge(addProductMicrodata ? { controls: true, itemprop: 'video' } : { controls: true }) %}
 
                                                                                 {% sw_include '@Storefront/storefront/utilities/video.html.twig' with {
                                                                                     media: image,
@@ -327,26 +343,26 @@
                                                                         {% else %}
                                                                             {% block element_image_gallery_inner_item_image %}
                                                                                 {% set attributes = attributes|merge({
-                                                                                    class: attributes.class ~ ' magnifier-image js-magnifier-image',
-                                                                                    alt: (image.translated.alt ?: fallbackImageTitle),
+                                                                                    class: attributes['class'] ~ ' magnifier-image js-magnifier-image',
+                                                                                    alt: (image.translated['alt'] ?: fallbackImageTitle),
                                                                                     'data-full-image': image.url,
                                                                                     tabindex: '0'
                                                                                 }) %}
 
-                                                                                {% if displayMode == 'cover' or displayMode == 'contain' %}
+                                                                                {% if isCoverOrContain %}
                                                                                     {% set attributes = attributes|merge({ 'data-object-fit': displayMode }) %}
                                                                                 {% endif %}
 
                                                                                 {# @deprecated tag:v6.8.0 - Product image microdata replaced by JSON-LD in json-ld-product.html.twig. Will be removed. #}
-                                                                                {% if not feature('JSON_LD_DATA') and isProduct %}
+                                                                                {% if addProductMicrodata %}
                                                                                     {% set attributes = attributes|merge({ itemprop: 'image' }) %}
                                                                                 {% endif %}
 
-                                                                                {% if loop.first and sliderConfig.useFetchPriorityOnFirstItem.value is true %}
-                                                                                    {% set attributes = attributes|merge({ fetchpriority: 'high' }) %}
-                                                                                {% endif %}
-
-                                                                                {% if not loop.first %}
+                                                                                {% if loop['first'] %}
+                                                                                    {% if useFetchPriorityOnFirstItem %}
+                                                                                        {% set attributes = attributes|merge({ fetchpriority: 'high' }) %}
+                                                                                    {% endif %}
+                                                                                {% else %}
                                                                                     {% set attributes = attributes|merge({ loading: 'lazy' }) %}
                                                                                 {% endif %}
 
@@ -379,7 +395,7 @@
                                                         {% block element_image_gallery_inner_control_items %}
                                                             {% block element_image_gallery_inner_control_prev %}
                                                                 <button class="base-slider-controls-prev gallery-slider-controls-prev{% if navigationArrows == 'outside' %} is-nav-prev-outside{% elseif navigationArrows == 'inside' %} is-nav-prev-inside{% endif %}"
-                                                                        aria-label="{{ 'general.previous'|trans|striptags }}">
+                                                                        aria-label="{{ previousLabel }}">
                                                                     {% block element_image_gallery_inner_control_prev_icon %}
                                                                         {% sw_icon 'arrow-head-left' %}
                                                                     {% endblock %}
@@ -388,7 +404,7 @@
 
                                                             {% block element_image_gallery_inner_control_next %}
                                                                 <button class="base-slider-controls-next gallery-slider-controls-next{% if navigationArrows == 'outside' %} is-nav-next-outside{% elseif navigationArrows == 'inside' %} is-nav-next-inside{% endif %}"
-                                                                        aria-label="{{ 'general.next'|trans|striptags }}">
+                                                                        aria-label="{{ nextLabel }}">
                                                                     {% block element_image_gallery_inner_control_next_icon %}
                                                                         {% sw_icon 'arrow-head-right' %}
                                                                     {% endblock %}
@@ -403,9 +419,10 @@
                                         {% block element_image_gallery_inner_single %}
                                             <div class="gallery-slider-single-image is-{{ displayMode }} js-magnifier-container"{% if minHeight %} style="min-height: {{ minHeight }}"{% endif %}>
                                                 {% if imageCount > 0 %}
+                                                    {% set firstMedia = mediaItems|first %}
                                                     {% set attributes = {
                                                         class: 'img-fluid gallery-slider-image',
-                                                        title: (mediaItems|first.translated.title ?: fallbackImageTitle)
+                                                        title: (firstMedia.translated['title'] ?: fallbackImageTitle)
                                                     } %}
 
                                                     {% for image in mediaItems %}
@@ -426,7 +443,7 @@
                                                                         {% block element_image_gallery_inner_single_spatial_canvas_viewer %}
                                                                             {% set spatialGalleryViewerOptions = {
                                                                                 modelUrl: image.url,
-                                                                                sliderPosition: loop.index0,
+                                                                                sliderPosition: loop['index0'],
                                                                             } %}
                                                                             <canvas
                                                                                     data-spatial-gallery-slider-viewer
@@ -494,40 +511,36 @@
                                                                     {% endblock %}
                                                                 {% endblock %}
                                                             {% endblock %}
-                                                        {% elseif mediaItems|first.getMediaType().getName() === 'VIDEO' %}
+                                                        {% elseif firstMedia.getMediaType().getName() === 'VIDEO' %}
                                                             {% block element_image_gallery_inner_single_video %}
-                                                                {% set attributes = attributes|merge({ controls: true }) %}
-
                                                                 {# @deprecated tag:v6.8.0 - Product video microdata replaced by JSON-LD in json-ld-product.html.twig. Will be removed. #}
-                                                                {% if not feature('JSON_LD_DATA') and isProduct %}
-                                                                    {% set attributes = attributes|merge({ itemprop: 'video' }) %}
-                                                                {% endif %}
+                                                                {% set attributes = attributes|merge(addProductMicrodata ? { controls: true, itemprop: 'video' } : { controls: true }) %}
 
                                                                 {% sw_include '@Storefront/storefront/utilities/video.html.twig' with {
-                                                                    media: mediaItems|first,
+                                                                    media: firstMedia,
                                                                     attributes: attributes
                                                                 } %}
                                                             {% endblock %}
                                                         {% else %}
                                                             {% block element_image_gallery_inner_single_image %}
                                                                 {% set attributes = attributes|merge({
-                                                                    class: attributes.class ~ ' magnifier-image js-magnifier-image',
-                                                                    alt: (mediaItems|first.translated.alt ?: fallbackImageTitle),
-                                                                    'data-full-image': mediaItems|first.url,
+                                                                    class: attributes['class'] ~ ' magnifier-image js-magnifier-image',
+                                                                    alt: (firstMedia.translated['alt'] ?: fallbackImageTitle),
+                                                                    'data-full-image': firstMedia.url,
                                                                     tabindex: '0'
                                                                 }) %}
 
-                                                                {% if displayMode == 'cover' or displayMode == 'contain' %}
+                                                                {% if isCoverOrContain %}
                                                                     {% set attributes = attributes|merge({ 'data-object-fit': displayMode }) %}
                                                                 {% endif %}
 
                                                                 {# @deprecated tag:v6.8.0 - Product image microdata replaced by JSON-LD in json-ld-product.html.twig. Will be removed. #}
-                                                                {% if not feature('JSON_LD_DATA') and isProduct %}
+                                                                {% if addProductMicrodata %}
                                                                     {% set attributes = attributes|merge({ itemprop: 'image' }) %}
                                                                 {% endif %}
 
                                                                 {% sw_thumbnails 'gallery-slider-image-thumbnails' with {
-                                                                    media: mediaItems|first,
+                                                                    media: firstMedia,
                                                                     attributes: attributes,
                                                                     sizes: {
                                                                         xs: '100vw',
@@ -561,8 +574,8 @@
                                                     {% block element_image_gallery_slider_dots_button %}
                                                         <button
                                                             class="base-slider-dot"
-                                                            data-nav-dot="{{ loop.index }}"
-                                                            aria-label="{{ 'component.cms.imageGallery.sliderDotLabel'|trans({ '%index%': loop.index, '%total%': mediaItems|length })|striptags }}"
+                                                            data-nav-dot="{{ loop['index'] }}"
+                                                            aria-label="{{ 'component.cms.imageGallery.sliderDotLabel'|trans({ '%index%': loop['index'], '%total%': imageCount })|striptags }}"
                                                             tabindex="-1">
                                                         </button>
                                                     {% endblock %}
@@ -590,7 +603,7 @@
                                                                 <div class="gallery-slider-thumbnails-item-inner">
                                                                     {% set attributes = {
                                                                         class: 'gallery-slider-thumbnails-image',
-                                                                        title: (image.translated.title ?: fallbackImageTitle)
+                                                                        title: (image.translated['title'] ?: fallbackImageTitle)
                                                                     } %}
 
                                                                     {# @experimental stableVersion:v6.8.0 feature:SPATIAL_BASES #}
@@ -604,7 +617,7 @@
                                                                     {% elseif image.getMediaType().getName() === 'VIDEO' %}
                                                                         {% block element_image_gallery_inner_thumbnails_item_inner_video %}
                                                                             {# @deprecated tag:v6.8.0 - Product video microdata replaced by JSON-LD in json-ld-product.html.twig. Will be removed. #}
-                                                                            {% if not feature('JSON_LD_DATA') and isProduct %}
+                                                                            {% if addProductMicrodata %}
                                                                                 {% set attributes = attributes|merge({ itemprop: 'video' }) %}
                                                                             {% endif %}
 
@@ -617,16 +630,12 @@
                                                                         {% endblock %}
                                                                         {% else %}
                                                                         {% block element_image_gallery_inner_thumbnails_item_inner_image %}
-                                                                            {% set attributes = attributes|merge({
-                                                                                alt: (image.translated.alt ?: false)
-                                                                            }) %}
-
                                                                             {# No native loading="lazy" here: in the "left" layout the thumbnail strip is a vertical tiny-slider, whose init waits for every slide image to report `complete` before firing `onInit`. Browsers that defer lazy images (Firefox, Safari) never complete them, so `onInit` never runs and the `is-loading` class is never removed. #}
-
                                                                             {# @deprecated tag:v6.8.0 - Product image microdata replaced by JSON-LD in json-ld-product.html.twig. Will be removed. #}
-                                                                            {% if not feature('JSON_LD_DATA') and isProduct %}
-                                                                                {% set attributes = attributes|merge({ itemprop: 'image' }) %}
-                                                                            {% endif %}
+                                                                            {% set attributes = attributes|merge(addProductMicrodata
+                                                                                ? { alt: (image.translated['alt'] ?: false), itemprop: 'image' }
+                                                                                : { alt: (image.translated['alt'] ?: false) }
+                                                                            ) %}
 
                                                                             {% sw_thumbnails 'gallery-slider-thumbnails-image-thumbnails' with {
                                                                                 media: image,
@@ -651,7 +660,7 @@
                                             {% block element_image_gallery_inner_thumbnails_controls_prev %}
                                                 <button
                                                     class="base-slider-controls-prev gallery-slider-thumbnails-controls-prev"
-                                                    aria-label="{{ 'general.previous'|trans|striptags }}"
+                                                    aria-label="{{ previousLabel }}"
                                                 >
                                                     {% if galleryPosition == 'left' %}
                                                         {% block element_image_gallery_inner_thumbnails_controls_left_prev_icon %}
@@ -668,7 +677,7 @@
                                             {% block element_image_gallery_inner_thumbnails_controls_next %}
                                                 <button
                                                     class="base-slider-controls-next gallery-slider-thumbnails-controls-next"
-                                                    aria-label="{{ 'general.next'|trans|striptags }}"
+                                                    aria-label="{{ nextLabel }}"
                                                 >
                                                     {% if galleryPosition == 'left' %}
                                                         {% block element_image_gallery_inner_thumbnails_controls_left_next_icon %}
@@ -757,33 +766,36 @@
                                                                          data-gallery-slider-container="true">
                                                                         {% block element_image_gallery_inner_zoom_modal_slider_items %}
                                                                             {% for image in mediaItems %}
+                                                                                {% set isSpatial = image.isSpatial() %}
+                                                                                {% set isVideo = not isSpatial and image.getMediaType().getName() === 'VIDEO' %}
+
                                                                                 {% block element_image_gallery_inner_zoom_modal_slider_item %}
                                                                                     <div class="gallery-slider-item">
                                                                                         {% block element_image_gallery_inner_zoom_modal_slider_item_zoom_container %}
                                                                                             <div class="image-zoom-container"
-                                                                                                 {% if image.getMediaType().getName() !== 'VIDEO' %}data-image-zoom="true"{% endif %}>
+                                                                                                 {% if not isVideo %}data-image-zoom="true"{% endif %}>
                                                                                                 {% set attributes = {
                                                                                                     class: 'gallery-slider-image',
-                                                                                                    title: (image.translated.title ?: fallbackImageTitle)
+                                                                                                    title: (image.translated['title'] ?: fallbackImageTitle)
                                                                                                 } %}
 
                                                                                                 {% block element_image_gallery_inner_zoom_modal_slider_item_image %}
                                                                                                     {# @experimental stableVersion:v6.8.0 feature:SPATIAL_BASES #}
-                                                                                                    {% if image.isSpatial() %}
+                                                                                                    {% if isSpatial %}
                                                                                                         {% block element_image_gallery_inner_zoom_modal_slider_item_image_spatial %}
                                                                                                             {% sw_thumbnails 'gallery-slider-image-thumbnails' with {
                                                                                                                 media: image,
                                                                                                                 attributes: {
                                                                                                                     class: 'd-none gallery-slider-image js-image-zoom-element js-load-img',
-                                                                                                                    alt: (image.translated.alt ?: fallbackImageTitle),
-                                                                                                                    title: (image.translated.title ?: fallbackImageTitle)
+                                                                                                                    alt: (image.translated['alt'] ?: fallbackImageTitle),
+                                                                                                                    title: (image.translated['title'] ?: fallbackImageTitle)
                                                                                                                 },
                                                                                                                 load: false,
                                                                                                                 loadOriginalImage: true,
                                                                                                                 autoColumnSizes: false
                                                                                                             } %}
                                                                                                         {% endblock %}
-                                                                                                    {% elseif image.getMediaType().getName() === 'VIDEO' %}
+                                                                                                    {% elseif isVideo %}
                                                                                                         {% block element_image_gallery_inner_zoom_modal_slider_item_image_video %}
                                                                                                             {% set attributes = attributes|merge({ controls: true }) %}
 
@@ -795,8 +807,8 @@
                                                                                                     {% else %}
                                                                                                         {% block element_image_gallery_inner_zoom_modal_slider_item_image_image %}
                                                                                                             {% set attributes = attributes|merge({
-                                                                                                                class: attributes.class ~ ' js-image-zoom-element js-load-img',
-                                                                                                                alt: (image.translated.alt ?: fallbackImageTitle),
+                                                                                                                class: attributes['class'] ~ ' js-image-zoom-element js-load-img',
+                                                                                                                alt: (image.translated['alt'] ?: fallbackImageTitle),
                                                                                                                 tabindex: '0'
                                                                                                             }) %}
 
@@ -814,7 +826,7 @@
 
                                                                                             {# @experimental stableVersion:v6.8.0 feature:SPATIAL_BASES #}
                                                                                             {% block element_image_gallery_inner_zoom_modal_slider_item_zoom_container_spatial %}
-                                                                                                {% if image.isSpatial() %}
+                                                                                                {% if isSpatial %}
                                                                                                     {% block element_image_gallery_inner_zoom_modal_slider_item_zoom_container_spatial_loader %}
                                                                                                         <span class="badge bg-secondary m-3 position-absolute top-0 end-0 d-md-none">3D</span>
                                                                                                         <div class="spatial-canvas-spinner position-absolute top-50 start-50 translate-middle bg-white flex justify-content-center align-items-center" style="--bs-bg-opacity: .8;">
@@ -829,7 +841,7 @@
                                                                                                             {% block element_image_gallery_inner_zoom_modal_slider_item_zoom_container_spatial_canvas_viewer %}
                                                                                                                 {% set spatialGalleryViewerOptions = {
                                                                                                                     modelUrl: image.url,
-                                                                                                                    sliderPosition: loop.index0,
+                                                                                                                    sliderPosition: loop['index0'],
                                                                                                                 } %}
                                                                                                                 <canvas
                                                                                                                         data-spatial-zoom-gallery-slider-viewer
@@ -896,7 +908,7 @@
                                                                              data-gallery-slider-controls="true">
                                                                             {% block element_image_gallery_inner_zoom_modal_slider_control_prev %}
                                                                                 <button class="base-slider-controls-prev gallery-slider-controls-prev"
-                                                                                        aria-label="{{ 'general.previous'|trans|striptags }}">
+                                                                                        aria-label="{{ previousLabel }}">
                                                                                     {% block element_image_gallery_inner_zoom_modal_slider_control_prev_icon %}
                                                                                         {% sw_icon 'arrow-head-left' %}
                                                                                     {% endblock %}
@@ -905,7 +917,7 @@
 
                                                                             {% block element_image_gallery_inner_zoom_modal_slider_control_next %}
                                                                                 <button class="base-slider-controls-next gallery-slider-controls-next"
-                                                                                        aria-label="{{ 'general.next'|trans|striptags }}">
+                                                                                        aria-label="{{ nextLabel }}">
                                                                                     {% block element_image_gallery_inner_zoom_modal_slider_control_next_icon %}
                                                                                         {% sw_icon 'arrow-head-right' %}
                                                                                     {% endblock %}
@@ -924,13 +936,13 @@
                                                                         <div class="gallery-slider-modal-controls">
                                                                             <div data-thumbnail-slider-controls="true" class="gallery-slider-modal-thumbnails">
                                                                                 <button class="base-slider-controls-prev gallery-slider-thumbnails-controls-prev"
-                                                                                        aria-label="{{ 'general.previous'|trans|striptags }}">
+                                                                                        aria-label="{{ previousLabel }}">
                                                                                     {% block element_image_gallery_inner_zoom_modal_thumbnails_controls_prev_icon %}
                                                                                         {% sw_icon 'arrow-head-left' %}
                                                                                     {% endblock %}
                                                                                 </button>
                                                                                 <button class="base-slider-controls-next gallery-slider-thumbnails-controls-next"
-                                                                                        aria-label="{{ 'general.next'|trans|striptags }}">
+                                                                                        aria-label="{{ nextLabel }}">
                                                                                     {% block element_image_gallery_inner_zoom_modal_thumbnails_controls_next_icon %}
                                                                                         {% sw_icon 'arrow-head-right' %}
                                                                                     {% endblock %}
@@ -950,7 +962,7 @@
                                                                                                 <div class="gallery-slider-thumbnails-item-inner">
                                                                                                     {% set attributes = {
                                                                                                         class: 'gallery-slider-thumbnails-image',
-                                                                                                        title: (image.translated.title ?: fallbackImageTitle)
+                                                                                                        title: (image.translated['title'] ?: fallbackImageTitle)
                                                                                                     } %}
 
                                                                                                     {# @experimental stableVersion:v6.8.0 feature:SPATIAL_BASES #}
@@ -973,8 +985,8 @@
                                                                                                     {% else %}
                                                                                                         {% block element_image_gallery_inner_zoom_modal_thumbnails_item_inner_image %}
                                                                                                             {% set attributes = attributes|merge({
-                                                                                                                class: attributes.class ~ ' js-load-img',
-                                                                                                                alt: (image.translated.alt ?: false)
+                                                                                                                class: attributes['class'] ~ ' js-load-img',
+                                                                                                                alt: (image.translated['alt'] ?: false)
                                                                                                             }) %}
 
                                                                                                             {% sw_thumbnails 'gallery-slider-thumbnails-image-thumbnails' with {

@@ -41,6 +41,11 @@ use Twig\Loader\FilesystemLoader;
 #[CoversClass(IconCacheTwigFilter::class)]
 class IconCacheTwigFilterTest extends TestCase
 {
+    protected function tearDown(): void
+    {
+        IconCacheTwigFilter::disable();
+    }
+
     public function testStorefrontRenderIconCacheEnabled(): void
     {
         $twig = $this->createFinder([
@@ -86,6 +91,60 @@ class IconCacheTwigFilterTest extends TestCase
                     </span>    <span class="icon icon-minus" aria-hidden="true">
                                         <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="24" height="24" viewBox="0 0 24 24"><use xlink:href="#icons-default-minus" fill="#758CA3" fill-rule="evenodd" /></svg>
                     </span>'), str_replace(' ', '', $rendered->getContent() ?: ''));
+    }
+
+    public function testExtractCacheEntryExtractsIdAndStripsDefs(): void
+    {
+        $svg = '<svg><defs><path id="icons-solid-star" d="M0 0" /></defs><use xlink:href="#icons-solid-star" /></svg>';
+
+        static::assertSame([
+            'id' => 'icons-solid-star',
+            'stripped' => '<svg><use xlink:href="#icons-solid-star" /></svg>',
+        ], IconCacheTwigFilter::extractCacheEntry($svg));
+    }
+
+    public function testExtractCacheEntryReturnsNullWithoutIdOrForEmptyIcon(): void
+    {
+        static::assertNull(IconCacheTwigFilter::extractCacheEntry(''));
+        static::assertNull(IconCacheTwigFilter::extractCacheEntry('<svg><path d="M0 0" /></svg>'));
+        static::assertNull(IconCacheTwigFilter::extractCacheEntry('<svg><path id="" d="M0 0" /></svg>'));
+    }
+
+    public function testResolveIconReturnsFullIconWhenCacheIsDisabled(): void
+    {
+        $full = '<svg><defs><path id="star" /></defs><use xlink:href="#star" /></svg>';
+        $stripped = '<svg><use xlink:href="#star" /></svg>';
+
+        IconCacheTwigFilter::disable();
+
+        static::assertSame($full, IconCacheTwigFilter::resolveIcon($full, 'star', $stripped));
+        static::assertSame($full, IconCacheTwigFilter::resolveIcon($full, 'star', $stripped));
+    }
+
+    public function testResolveIconDeduplicatesAndInteroperatesWithIconCacheFilter(): void
+    {
+        $full = '<svg><defs><path id="star" /></defs><use xlink:href="#star" /></svg>';
+        $stripped = '<svg><use xlink:href="#star" /></svg>';
+        $filter = new IconCacheTwigFilter();
+
+        IconCacheTwigFilter::enable();
+
+        $firstStatic = IconCacheTwigFilter::resolveIcon($full, 'star', $stripped);
+        $secondStatic = IconCacheTwigFilter::resolveIcon($full, 'star', $stripped);
+        $afterStaticDynamic = $filter->iconCache($full);
+
+        static::assertSame($full, $firstStatic);
+        static::assertSame($stripped, $secondStatic);
+        static::assertSame($stripped, $afterStaticDynamic);
+
+        IconCacheTwigFilter::enable();
+
+        $firstDynamic = $filter->iconCache($full);
+        $afterDynamicStatic = IconCacheTwigFilter::resolveIcon($full, 'star', $stripped);
+
+        static::assertSame($full, $firstDynamic);
+        static::assertSame($stripped, $afterDynamicStatic);
+        static::assertSame('', $filter->iconCache(''));
     }
 
     public function buildContainer(): ContainerInterface

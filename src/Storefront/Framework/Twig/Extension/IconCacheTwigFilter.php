@@ -40,7 +40,7 @@ class IconCacheTwigFilter extends AbstractExtension
 
     public function iconCache(?string $icon): ?string
     {
-        if (!self::$enabled || $icon === null) {
+        if (!self::$enabled || $icon === null || $icon === '') {
             return $icon;
         }
 
@@ -51,6 +51,46 @@ class IconCacheTwigFilter extends AbstractExtension
             }
             self::$iconCache[$iconId[1]] = preg_replace('#<defs>.*</defs>#', '', $icon, 1);
         }
+
+        return $icon;
+    }
+
+    /**
+     * @internal
+     *
+     * @return array{id: string, stripped: string}|null
+     */
+    public static function extractCacheEntry(string $icon): ?array
+    {
+        if ($icon === '') {
+            return null;
+        }
+
+        preg_match('#id="(.*?)"#', $icon, $iconId);
+        if (\count($iconId) !== 2 || $iconId[1] === '') {
+            return null;
+        }
+
+        return [
+            'id' => $iconId[1],
+            'stripped' => preg_replace('#<defs>.*</defs>#', '', $icon, 1) ?? $icon,
+        ];
+    }
+
+    /**
+     * @internal
+     */
+    public static function resolveIcon(string $icon, string $iconId, string $strippedIcon): string
+    {
+        if (!self::$enabled) {
+            return $icon;
+        }
+
+        if (isset(self::$iconCache[$iconId])) {
+            return self::$iconCache[$iconId];
+        }
+
+        self::$iconCache[$iconId] = $strippedIcon;
 
         return $icon;
     }

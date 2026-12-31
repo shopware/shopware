@@ -370,6 +370,9 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->tag('twig.extension');
 
     $services->set(IconExtension::class)
+        ->args([
+            service(TemplateFinder::class),
+        ])
         ->tag('twig.extension');
 
     $services->set(ThumbnailExtension::class)

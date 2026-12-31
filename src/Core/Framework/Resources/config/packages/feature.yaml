@@ -48,7 +48,7 @@ shopware:
       - name: TWIG_COMPILE_TIME_OPTIMIZATION
         default: false
         toggleable: true
-        description: "Experimental! Optimize static Twig feature flag calls at compile time"
+        description: "Experimental! Optimize static Twig feature flag and icon calls at compile time"
       - name: ENABLE_OPENSEARCH_FOR_ADMIN_API
         default: false
         toggleable: true

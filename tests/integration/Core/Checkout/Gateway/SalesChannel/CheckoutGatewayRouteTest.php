@@ -22,6 +22,7 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Rule\Rule;
 use Shopware\Core\Framework\Test\TestCaseBase\SalesChannelApiTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
+use Shopware\Core\System\DeliveryTime\DeliveryTimeEntity;
 use Shopware\Core\Test\Integration\App\GuzzleHistoryCollector;
 use Shopware\Core\Test\Integration\App\TestAppServer;
 use Shopware\Core\Test\Integration\PaymentHandler\TestPaymentHandler;
@@ -97,6 +98,44 @@ class CheckoutGatewayRouteTest extends TestCase
         static::assertSame('payment_test', $payments[0]['technicalName']);
         static::assertArrayHasKey('technicalName', $payments[1]);
         static::assertSame('payment_new-test', $payments[1]['technicalName']);
+    }
+
+    public function testLoadAddsShippingMethod(): void
+    {
+        static::getContainer()->get('shipping_method.repository')->create([[
+            'id' => $this->ids->create('new-shipping'),
+            'name' => 'Shipping 2',
+            'technicalName' => 'shipping_new-test',
+            'active' => true,
+            'deliveryTime' => [
+                'id' => $this->ids->create('delivery-time'),
+                'name' => '1-3 days',
+                'min' => 1,
+                'max' => 3,
+                'unit' => DeliveryTimeEntity::DELIVERY_TIME_DAY,
+            ],
+        ]], Context::createDefaultContext());
+
+        $body = \json_encode([
+            [
+                'command' => 'add-shipping-method',
+                'payload' => [
+                    'shippingMethodTechnicalName' => 'shipping_new-test',
+                ],
+            ],
+        ], flags: \JSON_THROW_ON_ERROR);
+
+        $secret = \hash_hmac('sha256', $body, 'secret');
+
+        $this->appendNewResponse(new Response(200, [RequestSigner::SHOPWARE_APP_SIGNATURE => $secret], $body));
+
+        $this->browser->request('GET', '/store-api/checkout/gateway');
+        static::assertNotFalse($this->browser->getResponse()->getContent());
+        $response = \json_decode($this->browser->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR);
+
+        static::assertArrayHasKey('shipments', $response, 'Response has probably errors');
+        static::assertIsArray($response['shipments']);
+        static::assertContains('shipping_new-test', array_column($response['shipments'], 'technicalName'));
     }
 
     public function testLoadWithHandlerError(): void

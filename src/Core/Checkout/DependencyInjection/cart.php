@@ -495,7 +495,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
 
     $services->set(AddShippingMethodCommandHandler::class)
         ->args([
-            service('payment_method.repository'),
+            service('shipping_method.repository'),
             service(ExceptionLogger::class),
         ])
         ->tag('shopware.checkout.gateway.command');

@@ -178,7 +178,7 @@ class SeoUrlPersister
         RetryableTransaction::retryable($this->connection, function () use ($obsoleted, $retargets, $insertQuery, $foreignKeys, $updatedFks, $routeName, $languageId, $salesChannelId): void {
             $this->retargetPathInfos($retargets, $routeName, $languageId, $salesChannelId);
             $this->obsoleteIds($obsoleted, $salesChannelId);
-            $insertQuery->execute();
+            $insertQuery->executeWithinTransaction();
 
             $deletedIds = array_diff($foreignKeys, $updatedFks);
             $notDeletedIds = array_unique(array_intersect($foreignKeys, $updatedFks));

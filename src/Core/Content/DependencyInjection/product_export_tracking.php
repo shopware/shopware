@@ -4,6 +4,7 @@
  * @codeCoverageIgnore - DI wiring only
  */
 
+use Doctrine\DBAL\Connection;
 use Shopware\Core\Content\ProductExport\Tracking\Extension\CustomerSalesChannelTrackingExtension;
 use Shopware\Core\Content\ProductExport\Tracking\Extension\OrderSalesChannelTrackingExtension;
 use Shopware\Core\Content\ProductExport\Tracking\Extension\SalesChannelProductExportTrackingExtension;
@@ -40,6 +41,7 @@ return static function (ContainerConfigurator $container): void {
             service('logger'),
             service('request_stack'),
             service('cache.object'),
+            service(Connection::class),
         ])
         ->tag('kernel.event_subscriber');
 };

@@ -339,7 +339,7 @@ class SearchKeywordUpdater implements ResetInterface
         foreach ($keywords as $insert) {
             $queue->addInsert(ProductSearchKeywordDefinition::ENTITY_NAME, $insert);
         }
-        $queue->execute();
+        $queue->executeWithinTransaction();
     }
 
     /**

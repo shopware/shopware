@@ -117,6 +117,7 @@ class DataAbstractionLayerException extends HttpException
     public const PRIMARY_KEY_NOT_PROVIDED = 'FRAMEWORK__PRIMARY_KEY_NOT_PROVIDED';
     public const NO_GENERATOR_FOR_FIELD_TYPE = 'FRAMEWORK__NO_GENERATOR_FOR_FIELD_TYPE';
     public const FOREIGN_KEY_NOT_FOUND_IN_DEFINITION = 'FRAMEWORK__FOREIGN_KEY_NOT_FOUND_IN_DEFINITION';
+    public const ATOMIC_TRANSACTION_FAILED = 'FRAMEWORK__ATOMIC_TRANSACTION_FAILED';
     public const INVALID_CHUNK_SIZE = 'FRAMEWORK__INVALID_CHUNK_SIZE';
     public const HOOK_INJECTION_EXCEPTION = 'FRAMEWORK__HOOK_INJECTION_EXCEPTION';
     /**
@@ -1022,6 +1023,17 @@ class DataAbstractionLayerException extends HttpException
             self::FOREIGN_KEY_NOT_FOUND_IN_DEFINITION,
             'Foreign key for association "{{ association }}" not found. Please add one to "{{ entityDefinition }}"',
             ['association' => $association, 'entityDefinition' => $entityDefinition]
+        );
+    }
+
+    public static function atomicTransactionFailed(\Throwable $failure): self
+    {
+        return new self(
+            Response::HTTP_INTERNAL_SERVER_ERROR,
+            self::ATOMIC_TRANSACTION_FAILED,
+            'The atomic transaction was rolled back, because the exception of a failed nested transaction was caught. Use RetryableTransaction::recoverable() for writes which are allowed to fail. Original error: {{ message }}',
+            ['message' => $failure->getMessage()],
+            $failure
         );
     }
 

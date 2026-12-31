@@ -47,7 +47,7 @@ class MySQLInvalidatorStorage extends AbstractInvalidatorStorage
 
         // we execute in read committed isolation so that row gap locks are not applied when inserting
         // this helps us prevent locks when trying to insert duplicate tags.
-        $this->readCommittedIsolation(static fn () => $insertQueue->execute());
+        $this->readCommittedIsolation(static fn () => $insertQueue->executeWithinTransaction());
     }
 
     /**
@@ -112,7 +112,7 @@ class MySQLInvalidatorStorage extends AbstractInvalidatorStorage
         $this->connection->setTransactionIsolation(TransactionIsolationLevel::READ_COMMITTED);
 
         try {
-            return RetryableTransaction::transactional($this->connection, $callback);
+            return RetryableTransaction::recoverable($this->connection, $callback);
         } finally {
             // restore original isolation mode
             $this->connection->setTransactionIsolation($transactionIsolation);

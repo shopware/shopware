@@ -2,6 +2,7 @@
 
 namespace Shopware\Tests\Unit\Core\Content\ProductExport\Tracking;
 
+use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DoesNotPerformAssertions;
 use PHPUnit\Framework\TestCase;
@@ -336,6 +337,7 @@ class SalesChannelTrackingListenerTest extends TestCase
             $logger,
             $requestStack,
             new TagAwareAdapter(new ArrayAdapter()),
+            static::createStub(Connection::class),
         );
 
         $event = $this->createContainerEvent(OrderDefinition::ENTITY_NAME, [Uuid::randomHex()]);
@@ -371,6 +373,7 @@ class SalesChannelTrackingListenerTest extends TestCase
             $logger,
             $requestStack,
             new TagAwareAdapter(new ArrayAdapter()),
+            static::createStub(Connection::class),
         );
 
         $event = $this->createContainerEvent(CustomerDefinition::ENTITY_NAME, [Uuid::randomHex()]);
@@ -496,6 +499,7 @@ class SalesChannelTrackingListenerTest extends TestCase
             new NullLogger(),
             $requestStack,
             $cache,
+            static::createStub(Connection::class),
         );
 
         $listener->storeReferralCode($this->createControllerEvent($request));
@@ -541,6 +545,7 @@ class SalesChannelTrackingListenerTest extends TestCase
             new NullLogger(),
             $requestStack,
             $cache ?? new TagAwareAdapter(new ArrayAdapter()),
+            static::createStub(Connection::class),
         );
     }
 

@@ -58,7 +58,10 @@ trait DocumentTrait
 
     private function persistCart(Cart $cart): string
     {
-        return static::getContainer()->get(CartService::class)->order($cart, $this->salesChannelContext, new RequestDataBag());
+        return $this->salesChannelContext->getContext()->state(
+            fn (): string => static::getContainer()->get(CartService::class)->order($cart, $this->salesChannelContext, new RequestDataBag()),
+            Context::SKIP_TRIGGER_FLOW,
+        );
     }
 
     /**

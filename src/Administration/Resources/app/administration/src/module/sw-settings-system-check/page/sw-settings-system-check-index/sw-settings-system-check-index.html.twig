@@ -1,0 +1,91 @@
+{% block sw_settings_system_check_index %}
+<sw-page class="sw-settings-system-check-index">
+    {% block sw_settings_system_check_index_smart_bar_header %}
+    <template #smart-bar-header>
+        <h2>
+            <span>{{ $t('sw-settings.index.title') }}</span>
+            <mt-icon
+                name="regular-chevron-right-xs"
+                size="12px"
+            />
+            <span>{{ $t('sw-settings-system-check.general.title') }}</span>
+        </h2>
+    </template>
+    {% endblock %}
+
+    {% block sw_settings_system_check_index_content %}
+    <template #content>
+        <sw-card-view>
+            {% block sw_settings_system_check_index_checks %}
+            <mt-card
+                class="sw-settings-system-check-index__checks"
+                position-identifier="sw-settings-system-check-list"
+                :title="$t('sw-settings-system-check.index.checks-title')"
+                :subtitle="$t('sw-settings-system-check.index.checks-subtitle')"
+                :is-loading="isLoading"
+                large
+            >
+                <template #headerRight>
+                    <mt-button
+                        variant="secondary"
+                        size="small"
+                        :is-loading="isRunning"
+                        @click="run()"
+                    >
+                        {{ $t('sw-settings-system-check.index.run-all') }}
+                    </mt-button>
+                </template>
+
+                {% block sw_settings_system_check_index_summary %}
+                <mt-banner
+                    v-if="summary"
+                    class="sw-settings-system-check-index__summary"
+                    :variant="summary.variant"
+                >
+                    {{ summary.message }}
+                </mt-banner>
+                {% endblock %}
+
+                <mt-collapsible
+                    v-for="group in groups"
+                    :key="group.key"
+                    as="section"
+                    class="sw-settings-system-check-index__group"
+                    :open="openGroups.includes(group.key)"
+                    :disabled="group.checks.length === 0"
+                    :keep-mounted="false"
+                    @update:open="toggleGroup(group.key)"
+                >
+                    <h3 class="sw-settings-system-check-index__group-header">
+                        <mt-collapsible-trigger type="button">
+                            {{ $t(`sw-settings-system-check.group.${group.key}`) }}
+                            <span class="sw-settings-system-check-index__group-count">{{ group.checks.length }}</span>
+                        </mt-collapsible-trigger>
+                    </h3>
+
+                    <p
+                        v-if="group.key === 'attention' && group.checks.length === 0"
+                        class="sw-settings-system-check-index__group-empty"
+                    >
+                        {{ $t('sw-settings-system-check.group.attention-empty') }}
+                    </p>
+
+                    <mt-collapsible-content>
+                        <sw-settings-system-check-check-row
+                            v-for="check in group.checks"
+                            :key="check.name"
+                            :check="check"
+                            :is-running="check.name in running"
+                            :is-open="openCheck === check.name"
+                            @run="run([$event])"
+                            @toggle="toggleCheck"
+                        />
+                    </mt-collapsible-content>
+                </mt-collapsible>
+            </mt-card>
+            {% endblock %}
+        </sw-card-view>
+    </template>
+    {% endblock %}
+</sw-page>
+{% endblock %}

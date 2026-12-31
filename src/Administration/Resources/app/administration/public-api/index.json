@@ -15429,6 +15429,60 @@
                 "sw_settings_store_smart_bar_header_title_text"
             ]
         },
+        "sw-settings-system-check-check-default": {
+            "file": "module/sw-settings-system-check/component/sw-settings-system-check-check-default",
+            "visibility": "private",
+            "extends": null,
+            "blocks": [
+                "sw_settings_system_check_check_default"
+            ]
+        },
+        "sw-settings-system-check-check-details": {
+            "file": "module/sw-settings-system-check/component/sw-settings-system-check-check-details",
+            "visibility": "private",
+            "extends": null,
+            "blocks": [
+                "sw_settings_system_check_check_details"
+            ]
+        },
+        "sw-settings-system-check-check-row": {
+            "file": "module/sw-settings-system-check/component/sw-settings-system-check-check-row",
+            "visibility": "private",
+            "extends": null,
+            "blocks": [
+                "sw_settings_system_check_check_row",
+                "sw_settings_system_check_check_row_panel",
+                "sw_settings_system_check_check_row_summary"
+            ]
+        },
+        "sw-settings-system-check-index": {
+            "file": "module/sw-settings-system-check/page/sw-settings-system-check-index",
+            "visibility": "private",
+            "extends": null,
+            "blocks": [
+                "sw_settings_system_check_index",
+                "sw_settings_system_check_index_checks",
+                "sw_settings_system_check_index_content",
+                "sw_settings_system_check_index_smart_bar_header",
+                "sw_settings_system_check_index_summary"
+            ]
+        },
+        "sw-settings-system-check-section": {
+            "file": "module/sw-settings-system-check/component/sw-settings-system-check-section",
+            "visibility": "private",
+            "extends": null,
+            "blocks": [
+                "sw_settings_system_check_section"
+            ]
+        },
+        "sw-settings-system-check-values": {
+            "file": "module/sw-settings-system-check/component/sw-settings-system-check-values",
+            "visibility": "private",
+            "extends": null,
+            "blocks": [
+                "sw_settings_system_check_values"
+            ]
+        },
         "sw-settings-tag-detail-assignments": {
             "file": "module/sw-settings-tag/component/sw-settings-tag-detail-assignments",
             "visibility": "public",
@@ -17410,6 +17464,14 @@
             "file": "core/service/api/sync.api.service",
             "visibility": "public"
         },
+        "systemCheckApiService": {
+            "file": "module/sw-settings-system-check/service/system-check.api.service",
+            "visibility": "private"
+        },
+        "systemCheckRegistry": {
+            "file": "module/sw-settings-system-check/service/system-check-registry",
+            "visibility": "private"
+        },
         "systemConfigApiService": {
             "file": "core/service/api/system-config.api.service",
             "visibility": "public"
@@ -18124,6 +18186,10 @@
             "file": "module/sw-settings-store/module",
             "visibility": "private"
         },
+        "sw-settings-system-check": {
+            "file": "module/sw-settings-system-check/module",
+            "visibility": "private"
+        },
         "sw-settings-tag": {
             "file": "module/sw-settings-tag/module",
             "visibility": "public"
@@ -18550,6 +18616,12 @@
                 "src/module/sw-settings-store/snippet/en.json"
             ]
         },
+        "sw-settings-system-check": {
+            "file": "module/sw-settings-system-check/snippet",
+            "sources": [
+                "src/module/sw-settings-system-check/snippet/en.json"
+            ]
+        },
         "sw-settings-tag": {
             "file": "module/sw-settings-tag/snippet",
             "sources": [
@@ -18871,6 +18943,12 @@
             "file": "module/sw-settings-state-machine/acl",
             "sources": [
                 "src/module/sw-settings-state-machine/acl/index.js"
+            ]
+        },
+        "sw-settings-system-check": {
+            "file": "module/sw-settings-system-check/acl",
+            "sources": [
+                "src/module/sw-settings-system-check/acl/index.ts"
             ]
         },
         "sw-settings-tag": {
@@ -21615,6 +21693,15 @@
         "sw-settings-state-machine-state-list__before": [
             "sw-settings-state-machine-state-list"
         ],
+        "sw-settings-system-check-list": [
+            "sw-settings-system-check-index"
+        ],
+        "sw-settings-system-check-list__after": [
+            "sw-settings-system-check-index"
+        ],
+        "sw-settings-system-check-list__before": [
+            "sw-settings-system-check-index"
+        ],
         "sw-settings-tag-detail-assignments-card": [
             "sw-settings-tag-detail-assignments"
         ],
@@ -22714,6 +22801,9 @@
         ],
         "sw.settings.store.index": [
             "sw-settings-store"
+        ],
+        "sw.settings.system.check.index": [
+            "sw-settings-system-check"
         ],
         "sw.settings.tag.index": [
             "sw-settings-tag"
@@ -35971,6 +36061,9 @@
         "sw-privileges.additional_permissions.system.plugin_upload": [
             "sw-settings-shopware-updates"
         ],
+        "sw-privileges.additional_permissions.system.system_check": [
+            "sw-settings-system-check"
+        ],
         "sw-privileges.additional_permissions.system.system_config": [
             "sw-settings"
         ],
@@ -45070,6 +45163,117 @@
         "sw-settings-store.general.textHeadline": [
             "sw-settings-store"
         ],
+        "sw-settings-system-check.category.AUXILIARY.description": [
+            "sw-settings-system-check"
+        ],
+        "sw-settings-system-check.category.AUXILIARY.name": [
+            "sw-settings-system-check"
+        ],
+        "sw-settings-system-check.category.EXTERNAL.description": [
+            "sw-settings-system-check"
+        ],
+        "sw-settings-system-check.category.EXTERNAL.name": [
+            "sw-settings-system-check"
+        ],
+        "sw-settings-system-check.category.FEATURE.description": [
+            "sw-settings-system-check"
+        ],
+        "sw-settings-system-check.category.FEATURE.name": [
+            "sw-settings-system-check"
+        ],
+        "sw-settings-system-check.category.SYSTEM.description": [
+            "sw-settings-system-check"
+        ],
+        "sw-settings-system-check.category.SYSTEM.name": [
+            "sw-settings-system-check"
+        ],
+        "sw-settings-system-check.check-row.category-line": [
+            "sw-settings-system-check"
+        ],
+        "sw-settings-system-check.check-row.checked-at": [
+            "sw-settings-system-check"
+        ],
+        "sw-settings-system-check.check-row.checked-at-outdated": [
+            "sw-settings-system-check"
+        ],
+        "sw-settings-system-check.check-row.not-run": [
+            "sw-settings-system-check"
+        ],
+        "sw-settings-system-check.check-row.run": [
+            "sw-settings-system-check"
+        ],
+        "sw-settings-system-check.general.description": [
+            "sw-settings-system-check"
+        ],
+        "sw-settings-system-check.general.title": [
+            "sw-settings-system-check"
+        ],
+        "sw-settings-system-check.group.attention": [
+            "sw-settings-system-check"
+        ],
+        "sw-settings-system-check.group.attention-empty": [
+            "sw-settings-system-check"
+        ],
+        "sw-settings-system-check.group.not-run": [
+            "sw-settings-system-check"
+        ],
+        "sw-settings-system-check.group.passed": [
+            "sw-settings-system-check"
+        ],
+        "sw-settings-system-check.index.checks-subtitle": [
+            "sw-settings-system-check"
+        ],
+        "sw-settings-system-check.index.checks-title": [
+            "sw-settings-system-check"
+        ],
+        "sw-settings-system-check.index.loading-error": [
+            "sw-settings-system-check"
+        ],
+        "sw-settings-system-check.index.run-all": [
+            "sw-settings-system-check"
+        ],
+        "sw-settings-system-check.resolution.resolve": [
+            "sw-settings-system-check"
+        ],
+        "sw-settings-system-check.section.details": [
+            "sw-settings-system-check"
+        ],
+        "sw-settings-system-check.section.what-happened": [
+            "sw-settings-system-check"
+        ],
+        "sw-settings-system-check.section.what-to-do": [
+            "sw-settings-system-check"
+        ],
+        "sw-settings-system-check.status.FAILURE": [
+            "sw-settings-system-check"
+        ],
+        "sw-settings-system-check.status.NOT_RUN": [
+            "sw-settings-system-check"
+        ],
+        "sw-settings-system-check.status.OK": [
+            "sw-settings-system-check"
+        ],
+        "sw-settings-system-check.status.RUNNING": [
+            "sw-settings-system-check"
+        ],
+        "sw-settings-system-check.status.SKIPPED": [
+            "sw-settings-system-check"
+        ],
+        "sw-settings-system-check.status.UNKNOWN": [
+            "sw-settings-system-check"
+        ],
+        "sw-settings-system-check.summary.attention": [
+            "sw-settings-system-check"
+        ],
+        "sw-settings-system-check.summary.not-run": [
+            "sw-settings-system-check"
+        ],
+        "sw-settings-system-check.summary.outdated": [
+            "sw-settings-system-check"
+        ],
+        "sw-settings-system-check.summary.passed": [
+            "sw-settings-system-check"
+        ],
         "sw-settings-tag.detail.assignments.assignments": [
             "sw-settings-tag"
         ],
@@ -47598,6 +47802,9 @@
         ],
         "system.plugin_upload": [
             "sw-settings-shopware-updates"
+        ],
+        "system.system_check": [
+            "sw-settings-system-check"
         ],
         "system.system_config": [
             "sw-settings"

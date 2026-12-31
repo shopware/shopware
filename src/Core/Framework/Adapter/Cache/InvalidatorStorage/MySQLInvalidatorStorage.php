@@ -6,8 +6,8 @@ use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\TransactionIsolationLevel;
 use Psr\Log\LoggerInterface;
 use Shopware\Core\Framework\DataAbstractionLayer\Doctrine\MultiInsertQueryQueue;
-use Shopware\Core\Framework\DataAbstractionLayer\Doctrine\RetryableQuery;
 use Shopware\Core\Framework\DataAbstractionLayer\Doctrine\RetryableTransaction;
+use Shopware\Core\Framework\DataAbstractionLayer\Util\StatementHelper;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
 
@@ -83,17 +83,11 @@ class MySQLInvalidatorStorage extends AbstractInvalidatorStorage
             return [];
         }
 
-        $firstTagId = $rows[0]['id'];
-        $lastTagId = $rows[array_key_last($rows)]['id'];
-
-        $query = new RetryableQuery(
-            $this->connection,
-            $this->connection->prepare(\sprintf('DELETE FROM %s WHERE id BETWEEN :firstTagId AND :lastTagId', self::TABLE_NAME))
-        );
-        $query->execute([
-            'firstTagId' => $firstTagId,
-            'lastTagId' => $lastTagId,
-        ]);
+        // a primary key lookup per id, so the delete never waits for rows locked by other transactions
+        $query = $this->connection->prepare(\sprintf('DELETE FROM %s WHERE id = :id', self::TABLE_NAME));
+        foreach (array_column($rows, 'id') as $id) {
+            StatementHelper::executeStatement($query, ['id' => $id]);
+        }
 
         return array_column($rows, 'tag');
     }

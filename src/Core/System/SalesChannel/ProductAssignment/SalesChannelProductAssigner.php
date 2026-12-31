@@ -7,11 +7,14 @@ use Shopware\Core\Content\Product\ProductCollection;
 use Shopware\Core\Content\ProductStream\Service\AbstractProductStreamBuilder;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\Common\RepositoryIterator;
+use Shopware\Core\Framework\DataAbstractionLayer\Entity;
+use Shopware\Core\Framework\DataAbstractionLayer\EntityCollection;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Indexing\EntityIndexerRegistry;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsAnyFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\MultiFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\NotEqualsFilter;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
@@ -75,8 +78,15 @@ class SalesChannelProductAssigner
         $remainingPages = self::MAX_PAGES_PER_CALL;
         foreach ($this->buildCriteria($request, $queuedIndexingContext) as $criteria) {
             $criteria->addFilter(
-                new NotEqualsFilter('visibilities.salesChannelId', $salesChannelId)
+                new NotEqualsFilter('visibilities.salesChannelId', $salesChannelId),
+                // Skip inherited matches before paging, or retries could keep returning the same full page.
+                new MultiFilter(MultiFilter::CONNECTION_OR, [
+                    new EqualsFilter('parentId', null),
+                    new NotEqualsFilter('visibilities.id', null),
+                    new NotEqualsFilter('parent.visibilities.salesChannelId', $salesChannelId),
+                ]),
             );
+            $criteria->addFields(['parentId']);
             $criteria->setLimit(self::CHUNK_SIZE);
 
             /**
@@ -89,32 +99,37 @@ class SalesChannelProductAssigner
                     return new SalesChannelProductAssignmentResult($assigned, complete: false);
                 }
 
-                $page = $iterator->fetchIds();
+                $page = $iterator->fetch()?->getEntities();
                 if ($page === null) {
                     break;
                 }
 
                 --$remainingPages;
                 $assigned += $this->writeVisibilities($page, $salesChannelId, $request->visibility, $queuedIndexingContext);
-            } while (\count($page) === self::CHUNK_SIZE);
+            } while ($page->count() === self::CHUNK_SIZE);
         }
 
         return new SalesChannelProductAssignmentResult($assigned, complete: true);
     }
 
     /**
-     * @param list<string>|list<array<string, string>> $page
+     * @param EntityCollection<covariant Entity> $page
      */
-    private function writeVisibilities(array $page, string $salesChannelId, int $visibility, Context $context): int
+    private function writeVisibilities(EntityCollection $page, string $salesChannelId, int $visibility, Context $context): int
     {
+        $inherited = $this->loadInheritedVisibilities($page, $context);
         $visibilities = [];
-        foreach ($page as $productId) {
-            if (\is_string($productId)) {
+        foreach ($page->getIds() as $productId) {
+            // The first visibility on a variant replaces the entire inherited set.
+            $channels = $inherited[$productId] ?? [];
+            $channels[$salesChannelId] = $visibility;
+
+            foreach ($channels as $channelId => $level) {
                 $visibilities[] = [
-                    'id' => Uuid::fromStringToHex($productId . $salesChannelId),
+                    'id' => Uuid::fromStringToHex($productId . $channelId),
                     'productId' => $productId,
-                    'salesChannelId' => $salesChannelId,
-                    'visibility' => $visibility,
+                    'salesChannelId' => $channelId,
+                    'visibility' => $level,
                 ];
             }
         }
@@ -122,7 +137,48 @@ class SalesChannelProductAssigner
         // Deterministic ids let a retry or double submit complete instead of failing on the unique product/sales channel key
         $this->productVisibilityRepository->upsert($visibilities, $context);
 
-        return \count($visibilities);
+        return $page->count();
+    }
+
+    /**
+     * @param EntityCollection<covariant Entity> $page
+     *
+     * @return array<string, array<string, int>> visibility levels by variant and sales channel
+     */
+    private function loadInheritedVisibilities(EntityCollection $page, Context $context): array
+    {
+        $parents = [];
+        foreach ($page as $product) {
+            $parentId = $product->get('parentId');
+            if (\is_string($parentId)) {
+                $parents[$product->getUniqueIdentifier()] = $parentId;
+            }
+        }
+
+        if ($parents === []) {
+            return [];
+        }
+
+        $ids = array_merge(array_keys($parents), array_values($parents));
+        $criteria = new Criteria();
+        $criteria->addFilter(
+            new EqualsAnyFilter('productId', array_values(array_unique($ids))),
+            new EqualsFilter('productVersionId', $context->getVersionId()),
+        );
+
+        $existing = [];
+        foreach ($this->productVisibilityRepository->search($criteria, $context)->getEntities() as $row) {
+            $existing[$row->getProductId()][$row->getSalesChannelId()] = $row->getVisibility();
+        }
+
+        $inherited = [];
+        foreach ($parents as $variantId => $parentId) {
+            if (!isset($existing[$variantId]) && isset($existing[$parentId])) {
+                $inherited[$variantId] = $existing[$parentId];
+            }
+        }
+
+        return $inherited;
     }
 
     /**

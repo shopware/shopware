@@ -2,6 +2,7 @@
 
 namespace Shopware\Core\Framework\Adapter\Twig;
 
+use Shopware\Core\Framework\Adapter\Twig\Extension\RenderCacheExtension;
 use Shopware\Core\Framework\Adapter\Twig\Runtime\CachedEscaperRuntime;
 use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
@@ -21,6 +22,8 @@ class TwigEnvironment extends Environment implements ResetInterface
 {
     private ?\DateTimeZone $configuredTimezone = null;
 
+    private readonly RenderCacheExtension $renderCache;
+
     /**
      * @param array<string, mixed> $options
      */
@@ -30,6 +33,9 @@ class TwigEnvironment extends Environment implements ResetInterface
         $options['use_yield'] = true;
 
         parent::__construct($loader, $options);
+
+        $this->renderCache = new RenderCacheExtension();
+        $this->addExtension($this->renderCache);
     }
 
     /**
@@ -52,6 +58,26 @@ class TwigEnvironment extends Environment implements ResetInterface
     }
 
     /**
+     * @param string|TemplateWrapper $name
+     * @param array<string, mixed> $context
+     */
+    public function render($name, array $context = []): string
+    {
+        return $this->renderCache->scope(fn (): string => parent::render($name, $context));
+    }
+
+    /**
+     * @param string|TemplateWrapper $name
+     * @param array<string, mixed> $context
+     */
+    public function display($name, array $context = []): void
+    {
+        $this->renderCache->scope(function () use ($name, $context): void {
+            parent::display($name, $context);
+        });
+    }
+
+    /**
      * Resets per-request state between requests.
      *
      * This is essential for long runner environments (RoadRunner, FrankenPHP, Swoole)
@@ -64,6 +90,7 @@ class TwigEnvironment extends Environment implements ResetInterface
     {
         CachedEscaperRuntime::resetEscapeCache();
         $this->resetGlobals();
+        $this->renderCache->reset();
     }
 
     /**

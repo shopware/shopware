@@ -4,12 +4,14 @@ namespace Shopware\Tests\Unit\Core\Framework\Adapter\Twig;
 
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
+use Shopware\Core\Framework\Adapter\Twig\Extension\RenderCacheExtension;
 use Shopware\Core\Framework\Adapter\Twig\Runtime\CachedEscaperRuntime;
 use Shopware\Core\Framework\Adapter\Twig\TwigEnvironment;
 use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Twig\Attribute\YieldReady;
 use Twig\Compiler;
+use Twig\Error\RuntimeError;
 use Twig\Extension\AbstractExtension;
 use Twig\Extension\CoreExtension;
 use Twig\Extension\GlobalsInterface;
@@ -17,6 +19,7 @@ use Twig\Loader\ArrayLoader;
 use Twig\Node\Node;
 use Twig\Runtime\EscaperRuntime;
 use Twig\Source;
+use Twig\TwigFunction;
 
 /**
  * @internal
@@ -299,6 +302,145 @@ TWIG;
         $twig->overrideTimezone('Europe/Berlin');
 
         static::assertSame('UTC', $this->getCoreExtension($twig)->getTimezone()->getName());
+    }
+
+    public function testRenderScopesRenderCacheExtension(): void
+    {
+        $twig = new TwigEnvironment(new ArrayLoader([
+            'test' => '{{ cached() }}|{{ cached() }}',
+        ]));
+
+        static::assertTrue($twig->hasExtension(RenderCacheExtension::class));
+
+        $calls = 0;
+        $compute = static function () use (&$calls): string {
+            ++$calls;
+
+            return 'call-' . $calls;
+        };
+        $twig->addFunction(new TwigFunction('cached', static fn (): string => RenderCacheExtension::memoizeOn($twig, 'key', $compute)));
+
+        static::assertSame('call-1|call-1', $twig->render('test'));
+        static::assertSame('call-2|call-2', $twig->render('test'));
+        static::assertSame(2, $calls);
+    }
+
+    public function testDisplayScopesRenderCacheExtension(): void
+    {
+        $twig = new TwigEnvironment(new ArrayLoader([
+            'test' => '{{ cached() }}|{{ cached() }}',
+        ]));
+
+        $calls = 0;
+        $compute = static function () use (&$calls): string {
+            ++$calls;
+
+            return 'call-' . $calls;
+        };
+        $twig->addFunction(new TwigFunction('cached', static fn (): string => RenderCacheExtension::memoizeOn($twig, 'key', $compute)));
+
+        ob_start();
+        $twig->display('test');
+        $first = ob_get_clean();
+
+        ob_start();
+        $twig->display('test');
+        $second = ob_get_clean();
+
+        static::assertSame('call-1|call-1', $first);
+        static::assertSame('call-2|call-2', $second);
+        static::assertSame(2, $calls);
+    }
+
+    public function testRenderIsolatesNestedRenderCacheFrames(): void
+    {
+        $twig = new TwigEnvironment(new ArrayLoader([
+            'outer' => '{{ cached() }}|{{ nested() }}|{{ cached() }}',
+            'inner' => '{{ cached() }}|{{ cached() }}',
+        ]));
+
+        $calls = 0;
+        $compute = static function () use (&$calls): string {
+            ++$calls;
+
+            return 'call-' . $calls;
+        };
+        $twig->addFunction(new TwigFunction('cached', static fn (): string => RenderCacheExtension::memoizeOn($twig, 'key', $compute)));
+        $twig->addFunction(new TwigFunction('nested', static fn (): string => $twig->render('inner')));
+
+        static::assertSame('call-1|call-2|call-2|call-1', $twig->render('outer'));
+        static::assertSame(2, $calls);
+    }
+
+    public function testRenderClearsRenderCacheFrameWhenTemplateThrows(): void
+    {
+        $twig = new TwigEnvironment(new ArrayLoader([
+            'test' => '{{ cached() }}{{ fail() }}',
+        ]));
+
+        $calls = 0;
+        $compute = static function () use (&$calls): string {
+            ++$calls;
+
+            return 'call-' . $calls;
+        };
+        $exception = new \RuntimeException('boom');
+
+        $twig->addFunction(new TwigFunction('cached', static fn (): string => RenderCacheExtension::memoizeOn($twig, 'key', $compute)));
+        $twig->addFunction(new TwigFunction('fail', static function () use ($exception): never {
+            throw $exception;
+        }));
+
+        try {
+            $twig->render('test');
+            static::fail('Expected RuntimeError to be thrown during render');
+        } catch (RuntimeError $caught) {
+            static::assertSame($exception, $caught->getPrevious());
+        }
+
+        static::assertSame('call-2', RenderCacheExtension::memoizeOn($twig, 'key', $compute), 'Render cache frame must be popped after an exception');
+        static::assertSame(2, $calls);
+    }
+
+    public function testLoadRenderDoesNotCacheWithoutRenderScope(): void
+    {
+        $twig = new TwigEnvironment(new ArrayLoader([
+            'test' => '{{ cached() }}|{{ cached() }}',
+        ]));
+
+        $calls = 0;
+        $compute = static function () use (&$calls): string {
+            ++$calls;
+
+            return 'call-' . $calls;
+        };
+        $twig->addFunction(new TwigFunction('cached', static fn (): string => RenderCacheExtension::memoizeOn($twig, 'key', $compute)));
+
+        static::assertSame('call-1|call-2', $twig->load('test')->render());
+        static::assertSame(2, $calls);
+    }
+
+    public function testResetClearsRenderCacheExtension(): void
+    {
+        $twig = new TwigEnvironment(new ArrayLoader([
+            'test' => '{{ cached() }}|{{ doReset() }}{{ cached() }}',
+        ]));
+
+        $calls = 0;
+        $compute = static function () use (&$calls): string {
+            ++$calls;
+
+            return 'call-' . $calls;
+        };
+        $twig->addFunction(new TwigFunction('cached', static fn (): string => RenderCacheExtension::memoizeOn($twig, 'key', $compute)));
+        $twig->addFunction(new TwigFunction('doReset', static function () use ($twig): string {
+            $twig->reset();
+
+            return '';
+        }));
+
+        static::assertSame('call-1|call-2', $twig->render('test'));
+        static::assertSame(2, $calls);
     }
 
     private function createTimezoneTestTwig(): TwigEnvironment

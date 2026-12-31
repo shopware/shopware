@@ -25,16 +25,23 @@ class AdditionalPermissionValidationTest extends TestCase
     private const ROOT_CLASSES = [Administration::class, Kernel::class];
 
     /**
-     * @var array<int, string> disallow list file path segments for ignored paths
+     * @var list<string> directories pruned before traversal
      */
-    private array $disallowList = [
-        'Test/',
-        'node_modules/',
-        'Common/vendor/',
+    private const EXCLUDED_DIRS = [
+        'node_modules',
+        'Resources/public',
+        'Common/vendor',
         'Recovery/vendor',
         'recovery/vendor',
         'storefront/vendor',
         'public/static/js',
+    ];
+
+    /**
+     * @var list<string> file path segments for ignored paths
+     */
+    private array $disallowList = [
+        'Test/',
     ];
 
     /**
@@ -72,6 +79,7 @@ class AdditionalPermissionValidationTest extends TestCase
         $finder = new Finder();
         $finder->in($this->rootDirs)
             ->files()
+            ->exclude(self::EXCLUDED_DIRS)
             ->name('*.php')
             ->contains($regex);
 
@@ -119,6 +127,7 @@ class AdditionalPermissionValidationTest extends TestCase
         $finder = new Finder();
         $finder->in($this->rootDirs)
             ->files()
+            ->exclude(self::EXCLUDED_DIRS)
             ->path('/acl/')
             ->name('index.js')
             ->contains($regex);

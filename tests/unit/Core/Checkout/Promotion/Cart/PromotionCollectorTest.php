@@ -109,13 +109,14 @@ class PromotionCollectorTest extends TestCase
 
     public function testPromotionWithInvalidOrderCount(): void
     {
-        $cart = $this->prepareCart([Uuid::randomHex(), Uuid::randomHex()], Uuid::randomHex(), 2, 1);
+        $promotionId = Uuid::randomHex();
+        $cart = $this->prepareCart([Uuid::randomHex(), Uuid::randomHex()], $promotionId, 2, 1);
         $cartDataCollection = new CartDataCollection();
 
         $this->promotionCollector->collect($cartDataCollection, $cart, $this->context, new CartBehavior());
 
         static::assertNull($cartDataCollection->get(PromotionProcessor::DATA_KEY));
-        $this->assertAlreadyRedeemedError($cart);
+        $this->assertAlreadyRedeemedError($cart, $promotionId);
     }
 
     public function testPromotionWithInvalidOrderCountPerCustomerCount(): void
@@ -128,7 +129,7 @@ class PromotionCollectorTest extends TestCase
         $this->promotionCollector->collect($cartDataCollection, $cart, $this->context, new CartBehavior());
 
         static::assertNull($cartDataCollection->get(PromotionProcessor::DATA_KEY));
-        $this->assertAlreadyRedeemedError($cart);
+        $this->assertAlreadyRedeemedError($cart, $promotionId);
     }
 
     public function testPerCustomerLimitIsCountedFromOrdersInsteadOfStoredCounter(): void
@@ -224,7 +225,7 @@ class PromotionCollectorTest extends TestCase
         static::assertSame([$codeFirst], $cartExtension->getCodes());
 
         // the customer is informed why the second code was not applied
-        $error = $cart->getErrors()->get('promotion-not-eligible');
+        $error = $cart->getErrors()->get('promotion-not-eligible-' . $promotionId);
         static::assertInstanceOf(PromotionNotEligibleError::class, $error);
         static::assertSame('promotion-not-eligible-already-added', $error->getMessageKey());
         static::assertTrue($error->isPersistent());
@@ -370,11 +371,11 @@ class PromotionCollectorTest extends TestCase
         static::assertNull($promotionLast->getExtension(OrderConverter::ORIGINAL_ID));
     }
 
-    private function assertAlreadyRedeemedError(Cart $cart): void
+    private function assertAlreadyRedeemedError(Cart $cart, string $promotionId): void
     {
         static::assertFalse($cart->getErrors()->has('promotion-not-found'));
 
-        $error = $cart->getErrors()->get('promotion-not-eligible');
+        $error = $cart->getErrors()->get('promotion-not-eligible-' . $promotionId);
         static::assertInstanceOf(PromotionNotEligibleError::class, $error);
         static::assertSame('promotion-not-eligible-already-redeemed', $error->getMessageKey());
         // must be persistent, otherwise the Processor drops it and the customer sees nothing

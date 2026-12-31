@@ -100,12 +100,14 @@ class PromotionDeliveryCalculator
                 if (!$this->isAutomaticDiscount($discountItem)) {
                     $name = $discountItem->getLabel() ?? $discountItem->getId();
                     if ($context->getCustomer() === null && $discountItem->getPayloadValue('hasPersonaRestriction') && $this->isPersonaRuleFailing($discountItem, $toCalculate, $context)) {
-                        $toCalculate->addErrors(new PromotionNotEligibleError($name, 'not-logged-in'));
+                        // @deprecated tag:v6.8.0 - The parameter $promotionId becomes required and non-nullable and moves to position two, after $name.
+                        $toCalculate->addErrors(new PromotionNotEligibleError($name, 'not-logged-in', promotionId: $discountItem->getPayloadValue('promotionId')));
                     } else {
                         $ruleIds = \is_array($discountItem->getPayloadValue('conditionRuleIds'))
                             ? array_values($discountItem->getPayloadValue('conditionRuleIds'))
                             : [];
-                        $toCalculate->addErrors(new PromotionNotEligibleError($name, null, $ruleIds));
+                        // @deprecated tag:v6.8.0 - The parameter $promotionId becomes required and non-nullable and moves to position two, after $name.
+                        $toCalculate->addErrors(new PromotionNotEligibleError($name, null, $ruleIds, promotionId: $discountItem->getPayloadValue('promotionId')));
                     }
                 }
 
@@ -118,7 +120,8 @@ class PromotionDeliveryCalculator
             }
 
             if ($this->isExcluded($discountItem, $discountLineItems, $exclusions, $eligibility, $toCalculate, $context)) {
-                $toCalculate->addErrors(new PromotionNotEligibleError($discountItem->getDescription() ?? $discountItem->getId()));
+                // @deprecated tag:v6.8.0 - The parameter $promotionId becomes required and non-nullable and moves to position two, after $name.
+                $toCalculate->addErrors(new PromotionNotEligibleError($discountItem->getDescription() ?? $discountItem->getId(), promotionId: $discountItem->getPayloadValue('promotionId')));
 
                 continue;
             }

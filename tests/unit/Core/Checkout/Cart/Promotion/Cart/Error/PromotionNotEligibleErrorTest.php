@@ -7,6 +7,7 @@ use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Cart\Error\Error;
 use Shopware\Core\Checkout\Promotion\Cart\Error\PromotionNotEligibleError;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Uuid\Uuid;
 
 /**
  * @internal
@@ -17,10 +18,12 @@ class PromotionNotEligibleErrorTest extends TestCase
 {
     public function testDefaultConstructor(): void
     {
-        $error = new PromotionNotEligibleError('test-promotion');
+        $promotionId = Uuid::randomHex();
+        // @deprecated tag:v6.8.0 - The parameter $promotionId becomes required and non-nullable and moves to position two, after $name.
+        $error = new PromotionNotEligibleError('test-promotion', promotionId: $promotionId);
 
         static::assertSame('promotion-not-eligible', $error->getMessageKey());
-        static::assertSame('promotion-not-eligible', $error->getId());
+        static::assertSame('promotion-not-eligible-' . $promotionId, $error->getId());
         static::assertSame([], $error->getRuleIds());
         static::assertSame(Error::LEVEL_NOTICE, $error->getLevel());
         static::assertFalse($error->isPersistent());
@@ -30,36 +33,44 @@ class PromotionNotEligibleErrorTest extends TestCase
 
     public function testNotLoggedInReason(): void
     {
-        $error = new PromotionNotEligibleError('my-promo', 'not-logged-in');
+        $promotionId = Uuid::randomHex();
+        // @deprecated tag:v6.8.0 - The parameter $promotionId becomes required and non-nullable and moves to position two, after $name.
+        $error = new PromotionNotEligibleError('my-promo', 'not-logged-in', promotionId: $promotionId);
 
         static::assertSame('promotion-not-eligible-not-logged-in', $error->getMessageKey());
-        static::assertSame('promotion-not-eligible', $error->getId());
+        static::assertSame('promotion-not-eligible-' . $promotionId, $error->getId());
         static::assertSame([], $error->getRuleIds());
     }
 
     public function testSpecificProductsReason(): void
     {
-        $error = new PromotionNotEligibleError('my-promo', 'specific-products');
+        $promotionId = Uuid::randomHex();
+        // @deprecated tag:v6.8.0 - The parameter $promotionId becomes required and non-nullable and moves to position two, after $name.
+        $error = new PromotionNotEligibleError('my-promo', 'specific-products', promotionId: $promotionId);
 
         static::assertSame('promotion-not-eligible-specific-products', $error->getMessageKey());
-        static::assertSame('promotion-not-eligible', $error->getId());
+        static::assertSame('promotion-not-eligible-' . $promotionId, $error->getId());
     }
 
     public function testReasonProducesReasonSpecificMessageKey(): void
     {
-        $error = new PromotionNotEligibleError('my-promo', 'some-reason');
+        $promotionId = Uuid::randomHex();
+        // @deprecated tag:v6.8.0 - The parameter $promotionId becomes required and non-nullable and moves to position two, after $name.
+        $error = new PromotionNotEligibleError('my-promo', 'some-reason', promotionId: $promotionId);
 
         static::assertSame('promotion-not-eligible-some-reason', $error->getMessageKey());
-        static::assertSame('promotion-not-eligible', $error->getId());
+        static::assertSame('promotion-not-eligible-' . $promotionId, $error->getId());
         static::assertFalse($error->isPersistent());
     }
 
     public function testAlreadyRedeemedReasonIsPersistent(): void
     {
-        $error = new PromotionNotEligibleError('TESTCODE', 'already-redeemed', [], true);
+        $promotionId = Uuid::randomHex();
+        // @deprecated tag:v6.8.0 - The parameter $promotionId becomes required and non-nullable and moves to position two, after $name.
+        $error = new PromotionNotEligibleError('TESTCODE', 'already-redeemed', [], true, promotionId: $promotionId);
 
         static::assertSame('promotion-not-eligible-already-redeemed', $error->getMessageKey());
-        static::assertSame('promotion-not-eligible', $error->getId());
+        static::assertSame('promotion-not-eligible-' . $promotionId, $error->getId());
         static::assertSame(['name' => 'TESTCODE'], $error->getParameters());
         // must be persistent so a code removed by the collector survives cart recalculation
         static::assertTrue($error->isPersistent());
@@ -67,7 +78,8 @@ class PromotionNotEligibleErrorTest extends TestCase
 
     public function testWithRuleIds(): void
     {
-        $error = new PromotionNotEligibleError('my-promo', null, ['rule-id-1', 'rule-id-2']);
+        // @deprecated tag:v6.8.0 - The parameter $promotionId becomes required and non-nullable and moves to position two, after $name.
+        $error = new PromotionNotEligibleError('my-promo', null, ['rule-id-1', 'rule-id-2'], promotionId: Uuid::randomHex());
 
         static::assertSame('promotion-not-eligible', $error->getMessageKey());
         static::assertSame(['rule-id-1', 'rule-id-2'], $error->getRuleIds());
@@ -75,7 +87,8 @@ class PromotionNotEligibleErrorTest extends TestCase
 
     public function testNullReasonProducesBaseKey(): void
     {
-        $error = new PromotionNotEligibleError('my-promo', null);
+        // @deprecated tag:v6.8.0 - The parameter $promotionId becomes required and non-nullable and moves to position two, after $name.
+        $error = new PromotionNotEligibleError('my-promo', null, promotionId: Uuid::randomHex());
 
         static::assertSame('promotion-not-eligible', $error->getMessageKey());
     }

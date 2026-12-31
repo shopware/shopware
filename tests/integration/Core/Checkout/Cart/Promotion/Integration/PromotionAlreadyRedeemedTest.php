@@ -106,7 +106,7 @@ class PromotionAlreadyRedeemedTest extends TestCase
         $secondCart = $this->addProduct($productId, 1, $secondCart, $this->cartService, $secondContext);
         $secondCart = $this->addPromotionCode($promotionCode, $secondCart, $this->cartService, $secondContext);
 
-        $error = $secondCart->getErrors()->get('promotion-not-eligible');
+        $error = $secondCart->getErrors()->get('promotion-not-eligible-' . $promotionId);
         static::assertInstanceOf(
             PromotionNotEligibleError::class,
             $error,
@@ -149,7 +149,7 @@ class PromotionAlreadyRedeemedTest extends TestCase
         $productId = Uuid::randomHex();
         $promotionCode = 'TESTCODE';
         $customerId = $this->createCustomer();
-        $this->createOncePerCustomerPromotion($promotionCode);
+        $promotionId = $this->createOncePerCustomerPromotion($promotionCode);
 
         $firstContext = $this->createCustomerContext($customerId);
         $this->createTestFixtureProduct($productId, 119, 19, static::getContainer(), $firstContext);
@@ -171,7 +171,7 @@ class PromotionAlreadyRedeemedTest extends TestCase
         $secondCart = $this->addProduct($productId, 1, $secondCart, $this->cartService, $secondContext);
         $secondCart = $this->addPromotionCode($promotionCode, $secondCart, $this->cartService, $secondContext);
 
-        static::assertSame(!$redeemableAgain, $secondCart->getErrors()->has('promotion-not-eligible'));
+        static::assertSame(!$redeemableAgain, $secondCart->getErrors()->has('promotion-not-eligible-' . $promotionId));
         static::assertCount($redeemableAgain ? 1 : 0, $secondCart->getLineItems()->filterType(PromotionProcessor::LINE_ITEM_TYPE));
     }
 

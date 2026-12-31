@@ -929,6 +929,7 @@ class RecalculationServiceTest extends TestCase
     public function testKeepsTranslatedErrorOfValidatedCart(): void
     {
         $order = $this->orderEntity();
+        $promotionId = Uuid::randomHex();
 
         $entityRepository = static::createStub(EntityRepository::class);
         $entityRepository->method('search')->willReturnOnConsecutiveCalls(
@@ -936,9 +937,11 @@ class RecalculationServiceTest extends TestCase
         );
 
         $cart = new Cart('some-token');
-        $cart->addErrors(new PromotionNotEligibleError('SUMMER'));
+        // @deprecated tag:v6.8.0 - The parameter $promotionId becomes required and non-nullable and moves to position two, after $name.
+        $cart->addErrors(new PromotionNotEligibleError('SUMMER', promotionId: $promotionId));
 
-        $translatedError = new PromotionNotEligibleError('SUMMER');
+        // @deprecated tag:v6.8.0 - The parameter $promotionId becomes required and non-nullable and moves to position two, after $name.
+        $translatedError = new PromotionNotEligibleError('SUMMER', promotionId: $promotionId);
         $translatedError->setTranslatedMessage('Der Gutscheincode wurde nicht angewendet.');
 
         $validatedCart = new Cart('reloaded-cart');

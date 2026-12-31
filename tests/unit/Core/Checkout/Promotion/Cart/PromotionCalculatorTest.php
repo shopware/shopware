@@ -41,6 +41,7 @@ use Shopware\Core\Framework\Rule\Container\OrRule;
 use Shopware\Core\Framework\Rule\Rule;
 use Shopware\Core\Framework\Rule\SimpleRule;
 use Shopware\Core\Framework\Rule\UnknownConditionRule;
+use Shopware\Core\Framework\Util\HtmlSanitizer;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 
@@ -319,6 +320,7 @@ class PromotionCalculatorTest extends TestCase
             $cartScopeDiscountPackager,
             static::createStub(DiscountPackager::class),
             static::createStub(DiscountPackager::class),
+            static::createStub(HtmlSanitizer::class)
         );
     }
 
@@ -344,6 +346,7 @@ class PromotionCalculatorTest extends TestCase
             $cartScopeDiscountPackager,
             static::createStub(DiscountPackager::class),
             $setScopeDiscountPackager ?? static::createStub(DiscountPackager::class),
+            static::createStub(HtmlSanitizer::class)
         );
     }
 }

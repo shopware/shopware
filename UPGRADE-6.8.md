@@ -628,6 +628,12 @@ The Storefront suggest did not compute aggregations before and is unchanged.
 
 # Core
 
+## Parameter `promotionId` of `PromotionNotEligibleError` is now required
+
+The `promotionId` parameter of the `PromotionNotEligibleError` constructor is now required and non-nullable and moves to position two, before `reason`. Additionally, the helper methods `addPromotionAlreadyRedeemedError` and `addPromotionAlreadyAddedError` of `PromotionCartInformationTrait` creating `PromotionNotEligibleError` instances now require the `promotionId` parameter as non-nullable as well, the method argument position stays the same.
+
+Update all calls to the `PromotionNotEligibleError` constructor and the helper methods to provide a valid string `promotionId` argument.
+
 ## Cheapest-price blob storage
 
 Serialized cheapest prices started migrating from `product.cheapest_price` to `product.cheapest_price_blob` during normal product indexing.

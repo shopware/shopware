@@ -66,7 +66,7 @@ class ArrayEntity extends Entity implements \ArrayAccess
 
     public function getUniqueIdentifier(): string
     {
-        if (!isset($this->_uniqueIdentifier)) {
+        if (!isset($this->_uniqueIdentifier) && isset($this->data['id'])) {
             return $this->data['id'];
         }
 

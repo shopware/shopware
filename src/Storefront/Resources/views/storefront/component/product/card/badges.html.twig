@@ -1,19 +1,22 @@
 {% block component_product_badges %}
     <div class="product-badges">
         {% block component_product_badges_discount %}
-            {% set price = product.calculatedPrice %}
-            {% if product.calculatedPrices.count > 0 %}
-                {% set price = product.calculatedPrices.last %}
-            {% endif %}
+            {%- set calculatedPricesCount = calculatedPricesCount ?? product.calculatedPrices.count -%}
+            {%- set price = product.calculatedPrice -%}
+            {%- if calculatedPricesCount > 0 -%}
+                {%- set price = product.calculatedPrices.last -%}
+            {%- endif -%}
 
             {# A regulation price replaces the list price as the reference for the saving. #}
-            {% set hasDiscount = (price.regulationPrice ?? price.listPrice).percentage > 0 %}
-            {% set hasRange = product.calculatedPrices.count > 1 %}
+            {%- set hasDiscount = (price.regulationPrice ?? price.listPrice).percentage > 0 -%}
+            {%- set hasRange = calculatedPricesCount > 1 -%}
 
-            {% set displayParent = product.variantListingConfig.displayParent and product.parentId === null %}
-            {% if displayParent %}
-                {% set displayFromVariants = displayParent and price.unitPrice !== product.calculatedCheapestPrice.unitPrice %}
-            {% endif %}
+            {%- if displayParent is not defined -%}
+                {%- set displayParent = product.variantListingConfig.displayParent and product.parentId === null -%}
+            {%- endif -%}
+            {%- if displayParent -%}
+                {%- set displayFromVariants = displayParent and price.unitPrice !== product.calculatedCheapestPrice.unitPrice -%}
+            {%- endif -%}
 
             {% if hasDiscount and not hasRange and not displayFromVariants %}
                 <span class="badge bg-danger badge-discount">

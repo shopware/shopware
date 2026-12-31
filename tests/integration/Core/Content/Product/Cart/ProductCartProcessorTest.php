@@ -892,6 +892,40 @@ class ProductCartProcessorTest extends TestCase
         static::assertNull($lineItem);
     }
 
+    public function testReloadedCartUsesUpdatedTaxRate(): void
+    {
+        $taxId = Uuid::randomHex();
+        $taxRepository = static::getContainer()->get('tax.repository');
+        $taxRepository->create([['id' => $taxId, 'name' => 'Product tax', 'taxRate' => 19]], Context::createDefaultContext());
+        $this->createProduct(['taxId' => $taxId]);
+
+        $cart = $this->getProductCart();
+        static::assertSame(19.0, $cart->getLineItems()->first()?->getPrice()?->getCalculatedTaxes()->first()?->getTaxRate());
+
+        $taxRepository->update([['id' => $taxId, 'taxRate' => 7]], Context::createDefaultContext());
+        $cart = $this->cartService->getCart($cart->getToken(), $this->getContext(), caching: false);
+
+        static::assertSame(7.0, $cart->getLineItems()->first()?->getPrice()?->getCalculatedTaxes()->first()?->getTaxRate());
+    }
+
+    public function testReloadedCartUsesUpdatedCurrencyFactor(): void
+    {
+        $currencyId = $this->getCurrencyIdByIso('USD');
+        $currencyRepository = static::getContainer()->get('currency.repository');
+        $currencyRepository->update([['id' => $currencyId, 'factor' => 1.1]], Context::createDefaultContext());
+        $this->createProduct();
+
+        $service = static::getContainer()->get(SalesChannelContextService::class);
+        $parameters = new SalesChannelContextServiceParameters(TestDefaults::SALES_CHANNEL, $this->ids->create('token'), currencyId: $currencyId);
+        $cart = $this->getProductCart($service->get($parameters));
+        static::assertSame(16.5, $cart->getLineItems()->first()?->getPrice()?->getTotalPrice());
+
+        $currencyRepository->update([['id' => $currencyId, 'factor' => 1.3]], Context::createDefaultContext());
+        $cart = $this->cartService->getCart($cart->getToken(), $service->get($parameters), caching: false);
+
+        static::assertSame(19.5, $cart->getLineItems()->first()?->getPrice()?->getTotalPrice());
+    }
+
     public function testTaxIsRecalculatedOnCountryChange(): void
     {
         $deCountryId = static::getContainer()->get('country.repository')->searchIds((new Criteria())->addFilter(new EqualsFilter('iso', 'DE')), Context::createDefaultContext())->firstId();
@@ -1058,9 +1092,9 @@ class ProductCartProcessorTest extends TestCase
         return $customerId;
     }
 
-    private function getProductCart(): Cart
+    private function getProductCart(?SalesChannelContext $context = null): Cart
     {
-        $context = $this->getContext();
+        $context ??= $this->getContext();
 
         $product = static::getContainer()->get(ProductLineItemFactory::class)
             ->create(['id' => $this->ids->get('product'), 'referencedId' => $this->ids->get('product')], $context);

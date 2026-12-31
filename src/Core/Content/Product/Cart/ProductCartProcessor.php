@@ -626,14 +626,19 @@ class ProductCartProcessor implements CartProcessorInterface, CartDataCollectorI
     {
         $contextHash = $this->generator->getSalesChannelContextHash($context, [RuleAreas::PRODUCT_AREA]);
 
-        $activeTaxRules = array_map(static function (TaxEntity $taxRule): array|string {
-            return $taxRule->getRules()?->getIds() ?: $taxRule->getId();
+        $activeTaxRules = array_map(static function (TaxEntity $tax): array {
+            $rules = $tax->getRules();
+
+            return [
+                $rules?->getIds() ?: $tax->getId(),
+                $rules?->first()?->getTaxRate() ?? $tax->getTaxRate(),
+            ];
         }, $context->getTaxRules()->getElements());
 
         $event = new ProductCartDataContextHashEvent($data, $original, $context, $behavior);
         $this->eventDispatcher->dispatch($event);
 
-        $hashData = [$contextHash, $activeTaxRules];
+        $hashData = [$contextHash, $activeTaxRules, $context->getContext()->getCurrencyFactor()];
 
         $parts = $event->getParts();
         if ($parts !== []) {

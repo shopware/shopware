@@ -11,6 +11,7 @@
  *   `Shopware.Store.unregister('m')` where it may run more than once and nothing unregisters the module: Vuex
  *   replaced a module on every registration, Pinia returns the store it already has;
  * - `State.unregisterModule('m')` → `Shopware.Store.unregister('m')`;
+ * - `mapVuexState('m', keys)` → `mapState(() => Shopware.Store.get('m'), keys)`, see `mapEdits()`;
  * - the definition becomes the options of a Pinia store, see `definitionEdits()`.
  */
 
@@ -20,6 +21,12 @@ const { propertyName } = require('./member-usage');
 const { withoutTypeCast } = require('./scripts');
 
 const INDENT = '    ';
+const PINIA_HELPERS = {
+    mapVuexState: 'mapState',
+    mapVuexGetters: 'mapState',
+    mapVuexMutations: 'mapActions',
+    mapVuexActions: 'mapActions',
+};
 const FUNCTION_TYPES = ['FunctionExpression', 'FunctionDeclaration', 'ArrowFunctionExpression'];
 
 const edit = (range, text) => ({ range, text });
@@ -82,6 +89,8 @@ function spotEdits(spot, module, sourceCode) {
             return [edit(spot.node.range, `Shopware.Store.unregister(${id})`)];
         case 'register':
             return registerEdits(spot, module, sourceCode, id);
+        case 'map':
+            return mapEdits(spot, sourceCode, id);
         default:
             return [];
     }
@@ -129,6 +138,79 @@ function registerEdits(spot, module, sourceCode, id) {
     edits.push(edit([spot.definition.range[1], call.range[1]], ' })'));
 
     return edits;
+}
+
+/**
+ * `mapVuexState('m', keys)` and `mapVuexGetters('m', keys)` → `mapState(() => Shopware.Store.get('m'), keys)`,
+ * `mapVuexMutations` and `mapVuexActions` → `mapActions`. Type arguments go, the Pinia helpers infer them.
+ */
+function mapEdits(spot, sourceCode, id) {
+    const call = spot.node;
+    const callee = call.callee;
+    const helper = PINIA_HELPERS[spot.helper];
+    const name = callee.type === 'Identifier' ? helper : `${sourceCode.getText(callee.object)}.${helper}`;
+
+    return [edit([call.range[0], call.arguments[1].range[0]], `${name}(() => Shopware.Store.get(${id}), `)];
+}
+
+/**
+ * The edits on `const { … } = Shopware.Component.getComponentHelper()`: it gains the Pinia helpers that `rewritten`,
+ * the callees of the rewritten `mapVuex*` calls, now name, and loses each `mapVuex*` helper nothing else uses.
+ */
+function componentHelperEdits(sourceCode, declarators, rewritten) {
+    if (rewritten.size === 0) {
+        return [];
+    }
+
+    const bound = new Set(
+        declarators.flatMap((declarator) => declarator.id.properties.map((property) => property.value?.name)),
+    );
+
+    return declarators.flatMap((declarator) => {
+        const pattern = declarator.id;
+        const reads = (property) =>
+            sourceCode
+                .getDeclaredVariables(declarator)
+                .find((variable) => variable.name === property.value.name)
+                ?.references.filter((reference) => !reference.init) ?? [];
+        const helpers = pattern.properties.filter(
+            (property) =>
+                property.type === 'Property' &&
+                property.value.type === 'Identifier' &&
+                PINIA_HELPERS[propertyName(property)] !== undefined,
+        );
+        const removed = helpers.filter((property) => {
+            const references = reads(property);
+
+            return references.length > 0 && references.every((reference) => rewritten.has(reference.identifier));
+        });
+        const added = [
+            ...new Set(
+                helpers
+                    .filter((property) => reads(property).some((reference) => rewritten.has(reference.identifier)))
+                    .map((property) => PINIA_HELPERS[propertyName(property)]),
+            ),
+        ].filter((name) => !bound.has(name));
+
+        if (removed.length === 0 && added.length === 0) {
+            return [];
+        }
+
+        added.forEach((name) => bound.add(name));
+
+        const kept = pattern.properties
+            .filter((property) => !removed.includes(property))
+            .map((property) => sourceCode.getText(property));
+        const items = [...kept, ...added];
+        const multiline = pattern.loc.start.line !== pattern.loc.end.line;
+        const indentation = indentationAt(sourceCode.text, lineStartIndex(sourceCode.text, pattern.range[0]));
+        const text = multiline
+            ? `{\n${items.map((item) => `${indentation}${INDENT}${item},`).join('\n')}\n${indentation}}`
+            : `{ ${items.join(', ')} }`;
+        const end = pattern.typeAnnotation ? pattern.typeAnnotation.range[0] : pattern.range[1];
+
+        return [edit([pattern.range[0], end], text)];
+    });
 }
 
 /**
@@ -492,6 +574,7 @@ function overlaps(edits) {
 
 module.exports = {
     aliasEdits,
+    componentHelperEdits,
     applyEdits,
     spotEdits,
     definitionEdits,

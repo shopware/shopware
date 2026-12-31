@@ -404,7 +404,7 @@ export const CODEMODS: Codemod[] = [
         id: 'vuex-migration',
         title: 'Own Vuex modules → Pinia stores',
         target: '6.8',
-        optIn: true,
+        optIn: false,
         group: 'Global APIs',
         kind: 'eslint',
         rule: 'sw-deprecation-rules/migrate-vuex-state',

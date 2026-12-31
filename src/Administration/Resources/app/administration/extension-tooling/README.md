@@ -212,6 +212,13 @@ The ESLint codemods run with their own config that enables only the codemod rule
 Your extension's ESLint config does not change what gets rewritten.
 In Twig templates, `{{ … }}` is Twig syntax, so the `$tc` codemod only rewrites bindings like `:label="$tc(…)"` there.
 
+The codemod `vuex-migration` moves every Vuex module your extension registers itself to a Pinia store.
+It rewrites the definition, the registration and every use in one run: `Shopware.State`, `this.$store` and the `mapVuex*` helpers.
+A module only moves as a whole.
+When one use cannot move, for example code that reads the whole module state, the module stays on Vuex.
+Every spot of it then gets a `TODO Codemod(6.8, vuex-migration)` comment that names the blocker and where it is.
+Fix the blocker and run the upgrade again to move the module.
+
 ## Native-setup components
 
 Native-setup authoring works out of the box — no extra config to copy. The

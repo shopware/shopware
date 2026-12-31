@@ -12,7 +12,9 @@ use Shopware\Core\Checkout\Cart\Event\BeforeCartMergeEvent;
 use Shopware\Core\Checkout\Cart\Event\CartMergedEvent;
 use Shopware\Core\Checkout\Cart\LineItem\LineItem;
 use Shopware\Core\Checkout\Cart\LineItem\LineItemCollection;
+use Shopware\Core\Checkout\Cart\Price\Struct\QuantityPriceDefinition;
 use Shopware\Core\Checkout\Cart\SalesChannel\CartService;
+use Shopware\Core\Checkout\Cart\Tax\Struct\TaxRuleCollection;
 use Shopware\Core\Checkout\Customer\CustomerEntity;
 use Shopware\Core\Checkout\Promotion\Aggregate\PromotionDiscount\PromotionDiscountEntity;
 use Shopware\Core\Content\Product\Aggregate\ProductVisibility\ProductVisibilityDefinition;
@@ -376,7 +378,10 @@ class CartRestorerTest extends TestCase
 
         $this->createAndSaveUnmodifiedCart(
             $currentContext,
-            $this->createLineItem($currentContext)->setType(LineItem::CUSTOM_LINE_ITEM_TYPE)
+            $this->createLineItem($currentContext)
+                ->setType(LineItem::CUSTOM_LINE_ITEM_TYPE)
+                ->setLabel('custom')
+                ->setPriceDefinition(new QuantityPriceDefinition(10, new TaxRuleCollection()))
         );
 
         $newContext = $this->cartRestorer->restore($this->customerId, $currentContext);

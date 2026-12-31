@@ -63,6 +63,10 @@ class Cart extends Struct
 
     private ?CartBehavior $behavior = null;
 
+    private int $revision = 0;
+
+    private bool $optimisticSave = false;
+
     /**
      * @internal
      */
@@ -87,6 +91,20 @@ class Cart extends Struct
         $this->errors = new ErrorCollection($errors->getElements());
     }
 
+    /**
+     * @return array<array-key, mixed>
+     */
+    public function __serialize(): array
+    {
+        $data = (array) $this;
+        unset(
+            $data["\0" . self::class . "\0revision"],
+            $data["\0" . self::class . "\0optimisticSave"],
+        );
+
+        return $data;
+    }
+
     public function getToken(): string
     {
         return $this->token;
@@ -95,8 +113,10 @@ class Cart extends Struct
     public function setToken(string $token): void
     {
         if ($token !== $this->token) {
-            // the persisted state describes a storage entry for the previous token
+            // the persisted state and revision describe a storage entry for the previous token
             $this->persisted = false;
+            $this->revision = 0;
+            $this->optimisticSave = false;
         }
 
         $this->token = $token;
@@ -261,6 +281,38 @@ class Cart extends Struct
     public function setPersisted(bool $persisted): void
     {
         $this->persisted = $persisted;
+    }
+
+    /**
+     * @internal
+     */
+    public function getRevision(): int
+    {
+        return $this->revision;
+    }
+
+    /**
+     * @internal
+     */
+    public function setRevision(int $revision): void
+    {
+        $this->revision = $revision;
+    }
+
+    /**
+     * @internal
+     */
+    public function isOptimisticSave(): bool
+    {
+        return $this->optimisticSave;
+    }
+
+    /**
+     * @internal
+     */
+    public function setOptimisticSave(bool $optimisticSave): void
+    {
+        $this->optimisticSave = $optimisticSave;
     }
 
     public function getCustomerComment(): ?string

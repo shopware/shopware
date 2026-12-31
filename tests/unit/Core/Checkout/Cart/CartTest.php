@@ -10,6 +10,7 @@ use Shopware\Core\Checkout\Cart\LineItem\LineItem;
 use Shopware\Core\Checkout\Cart\LineItem\LineItemCollection;
 use Shopware\Core\Content\Product\Cart\ProductNotFoundError;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Test\Assert\Serialization;
 
 /**
  * @internal
@@ -28,20 +29,63 @@ class CartTest extends TestCase
     {
         $cart = new Cart('test');
         $cart->setPersisted(true);
+        $cart->setRevision(3);
 
         $cart->setToken('other');
 
         static::assertFalse($cart->isPersisted());
+        static::assertSame(0, $cart->getRevision());
     }
 
     public function testKeepingTheTokenKeepsThePersistedState(): void
     {
         $cart = new Cart('test');
         $cart->setPersisted(true);
+        $cart->setRevision(3);
 
         $cart->setToken('test');
 
         static::assertTrue($cart->isPersisted());
+        static::assertSame(3, $cart->getRevision());
+    }
+
+    public function testSerializingCartExcludesRevisionAndKeepsPrivateFieldsOutOfJson(): void
+    {
+        $cart = new Cart('test');
+        $cart->setRevision(5);
+        $cart->setOptimisticSave(true);
+        $cart->setRuleIds(['rule-1']);
+        $cart->addState('logged-in');
+        $cart->add(new LineItem('item-1', LineItem::CUSTOM_LINE_ITEM_TYPE));
+
+        $json = $cart->jsonSerialize();
+        static::assertArrayNotHasKey('data', $json);
+        static::assertArrayNotHasKey('ruleIds', $json);
+        static::assertArrayNotHasKey('behavior', $json);
+        static::assertArrayNotHasKey('revision', $json);
+        static::assertArrayNotHasKey('optimisticSave', $json);
+
+        $serialized = serialize($cart);
+        static::assertStringNotContainsString('revision', $serialized);
+        static::assertStringNotContainsString('optimisticSave', $serialized);
+
+        $unserialized = Serialization::assertUnserializedInstanceOf(Cart::class, $serialized);
+        static::assertInstanceOf(Cart::class, $unserialized);
+        static::assertSame(0, $unserialized->getRevision());
+        static::assertFalse($unserialized->isOptimisticSave());
+        static::assertSame(['rule-1'], $unserialized->getRuleIds());
+        static::assertTrue($unserialized->hasState('logged-in'));
+        static::assertTrue($unserialized->has('item-1'));
+    }
+
+    public function testChangingTheTokenResetsOptimisticSaveFlag(): void
+    {
+        $cart = new Cart('test');
+        $cart->setOptimisticSave(true);
+
+        $cart->setToken('other');
+
+        static::assertFalse($cart->isOptimisticSave());
     }
 
     public function testCartWithLineItemsHasGoods(): void

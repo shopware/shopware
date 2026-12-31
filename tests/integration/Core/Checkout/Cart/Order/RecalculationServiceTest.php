@@ -55,6 +55,7 @@ use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent;
+use Shopware\Core\Framework\DataAbstractionLayer\Pricing\CashRoundingConfig;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\Feature;
@@ -675,6 +676,59 @@ class RecalculationServiceTest extends TestCase
         yield 'still open' => [null, true];
         yield 'partially paid during the edit' => [StateMachineTransitionActions::ACTION_PAID_PARTIALLY, false];
         yield 'paid during the edit' => [StateMachineTransitionActions::ACTION_PAID, false];
+    }
+
+    public function testRecalculationKeepsTheCurrencyFactorOfTheOrder(): void
+    {
+        $currencyRepository = static::getContainer()->get('currency.repository');
+        $currencyId = Uuid::randomHex();
+        $rounding = json_decode(json_encode(new CashRoundingConfig(2, 0.01, true), \JSON_THROW_ON_ERROR), true, 512, \JSON_THROW_ON_ERROR);
+        $currencyRepository->create([[
+            'id' => $currencyId,
+            'isoCode' => 'XXT',
+            'symbol' => 'T',
+            'name' => 'Test',
+            'shortName' => 'XXT',
+            'factor' => 1.1,
+            'itemRounding' => $rounding,
+            'totalRounding' => $rounding,
+            'salesChannels' => [['id' => TestDefaults::SALES_CHANNEL]],
+        ]], $this->context);
+        $ruleIds = $this->salesChannelContext->getRuleIds();
+        $this->salesChannelContext = static::getContainer()->get(SalesChannelContextFactory::class)->create(
+            Uuid::randomHex(),
+            TestDefaults::SALES_CHANNEL,
+            [
+                SalesChannelContextService::CURRENCY_ID => $currencyId,
+                SalesChannelContextService::CUSTOMER_ID => $this->customerId,
+                SalesChannelContextService::SHIPPING_METHOD_ID => $this->salesChannelContext->getShippingMethod()->getId(),
+                SalesChannelContextService::PAYMENT_METHOD_ID => $this->salesChannelContext->getPaymentMethod()->getId(),
+            ]
+        );
+        $this->salesChannelContext->setRuleIds($ruleIds);
+
+        $order = $this->persistCart($this->generateDemoCart());
+        $orderId = $order['orderId'];
+        $currencyRepository->update([['id' => $currencyId, 'factor' => 1.3]], $this->context);
+
+        $versionId = $this->createVersionedOrder($orderId);
+        $versionContext = $this->context->createWithVersionId($versionId);
+        $recalculationService = static::getContainer()->get(RecalculationService::class);
+        $recalculationService->recalculate($orderId, $versionContext);
+
+        $recalculated = $this->fetchOrderWithTransactions($orderId, $versionContext);
+        static::assertSame(1.1, $recalculated->getCurrencyFactor());
+        static::assertSame($order['total'], $recalculated->getAmountTotal());
+
+        // a product of 119.00 in the default currency
+        $productId = $this->createProduct('added', 100.0, 19.0);
+        $recalculationService->addProductToOrder($orderId, $productId, 1, $versionContext);
+
+        $criteria = (new Criteria([$orderId]))->addAssociation('lineItems');
+        $edited = $this->orderRepository->search($criteria, $versionContext)->getEntities()->first();
+        static::assertSame(1.1, $edited?->getCurrencyFactor());
+        $added = $edited->getLineItems()?->firstWhere(static fn (OrderLineItemEntity $item): bool => $item->getIdentifier() === $productId);
+        static::assertSame(130.9, $added?->getPrice()?->getUnitPrice());
     }
 
     public function testAddProductToOrderWithCustomerComment(): void

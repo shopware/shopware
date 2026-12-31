@@ -4,6 +4,7 @@ namespace Shopware\Core\Checkout\Promotion\Cart\Discount\Calculator;
 
 use Shopware\Core\Checkout\Cart\Price\AbsolutePriceCalculator;
 use Shopware\Core\Checkout\Cart\Price\Struct\AbsolutePriceDefinition;
+use Shopware\Core\Checkout\Cart\Price\Struct\PriceCollection;
 use Shopware\Core\Checkout\Promotion\Cart\Discount\Composition\DiscountCompositionItem;
 use Shopware\Core\Checkout\Promotion\Cart\Discount\DiscountCalculatorResult;
 use Shopware\Core\Checkout\Promotion\Cart\Discount\DiscountLineItem;
@@ -38,6 +39,7 @@ class DiscountFixedUnitPriceCalculator
         $totalDiscountSum = 0.0;
 
         $composition = [];
+        $itemDiscounts = new PriceCollection();
 
         foreach ($packages as $package) {
             foreach ($package->getCartItems() as $lineItem) {
@@ -54,6 +56,13 @@ class DiscountFixedUnitPriceCalculator
                     // add to our total discount sum
                     $totalDiscountSum += $discountDiffPrice;
 
+                    // the share of a tax rate depends on the discounts of its items, not on their prices
+                    $itemDiscounts->add($this->absolutePriceCalculator->calculate(
+                        -$discountDiffPrice,
+                        new PriceCollection([$lineItem->getPrice()]),
+                        $context
+                    ));
+
                     // add a reference, so we know what items are discounted
                     $composition[] = new DiscountCompositionItem($lineItem->getId(), $quantity, $discountDiffPrice);
                 }
@@ -64,7 +73,7 @@ class DiscountFixedUnitPriceCalculator
         // from our collected total discount price
         $discountPrice = $this->absolutePriceCalculator->calculate(
             -abs($totalDiscountSum),
-            $packages->getAffectedPrices(),
+            $itemDiscounts,
             $context
         );
 

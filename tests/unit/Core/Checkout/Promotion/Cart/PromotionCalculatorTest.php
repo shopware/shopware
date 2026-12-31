@@ -15,13 +15,22 @@ use Shopware\Core\Checkout\Cart\LineItem\LineItemCollection;
 use Shopware\Core\Checkout\Cart\LineItem\LineItemQuantitySplitter;
 use Shopware\Core\Checkout\Cart\Price\AbsolutePriceCalculator;
 use Shopware\Core\Checkout\Cart\Price\AmountCalculator;
+use Shopware\Core\Checkout\Cart\Price\CashRounding;
+use Shopware\Core\Checkout\Cart\Price\GrossPriceCalculator;
+use Shopware\Core\Checkout\Cart\Price\NetPriceCalculator;
 use Shopware\Core\Checkout\Cart\Price\PercentagePriceCalculator;
+use Shopware\Core\Checkout\Cart\Price\QuantityPriceCalculator;
 use Shopware\Core\Checkout\Cart\Price\Struct\AbsolutePriceDefinition;
 use Shopware\Core\Checkout\Cart\Price\Struct\CalculatedPrice;
+use Shopware\Core\Checkout\Cart\Price\Struct\CartPrice;
 use Shopware\Core\Checkout\Cart\Price\Struct\PercentagePriceDefinition;
 use Shopware\Core\Checkout\Cart\Price\Struct\QuantityPriceDefinition;
+use Shopware\Core\Checkout\Cart\Tax\PercentageTaxRuleBuilder;
+use Shopware\Core\Checkout\Cart\Tax\Struct\CalculatedTax;
 use Shopware\Core\Checkout\Cart\Tax\Struct\CalculatedTaxCollection;
+use Shopware\Core\Checkout\Cart\Tax\Struct\TaxRule;
 use Shopware\Core\Checkout\Cart\Tax\Struct\TaxRuleCollection;
+use Shopware\Core\Checkout\Cart\Tax\TaxCalculator;
 use Shopware\Core\Checkout\Promotion\Aggregate\PromotionDiscount\PromotionDiscountEntity;
 use Shopware\Core\Checkout\Promotion\Cart\Discount\Composition\DiscountCompositionBuilder;
 use Shopware\Core\Checkout\Promotion\Cart\Discount\DiscountPackage;
@@ -43,6 +52,7 @@ use Shopware\Core\Framework\Rule\SimpleRule;
 use Shopware\Core\Framework\Rule\UnknownConditionRule;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
+use Shopware\Core\Test\Generator;
 
 /**
  * @internal
@@ -184,7 +194,7 @@ class PromotionCalculatorTest extends TestCase
         $calculated = new Cart('calculated');
         $calculated->add($product);
 
-        $this->createPromotionCalculatorMatching($product)->calculate(
+        $this->createPromotionCalculatorMatching([$product])->calculate(
             new LineItemCollection([$discountItem]),
             new Cart('original'),
             $calculated,
@@ -211,7 +221,7 @@ class PromotionCalculatorTest extends TestCase
         $calculated = new Cart('calculated');
         $calculated->add($product);
 
-        $this->createPromotionCalculatorMatching($product)->calculate(
+        $this->createPromotionCalculatorMatching([$product])->calculate(
             new LineItemCollection([$discountItem]),
             new Cart('original'),
             $calculated,
@@ -231,6 +241,44 @@ class PromotionCalculatorTest extends TestCase
         $this->promotionCalculator->calculate(new LineItemCollection([$discountItem]), new Cart('original'), $calculated, $this->context, new CartBehavior());
 
         static::assertCount(0, $calculated->getErrors());
+    }
+
+    public function testDiscountLimitedToTheCartKeepsItsTaxShares(): void
+    {
+        $context = Generator::generateSalesChannelContext();
+        $taxCalculator = new TaxCalculator();
+        $quantityPriceCalculator = new QuantityPriceCalculator(
+            new GrossPriceCalculator($taxCalculator, new CashRounding()),
+            new NetPriceCalculator($taxCalculator, new CashRounding()),
+        );
+
+        $first = new LineItem('first', LineItem::PRODUCT_LINE_ITEM_TYPE);
+        $first->setPrice($quantityPriceCalculator->calculate(new QuantityPriceDefinition(100.0, new TaxRuleCollection([new TaxRule(19.0)])), $context));
+        $second = new LineItem('second', LineItem::PRODUCT_LINE_ITEM_TYPE);
+        $second->setPrice($quantityPriceCalculator->calculate(new QuantityPriceDefinition(20.0, new TaxRuleCollection([new TaxRule(7.0)])), $context));
+
+        // another promotion has already reduced the cart to 50 EUR
+        $calculated = new Cart('calculated');
+        $calculated->setLineItems(new LineItemCollection([$first, $second]));
+        $calculated->setPrice(new CartPrice(50.0, 50.0, 120.0, new CalculatedTaxCollection(), new TaxRuleCollection(), CartPrice::TAX_STATE_GROSS));
+
+        // 90 EUR for the first and 10 EUR for the second product
+        $discountItem = $this->createDiscountItem(null);
+        $discountItem->setPriceDefinition(new AbsolutePriceDefinition(-10.0));
+        $discountItem->setPayloadValue('discountType', PromotionDiscountEntity::TYPE_FIXED_UNIT);
+
+        $this->createPromotionCalculatorMatching(
+            [$first, $second],
+            new AbsolutePriceCalculator($quantityPriceCalculator, new PercentageTaxRuleBuilder())
+        )->calculate(new LineItemCollection([$discountItem]), new Cart('original'), $calculated, $context, new CartBehavior());
+
+        $price = $discountItem->getPrice();
+        static::assertNotNull($price);
+        static::assertSame(-50.0, $price->getTotalPrice());
+        static::assertSame(
+            [19 => -45.0, 7 => -5.0],
+            $price->getCalculatedTaxes()->map(static fn (CalculatedTax $tax): float => $tax->getPrice())
+        );
     }
 
     private function createDiscountItem(?Rule $filter): LineItem
@@ -278,21 +326,27 @@ class PromotionCalculatorTest extends TestCase
     }
 
     /**
-     * A calculator whose cart scope packager matches the given product, so the discount is applied
-     * to a real line item and only its value comes out as zero.
+     * A calculator whose cart scope packager matches the given products, so the discount is applied
+     * to real line items. Without a price calculator only its value comes out as zero.
+     *
+     * @param list<LineItem> $products
      */
-    private function createPromotionCalculatorMatching(LineItem $product): PromotionCalculator
+    private function createPromotionCalculatorMatching(array $products, ?AbsolutePriceCalculator $absolutePriceCalculator = null): PromotionCalculator
     {
         $cartScopeDiscountPackager = static::createStub(DiscountPackager::class);
         $cartScopeDiscountPackager->method('getMatchingItems')->willReturn(new DiscountPackageCollection([
-            new DiscountPackage(new LineItemQuantityCollection([new LineItemQuantity($product->getId(), 1)])),
+            new DiscountPackage(new LineItemQuantityCollection(
+                array_map(static fn (LineItem $product): LineItemQuantity => new LineItemQuantity($product->getId(), 1), $products)
+            )),
         ]));
 
         $lineItemQuantitySplitter = static::createStub(LineItemQuantitySplitter::class);
         $lineItemQuantitySplitter->method('split')->willReturnArgument(0);
 
-        $absolutePriceCalculator = static::createStub(AbsolutePriceCalculator::class);
-        $absolutePriceCalculator->method('calculate')->willReturn(new CalculatedPrice(0.0, 0.0, new CalculatedTaxCollection(), new TaxRuleCollection()));
+        if ($absolutePriceCalculator === null) {
+            $absolutePriceCalculator = static::createStub(AbsolutePriceCalculator::class);
+            $absolutePriceCalculator->method('calculate')->willReturn(new CalculatedPrice(0.0, 0.0, new CalculatedTaxCollection(), new TaxRuleCollection()));
+        }
 
         $advancedRules = static::createStub(SetGroupScopeFilter::class);
         $advancedRules->method('filter')->willReturnArgument(1);

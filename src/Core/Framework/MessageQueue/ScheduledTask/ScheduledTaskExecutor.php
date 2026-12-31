@@ -14,15 +14,20 @@ use Shopware\Core\Framework\Log\Package;
 #[Package('framework')]
 final class ScheduledTaskExecutor
 {
+    private const MIN_MAINTENANCE_INTERVAL = 86400;
+
     /**
      * @internal
      *
      * @param EntityRepository<ScheduledTaskCollection> $scheduledTaskRepository
+     * @param list<string> $maintenanceTasks
      */
     public function __construct(
         private readonly EntityRepository $scheduledTaskRepository,
         private readonly LoggerInterface $exceptionLogger,
         private readonly ClockInterface $clock,
+        private readonly int $maintenanceWindowStart = 1,
+        private readonly array $maintenanceTasks = [],
     ) {
     }
 
@@ -73,6 +78,23 @@ final class ScheduledTaskExecutor
         $this->reschedule($handler, $task, $taskEntity);
     }
 
+    /**
+     * @internal also used by the deprecated rescheduling of {@see ScheduledTaskHandler}
+     */
+    public function calculateNextExecutionTime(ScheduledTaskEntity $taskEntity): \DateTimeImmutable
+    {
+        $now = $this->clock->now();
+
+        $nextExecutionTimeString = $taskEntity->getNextExecutionTime()->format(Defaults::STORAGE_DATE_TIME_FORMAT);
+        $nextExecutionTime = (new \DateTimeImmutable($nextExecutionTimeString))->modify(\sprintf('+%d seconds', $taskEntity->getRunInterval()));
+
+        if ($nextExecutionTime < $now) {
+            $nextExecutionTime = $now;
+        }
+
+        return $this->moveIntoMaintenanceWindow($taskEntity, $nextExecutionTime);
+    }
+
     private function markTaskRunning(ScheduledTask $task): void
     {
         $this->scheduledTaskRepository->update([
@@ -111,14 +133,25 @@ final class ScheduledTaskExecutor
         $this->persistNextExecutionTime($task, $taskEntity, null);
     }
 
+    private function moveIntoMaintenanceWindow(ScheduledTaskEntity $taskEntity, \DateTimeImmutable $nextExecutionTime): \DateTimeImmutable
+    {
+        if ($taskEntity->getRunInterval() < self::MIN_MAINTENANCE_INTERVAL || !\in_array($taskEntity->getName(), $this->maintenanceTasks, true)) {
+            return $nextExecutionTime;
+        }
+
+        $windowStart = $nextExecutionTime->setTimezone(new \DateTimeZone('UTC'))->setTime($this->maintenanceWindowStart, 0);
+        if ($windowStart < $nextExecutionTime) {
+            $windowStart = $windowStart->modify('+1 day');
+        }
+
+        return $windowStart;
+    }
+
     private function persistNextExecutionTime(ScheduledTask $task, ScheduledTaskEntity $taskEntity, ?\DateTimeInterface $nextExecutionTime): void
     {
         $now = $this->clock->now();
 
-        if ($nextExecutionTime === null) {
-            $nextExecutionTimeString = $taskEntity->getNextExecutionTime()->format(Defaults::STORAGE_DATE_TIME_FORMAT);
-            $nextExecutionTime = (new \DateTimeImmutable($nextExecutionTimeString))->modify(\sprintf('+%d seconds', $taskEntity->getRunInterval()));
-        }
+        $nextExecutionTime ??= $this->calculateNextExecutionTime($taskEntity);
 
         if ($nextExecutionTime < $now) {
             $nextExecutionTime = $now;

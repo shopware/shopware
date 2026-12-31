@@ -22,9 +22,11 @@ use Shopware\Core\Framework\MessageQueue\ScheduledTask\ScheduledTask;
 use Shopware\Core\Framework\MessageQueue\ScheduledTask\ScheduledTaskCollection;
 use Shopware\Core\Framework\MessageQueue\ScheduledTask\ScheduledTaskDefinition;
 use Shopware\Core\Framework\MessageQueue\ScheduledTask\ScheduledTaskEntity;
+use Shopware\Core\Framework\MessageQueue\ScheduledTask\ScheduledTaskExecutor;
 use Shopware\Core\Framework\MessageQueue\ScheduledTask\Scheduler\TaskScheduler;
 use Shopware\Core\Test\Annotation\DisabledFeatures;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
+use Symfony\Component\Clock\MockClock;
 use Symfony\Component\Clock\NativeClock;
 use Symfony\Component\DependencyInjection\ParameterBag\ParameterBag;
 use Symfony\Component\DependencyInjection\ParameterBag\ParameterBagInterface;
@@ -200,6 +202,35 @@ class TaskSchedulerTest extends TestCase
         $scheduler->queueScheduledTasks();
     }
 
+    public function testSkippedMaintenanceTaskIsRescheduledIntoTheMaintenanceWindow(): void
+    {
+        $scheduledTask = new ScheduledTaskEntity();
+        $scheduledTask->setId('1');
+        $scheduledTask->setName(TestDailyScheduledTask::getTaskName());
+        $scheduledTask->setRunInterval(TestDailyScheduledTask::getDefaultInterval());
+        $scheduledTask->setNextExecutionTime(new \DateTimeImmutable('2026-06-08 12:00:00'));
+        $scheduledTask->setScheduledTaskClass(TestDailyScheduledTask::class);
+
+        $scheduledTaskRepository = new StaticEntityRepository([new ScheduledTaskCollection([$scheduledTask])]);
+        $clock = new MockClock(new \DateTimeImmutable('2026-06-08 12:00:00'));
+
+        $scheduler = new TaskScheduler(
+            $scheduledTaskRepository,
+            static::createStub(MessageBusInterface::class),
+            new ParameterBag(),
+            new Logger('test'),
+            12,
+            $clock,
+            new ScheduledTaskExecutor($scheduledTaskRepository, new Logger('test'), $clock, 3, [TestDailyScheduledTask::getTaskName()]),
+        );
+
+        $scheduler->queueScheduledTasks();
+
+        $payloads = $scheduledTaskRepository->getPayloads(StaticEntityRepository::UPDATE);
+        static::assertSame(ScheduledTaskDefinition::STATUS_SKIPPED, $payloads[0]['status']);
+        static::assertEquals(new \DateTimeImmutable('2026-06-10 03:00:00'), $payloads[0]['nextExecutionTime']);
+    }
+
     #[DataProvider('providerScheduledTaskQueues')]
     public function testScheduledTaskQueues(bool $shouldSchedule): void
     {
@@ -338,5 +369,26 @@ class TestScheduledTask extends ScheduledTask
     public static function shouldRun(ParameterBagInterface $bag): bool
     {
         return (bool) $bag->get('shopware.test.active');
+    }
+}
+
+/**
+ * @internal
+ */
+class TestDailyScheduledTask extends ScheduledTask
+{
+    public static function getTaskName(): string
+    {
+        return 'shopware.test.daily';
+    }
+
+    public static function getDefaultInterval(): int
+    {
+        return self::DAILY;
+    }
+
+    public static function shouldRun(ParameterBagInterface $bag): bool
+    {
+        return false;
     }
 }

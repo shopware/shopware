@@ -52,6 +52,34 @@ class ConfigurationTest extends TestCase
         (new Processor())->processConfiguration(new Configuration(), [['dal' => ['indexing_batch_size' => $value]]]);
     }
 
+    public function testMaintenanceWindowDefaultsToOneOClockWithoutTasks(): void
+    {
+        $config = (new Processor())->processConfiguration(new Configuration(), [['messenger' => ['scheduled_task' => []]]]);
+
+        static::assertSame(1, $config['messenger']['scheduled_task']['maintenance_window_start']);
+        static::assertSame([], $config['messenger']['scheduled_task']['maintenance_tasks']);
+    }
+
+    public function testMaintenanceWindowCanBeConfigured(): void
+    {
+        $config = (new Processor())->processConfiguration(new Configuration(), [['messenger' => ['scheduled_task' => [
+            'maintenance_window_start' => 3,
+            'maintenance_tasks' => ['shopware.sitemap_generate'],
+        ]]]]);
+
+        static::assertSame(3, $config['messenger']['scheduled_task']['maintenance_window_start']);
+        static::assertSame(['shopware.sitemap_generate'], $config['messenger']['scheduled_task']['maintenance_tasks']);
+    }
+
+    #[TestWith([-1])]
+    #[TestWith([24])]
+    public function testMaintenanceWindowStartMustBeAnHourOfTheDay(int $hour): void
+    {
+        static::expectException(InvalidConfigurationException::class);
+
+        (new Processor())->processConfiguration(new Configuration(), [['messenger' => ['scheduled_task' => ['maintenance_window_start' => $hour]]]]);
+    }
+
     public function testGetConfigTreeBuilder(): void
     {
         $configuration = new Configuration();

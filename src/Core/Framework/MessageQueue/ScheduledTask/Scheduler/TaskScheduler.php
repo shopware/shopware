@@ -24,6 +24,7 @@ use Shopware\Core\Framework\MessageQueue\ScheduledTask\ScheduledTask;
 use Shopware\Core\Framework\MessageQueue\ScheduledTask\ScheduledTaskCollection;
 use Shopware\Core\Framework\MessageQueue\ScheduledTask\ScheduledTaskDefinition;
 use Shopware\Core\Framework\MessageQueue\ScheduledTask\ScheduledTaskEntity;
+use Shopware\Core\Framework\MessageQueue\ScheduledTask\ScheduledTaskExecutor;
 use Symfony\Component\DependencyInjection\ParameterBag\ParameterBagInterface;
 use Symfony\Component\Messenger\MessageBusInterface;
 
@@ -45,6 +46,7 @@ readonly class TaskScheduler
         private LoggerInterface $logger,
         private int $requeueTimeout,
         private ClockInterface $clock,
+        private ?ScheduledTaskExecutor $scheduledTaskExecutor = null,
     ) {
     }
 
@@ -229,6 +231,10 @@ readonly class TaskScheduler
 
     private function calculateNextExecutionTime(ScheduledTaskEntity $taskEntity): \DateTimeImmutable
     {
+        if ($this->scheduledTaskExecutor !== null) {
+            return $this->scheduledTaskExecutor->calculateNextExecutionTime($taskEntity);
+        }
+
         $now = $this->clock->now();
 
         $nextExecutionTimeString = $taskEntity->getNextExecutionTime()->format(Defaults::STORAGE_DATE_TIME_FORMAT);

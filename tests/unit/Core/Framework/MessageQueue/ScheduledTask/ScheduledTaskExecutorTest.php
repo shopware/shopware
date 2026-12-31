@@ -3,6 +3,8 @@
 namespace Shopware\Tests\Unit\Core\Framework\MessageQueue\ScheduledTask;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 use Shopware\Core\Framework\Context;
@@ -253,6 +255,103 @@ class ScheduledTaskExecutorTest extends TestCase
     }
 
     /**
+     * @param list<string> $maintenanceTasks
+     */
+    #[DataProvider('maintenanceWindowProvider')]
+    public function testMaintenanceTasksAreRescheduledIntoTheMaintenanceWindow(
+        bool $majorActive,
+        string $now,
+        string $nextExecutionTime,
+        int $runInterval,
+        array $maintenanceTasks,
+        string $expectedNextExecutionTime,
+    ): void {
+        Feature::fake($majorActive ? ['v6.8.0.0'] : [], function () use ($now, $nextExecutionTime, $runInterval, $maintenanceTasks, $expectedNextExecutionTime): void {
+            $task = $this->createTask();
+            $clock = new MockClock(new \DateTimeImmutable($now));
+            $entity = $this->createEntity(
+                $task->getTaskId(),
+                ScheduledTaskDefinition::STATUS_QUEUED,
+                new \DateTimeImmutable($nextExecutionTime),
+                $runInterval,
+            );
+
+            $repository = new StaticEntityRepository([new ScheduledTaskCollection([$entity])]);
+            $handler = $this->createHandler($repository, $clock);
+            $executor = new ScheduledTaskExecutor($repository, static::createStub(LoggerInterface::class), $clock, 3, $maintenanceTasks);
+            $handler->setScheduledTaskExecutor($executor);
+
+            $executor->execute($handler, $task);
+
+            $payloads = $repository->getPayloads(StaticEntityRepository::UPDATE);
+            static::assertEquals(new \DateTimeImmutable($expectedNextExecutionTime), $payloads[1]['nextExecutionTime']);
+        });
+    }
+
+    /**
+     * @return iterable<string, array{bool, string, string, int, list<string>, string}>
+     */
+    public static function maintenanceWindowProvider(): iterable
+    {
+        $listed = [TestExecutorTask::getTaskName()];
+        $cases = [
+            'window later on the day of the next run' => ['2026-06-08 00:30:00', '2026-06-08 00:00:00', 86400, $listed, '2026-06-09 03:00:00'],
+            'window already passed on the day of the next run' => ['2026-06-08 12:00:00', '2026-06-08 12:00:00', 86400, $listed, '2026-06-10 03:00:00'],
+            'next run at the window start stays' => ['2026-06-08 03:00:00', '2026-06-08 03:00:00', 86400, $listed, '2026-06-09 03:00:00'],
+            'weekly task keeps its interval' => ['2026-06-08 03:00:00', '2026-06-08 03:00:00', 604800, $listed, '2026-06-15 03:00:00'],
+            'overdue task waits for the next window' => ['2026-06-08 12:00:00', '2026-06-01 12:00:00', 86400, $listed, '2026-06-09 03:00:00'],
+            'hourly task is not moved' => ['2026-06-08 12:00:00', '2026-06-08 12:00:00', 3600, $listed, '2026-06-08 13:00:00'],
+            'task that is not listed is not moved' => ['2026-06-08 12:00:00', '2026-06-08 12:00:00', 86400, ['other.task'], '2026-06-09 12:00:00'],
+        ];
+
+        foreach ($cases as $name => $case) {
+            yield $name . ', 6.7' => [false, ...$case];
+            yield $name . ', 6.8' => [true, ...$case];
+        }
+    }
+
+    #[TestWith([false])]
+    #[TestWith([true])]
+    public function testDynamicHandlerTimeOfAMaintenanceTaskIsKept(bool $majorActive): void
+    {
+        Feature::fake($majorActive ? ['v6.8.0.0'] : [], function (): void {
+            $task = $this->createTask();
+            $clock = new MockClock(new \DateTimeImmutable('2026-06-08 12:00:00'));
+            $entity = $this->createEntity($task->getTaskId(), ScheduledTaskDefinition::STATUS_QUEUED, new \DateTimeImmutable('2026-06-08 12:00:00'), 86400);
+
+            $repository = new StaticEntityRepository([new ScheduledTaskCollection([$entity])]);
+            $handler = new TestDynamicExecutorHandler($repository, static::createStub(LoggerInterface::class), new \DateTimeImmutable('2026-06-08 15:00:00'));
+            $executor = new ScheduledTaskExecutor($repository, static::createStub(LoggerInterface::class), $clock, 3, [TestExecutorTask::getTaskName()]);
+
+            $executor->execute($handler, $task);
+
+            $payloads = $repository->getPayloads(StaticEntityRepository::UPDATE);
+            static::assertEquals(new \DateTimeImmutable('2026-06-08 15:00:00'), $payloads[1]['nextExecutionTime']);
+        });
+    }
+
+    public function testLegacyRescheduleOverrideOfAMaintenanceTaskIsKeptBeforeMajor(): void
+    {
+        Feature::fake([], function (): void {
+            $task = $this->createTask();
+            $clock = new MockClock(new \DateTimeImmutable('2026-06-08 12:00:00'));
+            $entity = $this->createEntity($task->getTaskId(), ScheduledTaskDefinition::STATUS_QUEUED, new \DateTimeImmutable('2026-06-08 12:00:00'), 86400);
+
+            $repository = new StaticEntityRepository([new ScheduledTaskCollection([$entity])]);
+            $handler = new TestLegacyRescheduleHandler($repository, static::createStub(LoggerInterface::class));
+            $handler->setClock($clock);
+            $executor = new ScheduledTaskExecutor($repository, static::createStub(LoggerInterface::class), $clock, 3, [TestExecutorTask::getTaskName()]);
+            $handler->setScheduledTaskExecutor($executor);
+
+            $executor->execute($handler, $task);
+
+            $payloads = $repository->getPayloads(StaticEntityRepository::UPDATE);
+            static::assertSame(ScheduledTaskDefinition::STATUS_SKIPPED, $payloads[1]['status']);
+            static::assertArrayNotHasKey('nextExecutionTime', $payloads[1]);
+        });
+    }
+
+    /**
      * @param StaticEntityRepository<ScheduledTaskCollection> $repository
      */
     private function createHandler(EntityRepository $repository, ?MockClock $clock = null, ?\Throwable $throw = null): TestExecutorHandler
@@ -279,6 +378,7 @@ class ScheduledTaskExecutorTest extends TestCase
     ): ScheduledTaskEntity {
         $entity = new ScheduledTaskEntity();
         $entity->setId($id ?? Uuid::randomHex());
+        $entity->setName(TestExecutorTask::getTaskName());
         $entity->setStatus($status);
         $entity->setRunInterval($runInterval);
         $entity->setNextExecutionTime($nextExecutionTime ?? new \DateTimeImmutable());

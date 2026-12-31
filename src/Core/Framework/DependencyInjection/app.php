@@ -227,6 +227,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(FingerprintGenerator::class),
             service(AppSecretStore::class),
             service(ClockInterface::class),
+            service('lock.factory'),
         ])
         ->tag('kernel.reset', ['method' => 'reset']);
 
@@ -1092,6 +1093,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->args([
             service(SystemConfigService::class),
             service(FingerprintGenerator::class),
+            service(ShopIdProvider::class),
         ])
         ->tag('console.command');
 

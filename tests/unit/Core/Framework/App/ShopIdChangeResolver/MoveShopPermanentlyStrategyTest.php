@@ -10,9 +10,7 @@ use Psr\Log\NullLogger;
 use Shopware\Core\Framework\App\AppCollection;
 use Shopware\Core\Framework\App\AppEntity;
 use Shopware\Core\Framework\App\AppException;
-use Shopware\Core\Framework\App\Exception\ShopIdChangeSuggestedException;
 use Shopware\Core\Framework\App\Lifecycle\AppManager;
-use Shopware\Core\Framework\App\ShopId\FingerprintComparisonResult;
 use Shopware\Core\Framework\App\ShopId\ShopId;
 use Shopware\Core\Framework\App\ShopId\ShopIdProvider;
 use Shopware\Core\Framework\App\ShopIdChangeResolver\MoveShopPermanentlyStrategy;
@@ -47,11 +45,11 @@ class MoveShopPermanentlyStrategyTest extends TestCase
         static::assertNotSame('', $strategy->getDescription());
     }
 
-    public function testNoResolutionNeededWhenShopIdIsNotSuggestedToChange(): void
+    public function testFailsWhenNoShopIdChangeIsSuggested(): void
     {
         $shopIdProvider = $this->createMock(ShopIdProvider::class);
-        $shopIdProvider->expects($this->once())->method('reset');
-        $shopIdProvider->expects($this->once())->method('getShopId')->willReturn(ShopId::v2('shop-id'));
+        $shopIdProvider->method('getStoredShopId')->willReturn(ShopId::v2('shop-id'));
+        $shopIdProvider->method('requiresResolution')->willReturn(false);
         $shopIdProvider->expects($this->never())->method('regenerateAndSetShopId');
 
         $appManager = $this->createMock(AppManager::class);
@@ -70,6 +68,8 @@ class MoveShopPermanentlyStrategyTest extends TestCase
             $verifier,
         );
 
+        $this->expectExceptionObject(AppException::shopIdChangeNotSuggested());
+
         $strategy->resolve(Context::createDefaultContext());
     }
 
@@ -80,9 +80,8 @@ class MoveShopPermanentlyStrategyTest extends TestCase
         $appTwo = AppFixture::createAppEntity(name: 'app-two', id: 'app-two-id');
 
         $shopIdProvider = $this->createMock(ShopIdProvider::class);
-        $shopIdProvider->expects($this->once())
-            ->method('getShopId')
-            ->willThrowException(new ShopIdChangeSuggestedException(ShopId::v2('shop-id'), new FingerprintComparisonResult([], [], 75)));
+        $shopIdProvider->method('getStoredShopId')->willReturn(ShopId::v2('shop-id'));
+        $shopIdProvider->method('requiresResolution')->willReturn(true);
         $shopIdProvider->expects($this->once())
             ->method('regenerateAndSetShopId')
             ->with('shop-id');
@@ -119,8 +118,8 @@ class MoveShopPermanentlyStrategyTest extends TestCase
     public function testKeepsTheShopIdWhenTheNewAppUrlFailsVerification(): void
     {
         $shopIdProvider = $this->createMock(ShopIdProvider::class);
-        $shopIdProvider->method('getShopId')
-            ->willThrowException(new ShopIdChangeSuggestedException(ShopId::v2('shop-id'), new FingerprintComparisonResult([], [], 75)));
+        $shopIdProvider->method('getStoredShopId')->willReturn(ShopId::v2('shop-id'));
+        $shopIdProvider->method('requiresResolution')->willReturn(true);
         $shopIdProvider->expects($this->never())->method('regenerateAndSetShopId');
 
         $appManager = $this->createMock(AppManager::class);
@@ -146,8 +145,8 @@ class MoveShopPermanentlyStrategyTest extends TestCase
         $exception = new \RuntimeException('Could not reach app server');
 
         $shopIdProvider = static::createStub(ShopIdProvider::class);
-        $shopIdProvider->method('getShopId')
-            ->willThrowException(new ShopIdChangeSuggestedException(ShopId::v2('shop-id'), new FingerprintComparisonResult([], [], 75)));
+        $shopIdProvider->method('getStoredShopId')->willReturn(ShopId::v2('shop-id'));
+        $shopIdProvider->method('requiresResolution')->willReturn(true);
 
         $appManager = $this->createMock(AppManager::class);
         $calls = 0;

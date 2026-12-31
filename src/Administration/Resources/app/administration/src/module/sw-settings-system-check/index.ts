@@ -102,6 +102,14 @@ Shopware.Component.register(
 /**
  * @private
  */
+Shopware.Component.register(
+    'sw-settings-system-check-app-system',
+    () => import('./component/sw-settings-system-check-app-system'),
+);
+
+/**
+ * @private
+ */
 Shopware.Module.register('sw-settings-system-check', {
     type: 'core',
     name: 'system-check',

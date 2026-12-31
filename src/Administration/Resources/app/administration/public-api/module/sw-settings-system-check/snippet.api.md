@@ -13,6 +13,16 @@ keys
   sw-settings-system-check.administration.missing  {bundles}
   sw-settings-system-check.administration.no-scripts
   sw-settings-system-check.administration.not-loading
+  sw-settings-system-check.app-system.column.lastStatusCode
+  sw-settings-system-check.app-system.column.name
+  sw-settings-system-check.app-system.column.reason
+  sw-settings-system-check.app-system.column.status
+  sw-settings-system-check.app-system.reason.credentials_rejected
+  sw-settings-system-check.app-system.reason.delivery_failing
+  sw-settings-system-check.app-system.reason.inactive
+  sw-settings-system-check.app-system.reason.no_signal
+  sw-settings-system-check.app-system.reason.registration_incomplete
+  sw-settings-system-check.app-system.reason.webhooks_suspended
   sw-settings-system-check.app-url.ERROR  {appUrl}
   sw-settings-system-check.app-url.WARNING  {appUrl}
   sw-settings-system-check.category.AUXILIARY.description
@@ -30,6 +40,7 @@ keys
   sw-settings-system-check.check-row.run
   sw-settings-system-check.check-row.tags  {tags}
   sw-settings-system-check.check.AdministrationReadiness
+  sw-settings-system-check.check.AppSystem
   sw-settings-system-check.check.AppUrlVerification
   sw-settings-system-check.check.LocalesReadiness
   sw-settings-system-check.check.ProductDetailReadiness
@@ -72,6 +83,8 @@ keys
   sw-settings-system-check.request.ok
   sw-settings-system-check.resolution.AdministrationReadiness.action
   sw-settings-system-check.resolution.AdministrationReadiness.impact
+  sw-settings-system-check.resolution.AppSystem.action
+  sw-settings-system-check.resolution.AppSystem.impact
   sw-settings-system-check.resolution.AppUrlVerification.impact
   sw-settings-system-check.resolution.LocalesReadiness.action
   sw-settings-system-check.resolution.LocalesReadiness.impact

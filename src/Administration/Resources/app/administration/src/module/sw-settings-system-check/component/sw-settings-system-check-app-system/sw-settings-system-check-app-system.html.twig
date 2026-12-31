@@ -1,0 +1,37 @@
+{% block sw_settings_system_check_app_system %}
+<sw-settings-system-check-check-details :check="check">
+    <sw-data-grid
+        v-if="apps.length > 0"
+        :data-source="apps"
+        :columns="columns"
+        :show-selection="false"
+        :show-actions="false"
+        :show-settings="false"
+        :allow-inline-edit="false"
+        :allow-column-edit="false"
+    >
+        <template #column-status="{ item }">
+            <mt-badge
+                :variant="statusColor(item.status)"
+                status-indicator
+            >
+                {{ statusLabel(item.status) }}
+            </mt-badge>
+        </template>
+
+        <template #column-reason="{ item }">
+            {{ item.reason ? $t(`sw-settings-system-check.app-system.reason.${item.reason}`) : '-' }}
+        </template>
+
+        <template #column-lastStatusCode="{ item }">
+            <mt-badge
+                v-if="item.lastStatusCode"
+                :variant="item.lastStatusCode >= 400 ? 'critical' : 'positive'"
+                status-indicator
+            >
+                {{ item.lastStatusCode }}
+            </mt-badge>
+        </template>
+    </sw-data-grid>
+</sw-settings-system-check-check-details>
+{% endblock %}

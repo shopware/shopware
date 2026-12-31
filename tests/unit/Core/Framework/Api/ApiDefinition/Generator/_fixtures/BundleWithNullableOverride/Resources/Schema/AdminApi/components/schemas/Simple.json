@@ -1,0 +1,14 @@
+{
+    "components": {
+        "schemas": {
+            "Simple": {
+                "properties": {
+                    "stringField": {
+                        "$ref": "#/components/schemas/infoConfigResponse",
+                        "nullable": true
+                    }
+                }
+            }
+        }
+    }
+}

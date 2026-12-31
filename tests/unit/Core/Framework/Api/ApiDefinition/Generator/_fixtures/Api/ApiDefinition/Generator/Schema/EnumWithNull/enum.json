@@ -1,0 +1,15 @@
+{
+    "components": {
+        "schemas": {
+            "EnumWithNull": {
+                "type": "object",
+                "properties": {
+                    "salutation": {
+                        "type": ["string", "null"],
+                        "enum": ["", "mr", null, "mr"]
+                    }
+                }
+            }
+        }
+    }
+}

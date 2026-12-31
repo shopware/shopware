@@ -68,4 +68,17 @@ class OpenApiFileLoaderTest extends TestCase
 
         static::assertSame('Sorted last', $spec['paths']['/deterministic']['get']['description']);
     }
+
+    public function testDeduplicationKeepsNullNextToAnEmptyString(): void
+    {
+        $paths = [__DIR__ . '/_fixtures/Api/ApiDefinition/Generator/Schema/EnumWithNull'];
+        $fsLoader = new OpenApiFileLoader($paths);
+
+        $spec = $fsLoader->loadOpenapiSpecification();
+
+        static::assertSame(
+            ['', 'mr', null],
+            $spec['components']['schemas']['EnumWithNull']['properties']['salutation']['enum']
+        );
+    }
 }

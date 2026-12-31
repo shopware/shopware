@@ -96,7 +96,13 @@ class OpenApiFileLoader
             }
 
             if ($allScalar) {
-                $data[$key] = array_values(array_unique($value));
+                $unique = [];
+                foreach ($value as $item) {
+                    if (!\in_array($item, $unique, true)) {
+                        $unique[] = $item;
+                    }
+                }
+                $data[$key] = $unique;
             }
         }
 

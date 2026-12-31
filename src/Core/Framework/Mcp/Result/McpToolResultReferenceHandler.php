@@ -13,6 +13,7 @@ use Mcp\Server\RequestContext;
 use Mcp\Server\Session\SessionInterface;
 use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Mcp\Telemetry\McpToolCallRecorder;
 
 /**
  * @experimental stableVersion:v6.8.0
@@ -34,6 +35,9 @@ use Shopware\Core\Framework\Log\Package;
  * so the client never gets a raw database message or a bare JSON-RPC internal error. The exceptions of the
  * MCP SDK are not touched: a ToolCallException is how a tool sends its message, and the others control the
  * request itself.
+ *
+ * It also records the tool origin and the error code of every call for the MCP operation metrics,
+ * see {@see McpToolCallRecorder}.
  */
 #[Package('framework')]
 class McpToolResultReferenceHandler implements ReferenceHandlerInterface
@@ -46,6 +50,7 @@ class McpToolResultReferenceHandler implements ReferenceHandlerInterface
         private readonly McpToolResultRenderer $renderer,
         private readonly McpToolResultParser $parser,
         private readonly McpToolErrorMapper $errorMapper,
+        private readonly McpToolCallRecorder $recorder,
     ) {
     }
 
@@ -53,6 +58,15 @@ class McpToolResultReferenceHandler implements ReferenceHandlerInterface
     {
         if (!$reference instanceof ToolReference) {
             return $this->inner->handle($reference, $arguments);
+        }
+
+        // The call is echoed with a stored result, see McpToolResultRenderer.
+        $request = $arguments['_request'] ?? null;
+        $call = $request instanceof CallToolRequest ? $request : null;
+
+        // Recorded before the call, so a tool that throws still reports its origin.
+        if ($call !== null) {
+            $this->recorder->recordTool($call, $reference);
         }
 
         try {
@@ -63,13 +77,11 @@ class McpToolResultReferenceHandler implements ReferenceHandlerInterface
             $result = new McpToolResult(error: $this->errorMapper->map($exception, $reference->tool->name));
         }
 
-        // The call is echoed with a stored result, see McpToolResultRenderer.
-        $request = $arguments['_request'] ?? null;
-        $call = $request instanceof CallToolRequest ? $request : null;
-
         $hasOutputSchema = $reference->tool->outputSchema !== null;
 
         if ($result instanceof McpToolResult) {
+            $this->recordErrorCode($call, $result);
+
             return $this->renderer->render($result, $this->protocolVersion($arguments), call: $call, hasOutputSchema: $hasOutputSchema);
         }
 
@@ -84,6 +96,8 @@ class McpToolResultReferenceHandler implements ReferenceHandlerInterface
                     ),
                 );
             }
+
+            $this->recordErrorCode($call, $parsed);
 
             return $this->renderer->render($parsed, $this->protocolVersion($arguments), $result, $call, $hasOutputSchema);
         }
@@ -109,6 +123,15 @@ class McpToolResultReferenceHandler implements ReferenceHandlerInterface
     private function isClassTool(ToolReference $reference): bool
     {
         return !$reference->handler instanceof \Closure;
+    }
+
+    private function recordErrorCode(?CallToolRequest $call, McpToolResult $result): void
+    {
+        if ($call === null || $result->error === null) {
+            return;
+        }
+
+        $this->recorder->recordErrorCode($call, $result->error->code);
     }
 
     /**

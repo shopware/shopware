@@ -595,3 +595,73 @@ shopware:
                         # failures are timed too, but kept out of the healthy distribution
                         result:
                             allowed_values: [sent, failed]
+
+                mcp.server.operation.duration:
+                    # one JSON-RPC operation of the Admin API or Store API MCP server, from the SDK request event to its
+                    # response or error event; a tool result with `isError` counts as failed
+                    description: 'MCP server operation duration, per server, method, tool and outcome'
+                    type: 'histogram'
+                    unit: 'ms'
+                    parameters:
+                        buckets: [5, 25, 50, 100, 250, 500, 1000, 2500, 5000, 15000]
+                    labels:
+                        server:
+                            allowed_values: [admin, store_api]
+                        method:
+                            # no `server/discover`: the SDK's StatelessProtocol answers it before it dispatches a request event,
+                            # so no operation exists to time. Discover requests stay in `http.server.request.duration` of the MCP
+                            # route (area admin-api or store-api, domain other), not split by JSON-RPC method
+                            allowed_values: [initialize, tools/list, tools/call, resources/list, resources/read, prompts/list, prompts/get]
+                        tool:
+                            # core tools by name; other tools fold into `plugin` or `app`, non-tool methods are `none`.
+                            # Extensions list their own tools with `add_allowed_values`
+                            add_allowed_values: &mcp_tools
+                                - none
+                                - plugin
+                                - app
+                                - shopware-entity-aggregate
+                                - shopware-entity-delete
+                                - shopware-entity-read
+                                - shopware-entity-schema
+                                - shopware-entity-search
+                                - shopware-entity-sync
+                                - shopware-entity-upsert
+                                - shopware-media-upload
+                                - shopware-order-state
+                                - shopware-state-transition
+                                - shopware-store-api-context
+                                - shopware-system-config-read
+                                - shopware-system-config-write
+                                - shopware-theme-config
+                                - shopware-tool-search
+                                - shopware-toolset-enable
+                                - shopware-toolsets-list
+                        result:
+                            allowed_values: [success, failed]
+
+                mcp.server.operation.error.count:
+                    description: 'Failed MCP server operations, per server, tool and error type'
+                    type: 'counter'
+                    labels:
+                        server:
+                            allowed_values: [admin, store_api]
+                        tool:
+                            add_allowed_values: *mcp_tools
+                        error_type:
+                            # McpToolError codes of tool results, then JSON-RPC errors; extensions add their own tool error codes
+                            add_allowed_values:
+                                - tool_error
+                                - missing_privilege
+                                - invalid_arguments
+                                - not_found
+                                - validation_failed
+                                - required_field_missing
+                                - unknown_field
+                                - read_only_field
+                                - reference_not_found
+                                - duplicate_value
+                                - delete_restricted
+                                - write_failed
+                                - internal_error
+                                - app_error
+                                - invalid_params

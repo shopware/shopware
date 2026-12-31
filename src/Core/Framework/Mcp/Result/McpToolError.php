@@ -49,6 +49,26 @@ final readonly class McpToolError
     public const APP_ERROR = 'app_error';
 
     /**
+     * Every error code a tool can fail with.
+     */
+    public const CODES = [
+        self::TOOL_ERROR,
+        self::MISSING_PRIVILEGE,
+        self::INVALID_ARGUMENTS,
+        self::NOT_FOUND,
+        self::VALIDATION_FAILED,
+        self::REQUIRED_FIELD_MISSING,
+        self::UNKNOWN_FIELD,
+        self::READ_ONLY_FIELD,
+        self::REFERENCE_NOT_FOUND,
+        self::DUPLICATE_VALUE,
+        self::DELETE_RESTRICTED,
+        self::WRITE_FAILED,
+        self::INTERNAL_ERROR,
+        self::APP_ERROR,
+    ];
+
+    /**
      * @param array<string, mixed> $details
      * @param string|null $pointer JSON pointer to the field inside the record, for example `/price/0/gross`
      * @param int|null $recordIndex position of the failed record in the payload, starting at 0

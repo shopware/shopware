@@ -82,6 +82,8 @@ use Shopware\Core\Framework\Mcp\Session\McpSessionCleanupSubscriber;
 use Shopware\Core\Framework\Mcp\Session\McpSessionIdValidator;
 use Shopware\Core\Framework\Mcp\Session\McpSessionPrincipalBinding;
 use Shopware\Core\Framework\Mcp\StateTransition\McpStateTransitionService;
+use Shopware\Core\Framework\Mcp\Telemetry\McpOperationTelemetrySubscriber;
+use Shopware\Core\Framework\Mcp\Telemetry\McpToolCallRecorder;
 use Shopware\Core\Framework\Mcp\Tool\EntityAggregateTool;
 use Shopware\Core\Framework\Mcp\Tool\EntityDeleteTool;
 use Shopware\Core\Framework\Mcp\Tool\EntityReadTool;
@@ -102,6 +104,8 @@ use Shopware\Core\Framework\Mcp\ToolResultCacheStorage;
 use Shopware\Core\Framework\Mcp\Validation\McpWritePayloadValidator;
 use Shopware\Core\Framework\Mcp\Write\McpRecordExistence;
 use Shopware\Core\Framework\RateLimiter\RateLimiter;
+use Shopware\Core\Framework\Telemetry\Metrics\Config\MetricConfigProvider;
+use Shopware\Core\Framework\Telemetry\Telemetry;
 use Shopware\Core\System\Locale\LanguageLocaleCodeProvider;
 use Shopware\Core\System\SalesChannel\Mcp\Resource\StoreApiOpenApiEntityCompletionProvider;
 use Shopware\Core\System\SalesChannel\Mcp\Resource\StoreApiOpenApiEntityResource;
@@ -156,6 +160,18 @@ return static function (ContainerConfigurator $container): void {
     $services->set(McpHandshakeListChangedSubscriber::class)
         ->args([service('request_stack')])
         ->tag('kernel.event_subscriber');
+
+    $services->set(McpToolCallRecorder::class);
+
+    $services->set(McpOperationTelemetrySubscriber::class)
+        ->args([
+            service(Telemetry::class),
+            service('request_stack'),
+            service(McpToolCallRecorder::class),
+            service(MetricConfigProvider::class),
+        ])
+        ->tag('kernel.event_subscriber')
+        ->tag('shopware.telemetry.subscriber');
 
     $services->set(McpContextProvider::class)
         ->args([service('request_stack')]);

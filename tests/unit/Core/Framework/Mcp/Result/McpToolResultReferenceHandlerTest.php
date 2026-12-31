@@ -37,6 +37,7 @@ use Shopware\Core\Framework\Mcp\Result\McpToolResultPointer;
 use Shopware\Core\Framework\Mcp\Result\McpToolResultReferenceHandler;
 use Shopware\Core\Framework\Mcp\Result\McpToolResultRenderer;
 use Shopware\Core\Framework\Mcp\Result\McpToolResultStoredFormat;
+use Shopware\Core\Framework\Mcp\Telemetry\McpToolCallRecorder;
 use Shopware\Core\Framework\Mcp\ToolResultCacheStorage;
 use Shopware\Core\Framework\Test\TestCaseBase\EnvTestBehaviour;
 use Shopware\Core\Framework\Util\Json;
@@ -306,13 +307,94 @@ class McpToolResultReferenceHandlerTest extends TestCase
         $this->handler($innerResult)->handle($classTool ? $this->classToolReference() : $this->toolReference(), []);
     }
 
+    public function testRecordsTheToolAndTheErrorCodeOfAFailedResult(): void
+    {
+        $recorder = new McpToolCallRecorder();
+        $call = new CallToolRequest('t', []);
+
+        $result = $this->handler(McpToolResult::failure('Nope', McpToolError::NOT_FOUND), recorder: $recorder)
+            ->handle($this->classToolReference(), ['_request' => $call]);
+
+        static::assertInstanceOf(CallToolResult::class, $result);
+        static::assertTrue($result->isError);
+        static::assertSame(McpToolCallRecorder::ORIGIN_PLUGIN, $recorder->origin($call));
+        static::assertSame(McpToolError::NOT_FOUND, $recorder->errorCode($call));
+    }
+
+    public function testRecordsTheErrorCodeOfTheLegacyEnvelope(): void
+    {
+        $recorder = new McpToolCallRecorder();
+        $call = new CallToolRequest('t', []);
+
+        $this->handler('{"success":false,"error":"Nope","code":"missing_privilege"}', recorder: $recorder)
+            ->handle($this->toolReference(), ['_request' => $call]);
+
+        static::assertSame(McpToolCallRecorder::ORIGIN_APP, $recorder->origin($call));
+        static::assertSame(McpToolError::MISSING_PRIVILEGE, $recorder->errorCode($call));
+    }
+
+    public function testRecordsNoErrorCodeForASuccessfulResult(): void
+    {
+        $recorder = new McpToolCallRecorder();
+        $call = new CallToolRequest('t', []);
+
+        $this->handler(McpToolResult::success(['id' => 'a']), recorder: $recorder)
+            ->handle($this->classToolReference(), ['_request' => $call]);
+
+        static::assertSame(McpToolCallRecorder::ORIGIN_PLUGIN, $recorder->origin($call));
+        static::assertNull($recorder->errorCode($call));
+    }
+
+    public function testRecordsTheOriginAndTheMappedCodeOfAThrowingTool(): void
+    {
+        $recorder = new McpToolCallRecorder();
+        $call = new CallToolRequest('t', []);
+
+        $this->handler(new \RuntimeException('boom'), recorder: $recorder)
+            ->handle($this->toolReference(), ['_request' => $call]);
+
+        static::assertSame(McpToolCallRecorder::ORIGIN_APP, $recorder->origin($call));
+        static::assertSame(McpToolError::INTERNAL_ERROR, $recorder->errorCode($call));
+    }
+
+    public function testRecordsTheToolBeforeTheCallSoAnSdkExceptionKeepsItsOrigin(): void
+    {
+        $recorder = new McpToolCallRecorder();
+        $call = new CallToolRequest('t', []);
+
+        try {
+            $this->handler(new ToolCallException('boom'), recorder: $recorder)
+                ->handle($this->toolReference(), ['_request' => $call]);
+            static::fail('The exception of the MCP SDK must reach the SDK');
+        } catch (ToolCallException) {
+        }
+
+        static::assertSame(McpToolCallRecorder::ORIGIN_APP, $recorder->origin($call));
+        static::assertNull($recorder->errorCode($call));
+    }
+
+    public function testRecordsNothingForAPrompt(): void
+    {
+        $recorder = new McpToolCallRecorder();
+        $call = new CallToolRequest('t', []);
+
+        $this->handler('text', recorder: $recorder)->handle(new PromptReference(new Prompt('p'), static fn (): array => []), ['_request' => $call]);
+
+        static::assertNull($recorder->origin($call));
+    }
+
     public static function toolHandler(): string
     {
         return '';
     }
 
-    private function handler(mixed $innerResult, ?ToolResultCacheStorage $storage = null, RequestStack $requestStack = new RequestStack(), LoggerInterface $logger = new NullLogger()): McpToolResultReferenceHandler
-    {
+    private function handler(
+        mixed $innerResult,
+        ?ToolResultCacheStorage $storage = null,
+        RequestStack $requestStack = new RequestStack(),
+        LoggerInterface $logger = new NullLogger(),
+        McpToolCallRecorder $recorder = new McpToolCallRecorder(),
+    ): McpToolResultReferenceHandler {
         $inner = static::createStub(ReferenceHandlerInterface::class);
         if ($innerResult instanceof \Throwable) {
             $inner->method('handle')->willThrowException($innerResult);
@@ -322,7 +404,13 @@ class McpToolResultReferenceHandlerTest extends TestCase
 
         $renderer = new McpToolResultRenderer(new MockClock(), $storage ?? static::createStub(ToolResultCacheStorage::class), $requestStack, new NullLogger());
 
-        return new McpToolResultReferenceHandler($inner, $renderer, new McpToolResultParser(), new McpToolErrorMapper($logger, static::createStub(DefinitionInstanceRegistry::class)));
+        return new McpToolResultReferenceHandler(
+            $inner,
+            $renderer,
+            new McpToolResultParser(),
+            new McpToolErrorMapper($logger, static::createStub(DefinitionInstanceRegistry::class)),
+            $recorder,
+        );
     }
 
     /**

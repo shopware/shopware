@@ -33,16 +33,30 @@ async function createWrapper({ privilegesMappings = [], rolePrivileges = [], det
 }
 
 let entitySchema;
+let originalDefinitions;
 
 describe('src/module/sw-users-permissions/components/sw-users-permissions-detailed-permissions-grid', () => {
     beforeAll(async () => {
         const entityDefinitionFactory = Shopware.Application.getContainer('factory').entityDefinition;
+        const definitionRegistry = entityDefinitionFactory.getDefinitionRegistry();
         const entitySchemaMockPath = path.join(__dirname, './_mock/entity-schema.json');
+
+        originalDefinitions = new Map(definitionRegistry);
+        definitionRegistry.clear();
 
         entitySchema = JSON.parse(fs.readFileSync(entitySchemaMockPath, 'utf8'));
 
         Object.entries(entitySchema).forEach(([name, value]) => {
             entityDefinitionFactory.add(name, value);
+        });
+    });
+
+    afterAll(() => {
+        const definitionRegistry = Shopware.Application.getContainer('factory').entityDefinition.getDefinitionRegistry();
+
+        definitionRegistry.clear();
+        originalDefinitions.forEach((value, key) => {
+            definitionRegistry.set(key, value);
         });
     });
 

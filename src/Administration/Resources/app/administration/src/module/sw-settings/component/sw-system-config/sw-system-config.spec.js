@@ -830,6 +830,24 @@ function createConfig() {
     ].slice(0, numberOfTabs);
 }
 
+function createSingleFieldConfig(fieldName) {
+    const element = createConfig()[0].cards[0].elements.find((candidate) => candidate.name === fieldName);
+
+    return [
+        {
+            name: null,
+            title: null,
+            cards: [
+                {
+                    name: null,
+                    title: { 'en-GB': 'First card' },
+                    elements: [element],
+                },
+            ],
+        },
+    ];
+}
+
 function createConfigWithCacheRelevantField(fieldName) {
     const config = createConfig();
 
@@ -1055,13 +1073,16 @@ describe('src/module/sw-settings/component/sw-system-config/sw-system-config', (
             const domValue = _test.defaultValueDom || config.defaultValue;
             const afterValueDom = _test.afterValueDom || _test.afterValue;
 
-            wrapper = await createWrapper({
-                'ConfigRenderer.config': {
-                    null: {
-                        [name]: config.defaultValue,
+            wrapper = await createWrapper(
+                {
+                    'ConfigRenderer.config': {
+                        null: {
+                            [name]: config.defaultValue,
+                        },
                     },
                 },
-            });
+                createSingleFieldConfig(name),
+            );
 
             await flushPromises();
 
@@ -1087,13 +1108,16 @@ describe('src/module/sw-settings/component/sw-system-config/sw-system-config', (
             const domValue = _test.defaultValueDom || config.defaultValue;
             const inheritanceSwitchSelector = config.legacy ? '.sw-inheritance-switch' : '.mt-inheritance-switch';
 
-            wrapper = await createWrapper({
-                'ConfigRenderer.config': {
-                    null: {
-                        [name]: config.defaultValue,
+            wrapper = await createWrapper(
+                {
+                    'ConfigRenderer.config': {
+                        null: {
+                            [name]: config.defaultValue,
+                        },
                     },
                 },
-            });
+                createSingleFieldConfig(name),
+            );
 
             await flushPromises();
 
@@ -1153,16 +1177,19 @@ describe('src/module/sw-settings/component/sw-system-config/sw-system-config', (
             const childValueDom = _test.childValueDom || childValue;
             const inheritanceSwitchSelector = config.legacy ? '.sw-inheritance-switch' : '.mt-inheritance-switch';
 
-            wrapper = await createWrapper({
-                'ConfigRenderer.config': {
-                    [uuid.get('headless')]: {
-                        [name]: childValue,
-                    },
-                    null: {
-                        [name]: config.defaultValue,
+            wrapper = await createWrapper(
+                {
+                    'ConfigRenderer.config': {
+                        [uuid.get('headless')]: {
+                            [name]: childValue,
+                        },
+                        null: {
+                            [name]: config.defaultValue,
+                        },
                     },
                 },
-            });
+                createSingleFieldConfig(name),
+            );
 
             await flushPromises();
 
@@ -1236,14 +1263,17 @@ describe('src/module/sw-settings/component/sw-system-config/sw-system-config', (
             const fallbackValue = _test.hasOwnProperty('fallbackValue') ? _test.fallbackValue : '';
             const inheritanceSwitchSelector = config.legacy ? '.sw-inheritance-switch' : '.mt-inheritance-switch';
 
-            wrapper = await createWrapper({
-                'ConfigRenderer.config': {
-                    [uuid.get('headless')]: {
-                        [name]: childValue,
+            wrapper = await createWrapper(
+                {
+                    'ConfigRenderer.config': {
+                        [uuid.get('headless')]: {
+                            [name]: childValue,
+                        },
+                        null: {},
                     },
-                    null: {},
                 },
-            });
+                createSingleFieldConfig(name),
+            );
 
             await flushPromises();
 
@@ -1307,13 +1337,16 @@ describe('src/module/sw-settings/component/sw-system-config/sw-system-config', (
             const inheritanceSwitchSelector = config.legacy ? '.sw-inheritance-switch' : '.mt-inheritance-switch';
 
             // Setup with parent value only (child inherits)
-            wrapper = await createWrapper({
-                'ConfigRenderer.config': {
-                    null: {
-                        [name]: config.defaultValue,
+            wrapper = await createWrapper(
+                {
+                    'ConfigRenderer.config': {
+                        null: {
+                            [name]: config.defaultValue,
+                        },
                     },
                 },
-            });
+                createSingleFieldConfig(name),
+            );
 
             await flushPromises();
 

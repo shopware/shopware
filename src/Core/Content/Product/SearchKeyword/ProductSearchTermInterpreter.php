@@ -195,10 +195,13 @@ class ProductSearchTermInterpreter implements ProductSearchTermInterpreterInterf
                 && array_diff($originalTokens, $matchSegments) === [];
             $exactTokenMatches = array_intersect($originalTokens, $matchSegments);
 
+            // Only for exact matches, otherwise partial matches of a name would outrank the full name
+            $normalizedMatch = $exactMatch ? mb_strtolower($match) : $match;
+
             $score = ($exactMatch ? 2 : 1) + \count($exactTokenMatches) * 4;
 
             foreach ($tokens as $token) {
-                $levenshtein = levenshtein($match, (string) $token);
+                $levenshtein = levenshtein($normalizedMatch, (string) $token);
 
                 if ($levenshtein === 0) {
                     $score += 6;

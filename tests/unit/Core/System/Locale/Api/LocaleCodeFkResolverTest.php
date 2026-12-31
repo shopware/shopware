@@ -74,6 +74,18 @@ class LocaleCodeFkResolverTest extends TestCase
         static::assertSame('dede000000000000000000000000002', $result[1]->resolved);
     }
 
+    public function testResolvesValueWithDifferentCase(): void
+    {
+        $connection = static::createStub(Connection::class);
+        $connection->method('fetchAllKeyValue')->willReturn(['en-GB' => 'resolved-id']);
+
+        $reference = new FkReference('ops/0/localeId', 'locale', 'code', 'en_gb', false);
+
+        (new LocaleCodeFkResolver($connection))->resolve([$reference]);
+
+        static::assertSame('resolved-id', $reference->resolved, 'The database compares case-insensitively, so the mapping has to do the same');
+    }
+
     public function testResolveWithEmptyInputDoesNotQuery(): void
     {
         $connection = $this->createMock(Connection::class);

@@ -1121,6 +1121,13 @@ The optional query parameter `ignoreVisibility` lists the products of every sale
 Before, these requests failed with HTTP 500.
 Send the final URL of the file, because redirects are not followed.
 
+### Sync API foreign key resolvers ignore the case of the value
+
+The resolvers `product.number`, `document_type.technical_name`, `payment_method.technical_name`, `shipping_method.technical_name`, `salutation.salutation_key` and `locale.code` now find an entity when the sent value differs only in case.
+For example, `{"resolver": "product.number", "value": "sw-abc1"}` resolves the product with the number `SW-ABC1`.
+Before, the request failed, or the reference was set to `null` when `nullOnMissing` was enabled.
+The resolver `currency.iso_code` already accepted lowercase values and now also finds currencies whose ISO code is stored in lowercase.
+
 ## App System
 
 ### Send mails from custom flow events triggered through the API

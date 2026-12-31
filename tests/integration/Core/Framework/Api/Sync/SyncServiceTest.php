@@ -458,6 +458,36 @@ class SyncServiceTest extends TestCase
         static::assertContains($ids->get('c2'), $existing);
     }
 
+    public function testResolvesProductNumberWithDifferentCase(): void
+    {
+        $ids = new IdsCollection();
+        $context = Context::createDefaultContext();
+
+        static::getContainer()->get('product.repository')->create([
+            (new ProductBuilder($ids, 'SW-ABC1'))->price(100)->build(),
+        ], $context);
+
+        static::getContainer()->get('category.repository')->create([
+            ['id' => $ids->create('category'), 'name' => 'category'],
+        ], $context);
+
+        $this->service->sync([
+            new SyncOperation('map-categories', 'product_category', SyncOperation::ACTION_UPSERT, [
+                [
+                    'categoryId' => $ids->get('category'),
+                    'productId' => ['resolver' => 'product.number', 'value' => 'sw-abc1'],
+                ],
+            ]),
+        ], $context, new SyncBehavior());
+
+        $productIds = $this->connection->fetchFirstColumn(
+            'SELECT LOWER(HEX(product_id)) FROM product_category WHERE category_id = :id',
+            ['id' => $ids->getBytes('category')]
+        );
+
+        static::assertSame([$ids->get('SW-ABC1')], $productIds);
+    }
+
     public function testOrderOfActionsFromDeleteInsertUpdateSameId(): void
     {
         $ids = new IdsCollection();

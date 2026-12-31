@@ -46,6 +46,18 @@ class PaymentMethodTechnicalNameFkResolverTest extends TestCase
         static::assertNull($result[2]->resolved);
     }
 
+    public function testResolvesValueWithDifferentCase(): void
+    {
+        $connection = static::createStub(Connection::class);
+        $connection->method('fetchAllKeyValue')->willReturn(['payment_Überweisung' => 'resolved-id']);
+
+        $reference = new FkReference('ops/0/paymentMethodId', 'payment_method', 'technicalName', 'payment_überweisung', false);
+
+        (new PaymentMethodTechnicalNameFkResolver($connection))->resolve([$reference]);
+
+        static::assertSame('resolved-id', $reference->resolved, 'The database ignores the case, also of umlauts, so the mapping has to do the same');
+    }
+
     public function testResolveWithEmptyInputDoesNotQuery(): void
     {
         $connection = $this->createMock(Connection::class);

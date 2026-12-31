@@ -74,6 +74,18 @@ class CurrencyIsoCodeFkResolverTest extends TestCase
         static::assertSame('usd00000000000000000000000000002', $result[1]->resolved);
     }
 
+    public function testResolvesCodeStoredInLowercase(): void
+    {
+        $connection = static::createStub(Connection::class);
+        $connection->method('fetchAllKeyValue')->willReturn(['chf' => 'resolved-id']);
+
+        $reference = new FkReference('ops/0/currencyId', 'currency', 'isoCode', 'CHF', false);
+
+        (new CurrencyIsoCodeFkResolver($connection))->resolve([$reference]);
+
+        static::assertSame('resolved-id', $reference->resolved, 'The ISO code is free text, so it can be stored in lowercase');
+    }
+
     public function testResolveWithEmptyInputDoesNotQuery(): void
     {
         $connection = $this->createMock(Connection::class);

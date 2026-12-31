@@ -277,6 +277,8 @@ export default class VariantsGenerator extends EventEmitter {
                 hashed[hash] = key;
                 numberMap[hash] = variant.productNumber;
                 numbers[variant.productNumber] = true;
+                // the database treats product numbers as equal regardless of their case
+                numbers[variant.productNumber.toLowerCase()] = true;
             }
 
             let deleteQueue = [];
@@ -326,6 +328,7 @@ export default class VariantsGenerator extends EventEmitter {
 
             Object.keys(deleteQueue).forEach((hash) => {
                 delete numbers[numberMap[hash]];
+                delete numbers[numberMap[hash].toLowerCase()];
             });
 
             // Check if the new variation exists on the server.
@@ -456,7 +459,7 @@ export default class VariantsGenerator extends EventEmitter {
         // check for the first unused number
         while (exists) {
             number = `${prefix}.${increment}`;
-            exists = numbers.hasOwnProperty(number);
+            exists = numbers.hasOwnProperty(number) || numbers.hasOwnProperty(number.toLowerCase());
             increment += 1;
         }
 

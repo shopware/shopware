@@ -204,6 +204,51 @@ class CriteriaTest extends TestCase
         static::assertSame(2, $nestedNested->getNestingLevel());
     }
 
+    public function testHasAssociationSupportsNestedPaths(): void
+    {
+        $criteria = new Criteria();
+        $criteria->addAssociation('categories.media.thumbnails');
+
+        static::assertTrue($criteria->hasAssociation('categories'));
+        static::assertTrue($criteria->hasAssociation('categories.media'));
+        static::assertTrue($criteria->hasAssociation('categories.media.thumbnails'));
+        static::assertTrue($criteria->hasAssociation('categories.extensions.media'));
+        static::assertFalse($criteria->hasAssociation('media'));
+        static::assertFalse($criteria->hasAssociation('categories.thumbnails'));
+        static::assertFalse($criteria->hasAssociation('categories.media.thumbnails.foo'));
+        static::assertFalse($criteria->hasAssociation('extensions'));
+    }
+
+    public function testHasAssociationSkipsExtensionsLikeAddAssociation(): void
+    {
+        $criteria = new Criteria();
+        $criteria->addAssociation('categories.extensions.myExtension');
+
+        static::assertTrue($criteria->getAssociation('categories')->hasAssociation('myExtension'));
+        static::assertTrue($criteria->hasAssociation('categories.extensions.myExtension'));
+        static::assertTrue($criteria->hasAssociation('categories.myExtension'));
+        static::assertFalse($criteria->hasAssociation('categories.extensions.otherExtension'));
+    }
+
+    public function testHasAssociationSkipsExtensionsCaseInsensitiveLikeAddAssociation(): void
+    {
+        $criteria = new Criteria();
+        $criteria->addAssociation('categories.Extensions.myExtension');
+
+        static::assertTrue($criteria->hasAssociation('categories.myExtension'));
+        static::assertTrue($criteria->hasAssociation('categories.Extensions.myExtension'));
+        static::assertTrue($criteria->hasAssociation('categories.EXTENSIONS.myExtension'));
+    }
+
+    public function testHasAssociationDoesNotAddMissingAssociations(): void
+    {
+        $criteria = new Criteria();
+        $criteria->addAssociation('categories');
+
+        static::assertFalse($criteria->hasAssociation('categories.media'));
+        static::assertSame([], $criteria->getAssociation('categories')->getAssociations());
+    }
+
     public function testNextPagesLimitIncludesNavigationWindowAndSentinel(): void
     {
         $criteria = (new Criteria())->setLimit(2);

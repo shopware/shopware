@@ -36,6 +36,20 @@ describe('sw-media-quickinfo-usage products', () => {
     const originalProductModule = modules.get('sw-product');
 
     beforeEach(() => {
+        Object.assign(global, {
+            activeAclRoles: [
+                'product:read',
+                'product_media:read',
+                'product_document:read',
+                'product_document_translation:read',
+                'category:read',
+                'landing_page:read',
+                'cms_page:read',
+                'cms_section:read',
+                'cms_block:read',
+                'cms_slot:read',
+            ],
+        });
         searchProducts.mockReset().mockResolvedValue([]);
         productRequests = [];
         otherRequests = [];
@@ -52,6 +66,7 @@ describe('sw-media-quickinfo-usage products', () => {
     });
 
     afterEach(() => {
+        Object.assign(global, { activeAclRoles: [] });
         wrapper?.unmount();
         modules.delete('sw-product');
         if (originalProductModule) {

@@ -875,6 +875,7 @@ keys
   global.sw-time-ago.justNow
   global.sw-time-ago.minutesAgo  {minutesAgo}  plural/2
   global.sw-time-ago.minutesFromNow  {minutesFromNow}  plural/2
+  global.sw-unchecked-areas-hint.text  {areas}
   global.sw-verify-user-modal.buttonVerifyWithSso
   global.sw-verify-user-modal.failure.no-session
   global.sw-verify-user-modal.failure.other-user

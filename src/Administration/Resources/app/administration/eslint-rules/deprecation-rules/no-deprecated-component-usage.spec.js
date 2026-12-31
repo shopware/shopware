@@ -53,6 +53,12 @@ tester.run('no-deprecated-component-usage', rule, {
         ...mtUrlFieldValidTests,
         ...mtFloatingUiValidTests,
         ...swEntityListingValidChecks,
+        {
+            name: 'Component that "activatedComponents" does not name',
+            filename: 'test.html.twig',
+            options: [{ activatedComponents: ['mt-switch'] }],
+            code: '<template><mt-number-field value="1" /></template>',
+        },
     ],
     invalid: [
         ...mtButtonInvalidChecks,
@@ -74,5 +80,15 @@ tester.run('no-deprecated-component-usage', rule, {
         ...mtUrlFieldInvalidTests,
         ...mtFloatingUiInvalidTests,
         ...swEntityListingInvalidChecks,
+        {
+            name: 'Component that "activatedComponents" names',
+            filename: 'test.html.twig',
+            options: [{ activatedComponents: ['mt-switch'] }],
+            code: '<template><mt-number-field value="1" /><mt-switch noMarginTop /></template>',
+            output: '<template><mt-number-field value="1" /><mt-switch removeTopMargin /></template>',
+            errors: [{
+                message: '[mt-switch] The "noMarginTop" prop is removed. Use "removeTopMargin" instead.',
+            }],
+        },
     ]
 })

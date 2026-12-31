@@ -190,6 +190,12 @@ With shopware-cli use `shopware-cli project console administration:upgrade-exten
   It defaults to the newest major the installed Administration ships codemods for.
   A run applies the codemods of that major and of every earlier one, so you can skip a major.
 - `--list` prints the codemods per major.
+- `--min-version=<version>` names the lowest Shopware version your extension supports, for example `6.6.10.0`.
+  Every codemod knows the first Shopware version that runs the code it writes.
+  For a codemod that only writes TODO comments, that is the version with the replacement the comment names.
+  The run leaves out every codemod that needs a newer version, and the report lists them under "Left out, needs a newer Shopware than …".
+  Raise the lowest version your extension supports to get them as well.
+  Without `--min-version`, every codemod runs.
 - `--with=sfc-migration` also converts Options API components into native setup SFCs.
   It writes a `.vue` draft next to each component and keeps the original files registered.
   Switch the registration to the draft once you have reviewed it.
@@ -219,6 +225,10 @@ With shopware-cli use `shopware-cli project console administration:upgrade-exten
   A spot that gets a TODO comment is in both lists.
   After `--write`, the lines of `manual` are those of the written files.
   In a dry run they are those of your files as they are, and `line` and `column` are `null` when the message only comes up in the changed code.
+  Each codemod also has the first Shopware version that runs its code (`since`).
+  `minVersion` is the value of `--min-version` or `null`.
+  `tooNew` is `true` when a codemod found something but was left out because it needs a newer version than `minVersion`.
+  Its counts and spots then say what it would change.
   File paths are relative to the extension path.
   `schemaVersion` goes up when a field changes its meaning or goes away.
   `--list --json` does the same for the codemod list.

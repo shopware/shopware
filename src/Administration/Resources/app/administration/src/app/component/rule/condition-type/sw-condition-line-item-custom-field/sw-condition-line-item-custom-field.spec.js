@@ -107,8 +107,12 @@ const defaultProps = {
     },
 };
 
+const customFieldSearch = jest.fn();
+
 const getRepositoryFactoryMock = (mock) => ({
-    search: jest.fn(() => Promise.resolve(new EntityCollection('/custom-field', 'custom_field', null, {}, mock, 2, null))),
+    search: customFieldSearch.mockImplementation(() =>
+        Promise.resolve(new EntityCollection('/custom-field', 'custom_field', null, {}, mock, 2, null)),
+    ),
     get: jest.fn(() => Promise.resolve()),
 });
 
@@ -339,5 +343,43 @@ describe('components/rule/condition-type/sw-condition-line-item-custom-field', (
         expect(field.find('label').text()).toBe('editor');
         expect(field.attributes('componentname')).toBe('sw-field');
         expect(field.attributes('type')).toBe('text');
+    });
+
+    /**
+     * Custom fields could only be found by their technical name, not by the label merchants see.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/23792
+     */
+    it('should search custom fields by their label', async () => {
+        const session = Shopware.Store.get('session');
+        const previousLocale = session.currentLocale;
+        const previousFallbackLocale = Shopware.Context.app.fallbackLocale;
+        session.currentLocale = 'de-DE';
+        Shopware.Context.app.fallbackLocale = 'en-GB';
+
+        const wrapper = await createWrapper();
+        await flushPromises();
+
+        await wrapper.find('.sw-entity-single-select .sw-select__selection').trigger('click');
+        await wrapper.find('.sw-entity-single-select input').setValue('Treue');
+        await (await wrapTestComponent('sw-entity-single-select')).methods.debouncedSearch.flush();
+        await flushPromises();
+
+        session.currentLocale = previousLocale;
+        Shopware.Context.app.fallbackLocale = previousFallbackLocale;
+
+        const [criteria] = customFieldSearch.mock.calls.at(-1);
+        expect(criteria.parse()).toEqual(
+            expect.objectContaining({
+                term: 'Treue',
+                filter: [
+                    Shopware.Data.Criteria.equals('customFieldSet.relations.entityName', 'product'),
+                ],
+                query: [
+                    { score: 250, query: Shopware.Data.Criteria.contains('config.label.de-DE', 'Treue') },
+                    { score: 250, query: Shopware.Data.Criteria.contains('config.label.en-GB', 'Treue') },
+                ],
+            }),
+        );
     });
 });

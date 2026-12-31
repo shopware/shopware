@@ -603,68 +603,68 @@ shopware:
         cache_dir: '%kernel.cache_dir%'
         cache_enabled: true
         sets:
-            - name: HTML5
-              tags: ["article", "aside", "audio", "bdi", "canvas", "datalist", "details", "dialog", "embed", "figcaption", "figure", "footer", "header", "main", "mark", "meter", "nav", "progress", "rp", "rt", "ruby", "section", "summary", "time", "wbr", "output", "canvas", "svg", "track", "video", "source", "input"]
-              attributes: ["controls", "open", "min", "max", "datetime", "for", "type", "kind", "srclang", "label", "value", "placeholder", "autoplay", "loop", "muted", "preload", "low", "high", "optimum", "default", "poster", "media", "maxlength", "minlength", "pattern", "required", "autocomplete", "autofocus", "disabled", "readonly", "multiple", "formaction", "formenctype", "formmethod", "formnovalidate", "formtarget", "list", "step", "checked", "accept"]
-            - name: basic
-              tags: ["a", "abbr", "acronym", "address", "b", "bdo", "big", "blockquote", "br", "caption", "center", "cite", "code", "col", "colgroup", "dd", "del", "dfn", "dir", "div", "dl", "dt", "em", "font", "h1", "h2", "h3", "h4", "h5", "h6", "hr", "i", "ins", "kbd", "li", "menu", "ol", "p", "pre", "q", "s", "samp", "small", "span", "strike", "strong", "sub", "sup", "table", "tbody", "td", "tfoot", "th", "thead", "tr", "tt", "u", "ul", "var", "img"]
-              attributes: ["align", "bgcolor", "border", "cellpadding", "cellspacing", "cite", "class", "clear", "color", "colspan", "dir", "face", "frame", "height", "href", "id", "lang", "name", "noshade", "nowrap", "rel", "rev", "rowspan", "scope", "size", "span", "start", "style", "summary", "title", "type", "valign", "value", "width", "target", "src", "alt"]
-              options:
-                  - key: Attr.AllowedFrameTargets
-                    values: ['_blank', '_self', '_parent', '_top']
-                  - key: Attr.AllowedRel
-                    values: ['nofollow', 'print']
-                  - key: Attr.EnableID
-                    value: true
-            - name: media
-              tags: ["img"]
-              attributes: ["src", "alt"]
-            - name: script
-              tags: ["script"]
-              options:
-                  - key: HTML.Trusted
-                    value: true
-            - name: tidy
-              options:
-                  - key: Output.TidyFormat
-                    value: true
-            - name: bootstrap
-              tags: ["a", "span"]
-              attributes: ["role", "aria-label", "aria-labelledly", "aria-current", "aria-expanded", "aria-controls", "aria-hidden", "aria-describedby", "tabindex", "aria-modal", "data-bs-toggle", "data-bs-target", "data-bs-dismiss", "data-bs-slide", "data-bs-slide-to", "data-bs-parent", "data-bs-config", "data-bs-content", "data-bs-spy"]
-              custom_attributes:
-                  - tags: ["a", "span"]
-                    attributes: ["href", "role", "aria-label", "aria-labelledly", "aria-current", "aria-expanded", "aria-controls", "aria-hidden", "aria-describedby", "tabindex", "aria-modal", "data-bs-toggle", "data-bs-target", "data-bs-dismiss", "data-bs-slide", "data-bs-slide-to", "data-bs-parent", "data-bs-config", "data-bs-content", "data-bs-spy"]
-            - name: snippet
-              tags: ["a"]
-              attributes: ["data-url", "data-ajax-modal", "data-prev-url"]
-              custom_attributes:
-                  - tags: ["a"]
-                    attributes: ["data-url", "data-ajax-modal", "data-prev-url"]
-            - name: storybook
-              tags: ["a", "abbr", "address", "article", "aside", "b", "blockquote", "br", "button", "caption", "code", "dd", "del", "div", "dl", "dt", "em", "fieldset", "figcaption", "figure", "footer", "h1", "h2", "h3", "h4", "h5", "h6", "header", "hr", "i", "img", "input", "label", "li", "main", "nav", "ol", "option", "p", "pre", "q", "s", "section", "select", "small", "span", "strong", "sub", "summary", "sup", "table", "tbody", "td", "textarea", "tfoot", "th", "thead", "tr", "u", "ul"]
-              attributes: ["*.class", "*.title", "*.lang", "*.dir", "*.aria-label", "*.aria-hidden", "*.aria-current", "*.aria-expanded", "*.aria-pressed", "*.role", "a.href", "button.type", "button.disabled", "img.alt", "img.width", "img.height", "img.src", "input.type", "input.disabled", "input.checked", "input.placeholder", "input.value", "option.selected", "option.value"]
-              options:
-                  - key: HTML.Forms
-                    value: true
-                  - key: URI.Base
-                    value: '%env(APP_URL)%'
-                  - key: URI.MakeAbsolute
-                    value: true
-              custom_attributes:
-                  - tags: ["a", "abbr", "address", "article", "aside", "b", "blockquote", "br", "button", "caption", "code", "dd", "del", "div", "dl", "dt", "em", "fieldset", "figcaption", "figure", "footer", "h1", "h2", "h3", "h4", "h5", "h6", "header", "hr", "i", "img", "input", "label", "li", "main", "nav", "ol", "option", "p", "pre", "q", "s", "section", "select", "small", "span", "strong", "sub", "summary", "sup", "table", "tbody", "td", "textarea", "tfoot", "th", "thead", "tr", "u", "ul"]
-                    attributes: ["aria-label", "aria-hidden", "aria-current", "aria-expanded", "aria-pressed", "role"]
+            HTML5:
+                tags: ["article", "aside", "audio", "bdi", "canvas", "datalist", "details", "dialog", "embed", "figcaption", "figure", "footer", "header", "main", "mark", "meter", "nav", "progress", "rp", "rt", "ruby", "section", "summary", "time", "wbr", "output", "canvas", "svg", "track", "video", "source", "input"]
+                attributes: ["controls", "open", "min", "max", "datetime", "for", "type", "kind", "srclang", "label", "value", "placeholder", "autoplay", "loop", "muted", "preload", "low", "high", "optimum", "default", "poster", "media", "maxlength", "minlength", "pattern", "required", "autocomplete", "autofocus", "disabled", "readonly", "multiple", "formaction", "formenctype", "formmethod", "formnovalidate", "formtarget", "list", "step", "checked", "accept"]
+            basic:
+                tags: ["a", "abbr", "acronym", "address", "b", "bdo", "big", "blockquote", "br", "caption", "center", "cite", "code", "col", "colgroup", "dd", "del", "dfn", "dir", "div", "dl", "dt", "em", "font", "h1", "h2", "h3", "h4", "h5", "h6", "hr", "i", "ins", "kbd", "li", "menu", "ol", "p", "pre", "q", "s", "samp", "small", "span", "strike", "strong", "sub", "sup", "table", "tbody", "td", "tfoot", "th", "thead", "tr", "tt", "u", "ul", "var", "img"]
+                attributes: ["align", "bgcolor", "border", "cellpadding", "cellspacing", "cite", "class", "clear", "color", "colspan", "dir", "face", "frame", "height", "href", "id", "lang", "name", "noshade", "nowrap", "rel", "rev", "rowspan", "scope", "size", "span", "start", "style", "summary", "title", "type", "valign", "value", "width", "target", "src", "alt"]
+                options:
+                    Attr.AllowedFrameTargets:
+                        values: ['_blank', '_self', '_parent', '_top']
+                    Attr.AllowedRel:
+                        values: ['nofollow', 'print']
+                    Attr.EnableID:
+                        value: true
+            media:
+                tags: ["img"]
+                attributes: ["src", "alt"]
+            script:
+                tags: ["script"]
+                options:
+                    HTML.Trusted:
+                        value: true
+            tidy:
+                options:
+                    Output.TidyFormat:
+                        value: true
+            bootstrap:
+                tags: ["a", "span"]
+                attributes: ["role", "aria-label", "aria-labelledly", "aria-current", "aria-expanded", "aria-controls", "aria-hidden", "aria-describedby", "tabindex", "aria-modal", "data-bs-toggle", "data-bs-target", "data-bs-dismiss", "data-bs-slide", "data-bs-slide-to", "data-bs-parent", "data-bs-config", "data-bs-content", "data-bs-spy"]
+                custom_attributes:
+                    - tags: ["a", "span"]
+                      attributes: ["href", "role", "aria-label", "aria-labelledly", "aria-current", "aria-expanded", "aria-controls", "aria-hidden", "aria-describedby", "tabindex", "aria-modal", "data-bs-toggle", "data-bs-target", "data-bs-dismiss", "data-bs-slide", "data-bs-slide-to", "data-bs-parent", "data-bs-config", "data-bs-content", "data-bs-spy"]
+            snippet:
+                tags: ["a"]
+                attributes: ["data-url", "data-ajax-modal", "data-prev-url"]
+                custom_attributes:
+                    - tags: ["a"]
+                      attributes: ["data-url", "data-ajax-modal", "data-prev-url"]
+            storybook:
+                tags: ["a", "abbr", "address", "article", "aside", "b", "blockquote", "br", "button", "caption", "code", "dd", "del", "div", "dl", "dt", "em", "fieldset", "figcaption", "figure", "footer", "h1", "h2", "h3", "h4", "h5", "h6", "header", "hr", "i", "img", "input", "label", "li", "main", "nav", "ol", "option", "p", "pre", "q", "s", "section", "select", "small", "span", "strong", "sub", "summary", "sup", "table", "tbody", "td", "textarea", "tfoot", "th", "thead", "tr", "u", "ul"]
+                attributes: ["*.class", "*.title", "*.lang", "*.dir", "*.aria-label", "*.aria-hidden", "*.aria-current", "*.aria-expanded", "*.aria-pressed", "*.role", "a.href", "button.type", "button.disabled", "img.alt", "img.width", "img.height", "img.src", "input.type", "input.disabled", "input.checked", "input.placeholder", "input.value", "option.selected", "option.value"]
+                options:
+                    HTML.Forms:
+                        value: true
+                    URI.Base:
+                        value: '%env(APP_URL)%'
+                    URI.MakeAbsolute:
+                        value: true
+                custom_attributes:
+                    - tags: ["a", "abbr", "address", "article", "aside", "b", "blockquote", "br", "button", "caption", "code", "dd", "del", "div", "dl", "dt", "em", "fieldset", "figcaption", "figure", "footer", "h1", "h2", "h3", "h4", "h5", "h6", "header", "hr", "i", "img", "input", "label", "li", "main", "nav", "ol", "option", "p", "pre", "q", "s", "section", "select", "small", "span", "strong", "sub", "summary", "sup", "table", "tbody", "td", "textarea", "tfoot", "th", "thead", "tr", "u", "ul"]
+                      attributes: ["aria-label", "aria-hidden", "aria-current", "aria-expanded", "aria-pressed", "role"]
 
         fields:
-            - name: product_translation.description
-              sets: ["basic", "media", "HTML5"]
-            - name: product_translation.descriptionTeaser
-              sets: []
-            - name: app_cms_block.template
-              sets: ["basic", "media", "tidy", "HTML5"]
-            - name: snippet.value
-              sets: ["basic", "media", "bootstrap", "snippet", "HTML5"]
-            - name: storybook
-              sets: ["storybook"]
+            product_translation.description:
+                sets: ["basic", "media", "HTML5"]
+            product_translation.descriptionTeaser:
+                sets: []
+            app_cms_block.template:
+                sets: ["basic", "media", "tidy", "HTML5"]
+            snippet.value:
+                sets: ["basic", "media", "bootstrap", "snippet", "HTML5"]
+            storybook:
+                sets: ["storybook"]
 
     logger:
         enforce_throw_exception: '%env(bool:default:defaults_bool_false:LOGGER_ENFORCE_THROW_EXCEPTION)%'

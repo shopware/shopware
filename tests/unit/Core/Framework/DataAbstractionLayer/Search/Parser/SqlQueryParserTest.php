@@ -16,8 +16,11 @@ use Shopware\Core\Framework\DataAbstractionLayer\EntityDefinition;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\ContainsFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsAnyFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\Filter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\NotFilter;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\PrefixFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\RangeFilter;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\SuffixFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Parser\SqlQueryParser;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Query\ScoreQuery;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\EntityWriteGatewayInterface;
@@ -71,6 +74,36 @@ class SqlQueryParserTest extends TestCase
         $parameters = array_values($result->getParameters());
         static::assertCount(1, $parameters);
         static::assertSame(['foo'], $parameters[0]);
+    }
+
+    #[DataProvider('nullableFilterProvider')]
+    public function testParseChecksForEmptyFieldsOnlyWhenNegated(string $entityName, Filter $filter, string $condition): void
+    {
+        $parser = new SqlQueryParser(new EntityDefinitionQueryHelper(), static::createStub(Connection::class));
+        $definition = $this->getRegistry([UnitDefinition::class, UnitTranslationDefinition::class, ListDefinition::class])->getByEntityName($entityName);
+
+        $plain = $parser->parse($filter, $definition, Context::createDefaultContext());
+        $negated = $parser->parse(new NotFilter(NotFilter::CONNECTION_AND, [$filter]), $definition, Context::createDefaultContext());
+
+        static::assertCount(1, $plain->getWheres());
+        static::assertStringContainsString($condition, $plain->getWheres()[0]);
+        static::assertStringNotContainsString('IS NOT NULL', $plain->getWheres()[0]);
+
+        static::assertCount(1, $negated->getWheres());
+        static::assertStringStartsWith('NOT ((', $negated->getWheres()[0]);
+        static::assertStringContainsString(' IS NOT NULL AND ', $negated->getWheres()[0]);
+        static::assertStringContainsString($condition, $negated->getWheres()[0]);
+        static::assertSame(array_values($plain->getParameters()), array_values($negated->getParameters()));
+    }
+
+    public static function nullableFilterProvider(): \Generator
+    {
+        yield 'contains' => [UnitDefinition::ENTITY_NAME, new ContainsFilter('shortCode', 'foo'), ' LIKE :param_'];
+        yield 'prefix' => [UnitDefinition::ENTITY_NAME, new PrefixFilter('shortCode', 'foo'), ' LIKE :param_'];
+        yield 'suffix' => [UnitDefinition::ENTITY_NAME, new SuffixFilter('shortCode', 'foo'), ' LIKE :param_'];
+        yield 'range' => [UnitDefinition::ENTITY_NAME, new RangeFilter('createdAt', [RangeFilter::LT => '1990-01-01']), ' < :param_'];
+        yield 'equals on a list field' => [ListDefinition::ENTITY_NAME, new EqualsFilter('data', 'foo'), 'JSON_CONTAINS('];
+        yield 'equals any on a list field' => [ListDefinition::ENTITY_NAME, new EqualsAnyFilter('data', ['foo', 'bar']), ' OR JSON_CONTAINS('];
     }
 
     public function testParseEmptyEqualsAnyFilterOnListFieldMatchesNothing(): void

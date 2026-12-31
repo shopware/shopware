@@ -17,8 +17,10 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsAnyFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\Filter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\NandFilter;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\NorFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\NotFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\PrefixFilter;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\RangeFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\SuffixFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Parser\SqlQueryParser;
 use Shopware\Core\Framework\Log\Package;
@@ -290,6 +292,123 @@ class SqlQueryParserTest extends TestCase
             $ids->get('product-with-other-manufacturer'),
             $ids->get('product-without-manufacturer'),
         ], array_values($foundIds));
+    }
+
+    /**
+     * @param list<string> $expected
+     */
+    #[DataProvider('negatedFilterProvider')]
+    public function testNegatedFilterKeepsProductsWithAnEmptyField(Filter $filter, array $expected): void
+    {
+        $ids = new IdsCollection();
+
+        $this->repository->create([
+            (new ProductBuilder($ids, 'match'))
+                ->price(10)
+                ->add('manufacturerNumber', 'ABC-1')
+                ->add('metaTitle', 'first title')
+                ->weight(5)
+                ->build(),
+            (new ProductBuilder($ids, 'other'))
+                ->price(10)
+                ->add('manufacturerNumber', 'XYZ-2')
+                ->add('metaTitle', 'second title')
+                ->weight(20)
+                ->build(),
+            (new ProductBuilder($ids, 'empty'))
+                ->price(10)
+                ->build(),
+        ], $this->context);
+
+        $criteria = new Criteria(array_values($ids->getList(['match', 'other', 'empty'])));
+        $criteria->addFilter($filter);
+
+        $foundIds = $this->repository->searchIds($criteria, $this->context)->getIds();
+
+        static::assertEqualsCanonicalizing(array_values($ids->getList($expected)), $foundIds);
+    }
+
+    public static function negatedFilterProvider(): \Generator
+    {
+        yield 'does not contain' => [
+            new NandFilter([new ContainsFilter('manufacturerNumber', 'BC-')]),
+            ['other', 'empty'],
+        ];
+        yield 'does not start with' => [
+            new NandFilter([new PrefixFilter('manufacturerNumber', 'ABC')]),
+            ['other', 'empty'],
+        ];
+        yield 'does not end with' => [
+            new NandFilter([new SuffixFilter('manufacturerNumber', '-1')]),
+            ['other', 'empty'],
+        ];
+        yield 'is not in range' => [
+            new NandFilter([new RangeFilter('weight', [RangeFilter::LT => 10])]),
+            ['other', 'empty'],
+        ];
+        yield 'translated field does not contain' => [
+            new NandFilter([new ContainsFilter('metaTitle', 'first')]),
+            ['other', 'empty'],
+        ];
+        yield 'none of two conditions' => [
+            new NorFilter([
+                new ContainsFilter('manufacturerNumber', 'BC-'),
+                new RangeFilter('weight', [RangeFilter::GT => 10]),
+            ]),
+            ['empty'],
+        ];
+        yield 'nested and filter' => [
+            new NandFilter([new AndFilter([
+                new ContainsFilter('manufacturerNumber', 'BC-'),
+                new RangeFilter('weight', [RangeFilter::GTE => 1, RangeFilter::LTE => 10]),
+            ])]),
+            ['other', 'empty'],
+        ];
+        yield 'double negation finds only the match' => [
+            new NandFilter([new NandFilter([new ContainsFilter('manufacturerNumber', 'BC-')])]),
+            ['match'],
+        ];
+    }
+
+    public function testNegatedEqualsFilterOnListFieldKeepsProductsWithAnEmptyList(): void
+    {
+        $criteria = new Criteria(array_values($this->ids->getList([
+            'product1-with-category',
+            'product2-with-category',
+            'product1-without-category',
+            'product2-without-category',
+        ])));
+        $criteria->addFilter(new NandFilter([
+            new EqualsFilter('categoryIds', $this->ids->get('category1')),
+        ]));
+
+        $foundIds = $this->repository->searchIds($criteria, $this->context)->getIds();
+
+        static::assertEqualsCanonicalizing(array_values($this->ids->getList([
+            'product2-with-category',
+            'product1-without-category',
+            'product2-without-category',
+        ])), $foundIds);
+    }
+
+    public function testNegatedEqualsAnyFilterOnListFieldKeepsProductsWithAnEmptyList(): void
+    {
+        $criteria = new Criteria(array_values($this->ids->getList([
+            'product1-with-category',
+            'product2-with-category',
+            'product1-without-category',
+            'product2-without-category',
+        ])));
+        $criteria->addFilter(new NandFilter([
+            new EqualsAnyFilter('categoryIds', [$this->ids->get('category1'), $this->ids->get('category2')]),
+        ]));
+
+        $foundIds = $this->repository->searchIds($criteria, $this->context)->getIds();
+
+        static::assertEqualsCanonicalizing(array_values($this->ids->getList([
+            'product1-without-category',
+            'product2-without-category',
+        ])), $foundIds);
     }
 
     /**

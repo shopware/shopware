@@ -108,10 +108,10 @@ class SqlQueryParser
         return match (true) {
             $query instanceof EqualsFilter => $this->parseEqualsFilter($query, $definition, $root, $context, $negated),
             $query instanceof EqualsAnyFilter => $this->parseEqualsAnyFilter($query, $definition, $root, $context, $negated),
-            $query instanceof ContainsFilter => $this->parseContainsFilter($query, $definition, $root, $context),
-            $query instanceof PrefixFilter => $this->parsePrefixFilter($query, $definition, $root, $context),
-            $query instanceof SuffixFilter => $this->parseSuffixFilter($query, $definition, $root, $context),
-            $query instanceof RangeFilter => $this->parseRangeFilter($query, $definition, $root, $context),
+            $query instanceof ContainsFilter => $this->parseContainsFilter($query, $definition, $root, $context, $negated),
+            $query instanceof PrefixFilter => $this->parsePrefixFilter($query, $definition, $root, $context, $negated),
+            $query instanceof SuffixFilter => $this->parseSuffixFilter($query, $definition, $root, $context, $negated),
+            $query instanceof RangeFilter => $this->parseRangeFilter($query, $definition, $root, $context, $negated),
             $query instanceof NotFilter => $this->parseNotFilter($query, $definition, $root, $context),
             $query instanceof MultiFilter => $this->parseMultiFilter($query, $definition, $root, $context, $negated),
             default => throw DataAbstractionLayerException::unsupportedQueryFilter($query::class),
@@ -122,7 +122,8 @@ class SqlQueryParser
         RangeFilter $query,
         EntityDefinition $definition,
         string $root,
-        Context $context
+        Context $context,
+        bool $negated
     ): ParseResult {
         $result = new ParseResult();
 
@@ -151,19 +152,19 @@ class SqlQueryParser
         }
 
         $where = '(' . implode(' AND ', $where) . ')';
-        $result->addWhere($where);
+        $result->addWhere($this->buildNullSafeCondition($field, $where, $negated));
 
         return $result;
     }
 
-    private function parseContainsFilter(ContainsFilter $query, EntityDefinition $definition, string $root, Context $context): ParseResult
+    private function parseContainsFilter(ContainsFilter $query, EntityDefinition $definition, string $root, Context $context, bool $negated): ParseResult
     {
         $key = $this->getKey();
 
         $field = $this->queryHelper->getFieldAccessor($query->getField(), $definition, $root, $context);
 
         $result = new ParseResult();
-        $result->addWhere($field . ' LIKE :' . $key);
+        $result->addWhere($this->buildNullSafeCondition($field, $field . ' LIKE :' . $key, $negated));
 
         $escaped = addcslashes((string) $query->getValue(), '\\_%');
         $result->addParameter($key, '%' . $escaped . '%');
@@ -171,14 +172,14 @@ class SqlQueryParser
         return $result;
     }
 
-    private function parsePrefixFilter(PrefixFilter $query, EntityDefinition $definition, string $root, Context $context): ParseResult
+    private function parsePrefixFilter(PrefixFilter $query, EntityDefinition $definition, string $root, Context $context, bool $negated): ParseResult
     {
         $key = $this->getKey();
 
         $field = $this->queryHelper->getFieldAccessor($query->getField(), $definition, $root, $context);
 
         $result = new ParseResult();
-        $result->addWhere($field . ' LIKE :' . $key);
+        $result->addWhere($this->buildNullSafeCondition($field, $field . ' LIKE :' . $key, $negated));
 
         $escaped = addcslashes($query->getValue(), '\\_%');
         $result->addParameter($key, $escaped . '%');
@@ -186,14 +187,14 @@ class SqlQueryParser
         return $result;
     }
 
-    private function parseSuffixFilter(SuffixFilter $query, EntityDefinition $definition, string $root, Context $context): ParseResult
+    private function parseSuffixFilter(SuffixFilter $query, EntityDefinition $definition, string $root, Context $context, bool $negated): ParseResult
     {
         $key = $this->getKey();
 
         $field = $this->queryHelper->getFieldAccessor($query->getField(), $definition, $root, $context);
 
         $result = new ParseResult();
-        $result->addWhere($field . ' LIKE :' . $key);
+        $result->addWhere($this->buildNullSafeCondition($field, $field . ' LIKE :' . $key, $negated));
 
         $escaped = addcslashes($query->getValue(), '\\_%');
         $result->addParameter($key, '%' . $escaped);
@@ -224,7 +225,7 @@ class SqlQueryParser
                 return $result;
             }
 
-            $result->addWhere('(' . implode(' OR ', $where) . ')');
+            $result->addWhere($this->buildNullSafeCondition($select, '(' . implode(' OR ', $where) . ')', $negated));
 
             return $result;
         }
@@ -246,12 +247,7 @@ class SqlQueryParser
         if ($value !== []) {
             $result->addParameter($key, $value, ArrayParameterType::STRING);
 
-            $inFilter = $select . ' IN (:' . $key . ')';
-            if ($negated && !$hasNulls) {
-                $where[] = '(' . $select . ' IS NOT NULL AND ' . $inFilter . ')';
-            } else {
-                $where[] = $inFilter;
-            }
+            $where[] = $this->buildNullSafeCondition($select, $select . ' IN (:' . $key . ')', $negated && !$hasNulls);
         }
 
         if ($hasNulls) {
@@ -283,7 +279,7 @@ class SqlQueryParser
 
                 return $result;
             }
-            $result->addWhere('JSON_CONTAINS(' . $select . ', JSON_ARRAY(:' . $key . '))');
+            $result->addWhere($this->buildNullSafeCondition($select, 'JSON_CONTAINS(' . $select . ', JSON_ARRAY(:' . $key . '))', $negated));
             $result->addParameter($key, $query->getValue());
 
             return $result;
@@ -344,6 +340,11 @@ class SqlQueryParser
         }
 
         return $result;
+    }
+
+    private function buildNullSafeCondition(string $field, string $condition, bool $negated): string
+    {
+        return $negated ? '(' . $field . ' IS NOT NULL AND ' . $condition . ')' : $condition;
     }
 
     private function addComparisonParameter(ParseResult $result, string $key, string|bool|float|int|null $value, bool $isJsonDateTime): string

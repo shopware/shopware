@@ -43,12 +43,15 @@ use Shopware\Core\Checkout\Order\Subscriber\OrderCustomerDisplayNameSubscriber;
 use Shopware\Core\Checkout\Order\Subscriber\OrderDeliveryPositionSubscriber;
 use Shopware\Core\Checkout\Order\Subscriber\OrderSalutationSubscriber;
 use Shopware\Core\Checkout\Order\Subscriber\OrderTransactionVersionMergeSubscriber;
+use Shopware\Core\Checkout\Order\Subscriber\OrderVersionConflictSubscriber;
 use Shopware\Core\Checkout\Order\Telemetry\OrderMetricsSubscriber;
 use Shopware\Core\Checkout\Order\Validation\OrderValidationFactory;
 use Shopware\Core\Checkout\Payment\Cart\PaymentRefundProcessor;
+use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
 use Shopware\Core\Framework\Event\BusinessEventCollector;
 use Shopware\Core\Framework\Extensions\ExtensionDispatcher;
 use Shopware\Core\Framework\Telemetry\Metrics\Meter;
+use Shopware\Core\Framework\Util\HtmlSanitizer;
 use Shopware\Core\Framework\Validation\DataValidator;
 use Shopware\Core\System\NumberRange\ValueGenerator\NumberRangeValueGeneratorInterface;
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextFactory;
@@ -265,6 +268,14 @@ return static function (ContainerConfigurator $containerConfigurator): void {
     $services->set(OrderTransactionVersionMergeSubscriber::class)
         ->args([
             service('order_transaction.repository'),
+        ])
+        ->tag('kernel.event_subscriber');
+
+    $services->set(OrderVersionConflictSubscriber::class)
+        ->args([
+            service(Connection::class),
+            service(DefinitionInstanceRegistry::class),
+            service(HtmlSanitizer::class),
         ])
         ->tag('kernel.event_subscriber');
 

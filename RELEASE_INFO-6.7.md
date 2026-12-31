@@ -1121,6 +1121,12 @@ The optional query parameter `ignoreVisibility` lists the products of every sale
 Before, these requests failed with HTTP 500.
 Send the final URL of the file, because redirects are not followed.
 
+### Merging an outdated order version returns HTTP 409
+
+`POST /api/_action/version/merge/order/{versionId}` now returns HTTP 409 with the code `CHECKOUT__ORDER_VERSION_OUTDATED` when a recalculated version would undo newer changes to the order, except changes to its status or payment.
+`EntityRepository::merge()` throws an `OrderException` in this case.
+Create a new version and apply your changes again.
+
 ## App System
 
 ### Send mails from custom flow events triggered through the API

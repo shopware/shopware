@@ -713,6 +713,11 @@ The configured `shopware.cache.compress` and `shopware.cache.compression_method`
 Changing these settings no longer requires clearing the object cache.
 A value in an unknown format now throws an `AdapterException` instead of returning `false`.
 
+### Expired sales channel contexts are deleted through an index
+
+`sales_channel_api_context` gains an index on `updated_at`; on large tables the migration that adds it can take several minutes.
+If your project already added an index on `updated_at` under a different name, drop one of the two after the update.
+
 ### Subscription IDs on `RecurringDataStruct`
 
 `RecurringDataStruct::getSubscriptionIds()` returns the IDs of all subscriptions a payment belongs to.

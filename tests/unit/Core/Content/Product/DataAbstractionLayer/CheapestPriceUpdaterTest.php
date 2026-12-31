@@ -334,6 +334,35 @@ class CheapestPriceUpdaterTest extends TestCase
         static::assertSame([$expectedAccessor], $this->writtenValues($secondRun, 'cheapest_price_accessor'));
     }
 
+    #[TestDox('The accessor a parent kept from before it had variants is removed, nothing else is written')]
+    public function testUpdateRemovesTheAccessorOfParentsWithVariantsOnly(): void
+    {
+        $parentId = Uuid::randomHex();
+        $variantId = Uuid::randomHex();
+        $defaultPriceRows = [
+            $this->createPriceRow($parentId, $parentId, priceJson: self::PRICE_JSON, childCount: 1),
+            $this->createPriceRow($parentId, $variantId, priceJson: self::PRICE_JSON),
+        ];
+        $dispatcher = static::createStub(EventDispatcherInterface::class);
+
+        $firstRun = $this->runUpdateAgainstStoredState($parentId, [], [], [], [], $dispatcher, $defaultPriceRows);
+        $storedPrice = $this->writtenValues($firstRun, 'cheapest_price_blob')[0];
+        $variantAccessor = $this->writtenValues($firstRun, 'cheapest_price_accessor')[0];
+
+        $secondRun = $this->runUpdateAgainstStoredState(
+            $parentId,
+            [],
+            [Uuid::fromHexToBytes($parentId) => Hasher::hash($storedPrice, 'sha256')],
+            [Uuid::fromHexToBytes($parentId) => '{"ruledefault":{}}'],
+            [['parentId' => $parentId, 'id' => Uuid::fromHexToBytes($variantId), 'accessor' => $variantAccessor, 'hasCheapestPrice' => false]],
+            $dispatcher,
+            $defaultPriceRows
+        );
+
+        static::assertSame([$parentId], $this->collectProductIdsWithRemovedAccessor($secondRun));
+        static::assertCount(1, $secondRun, 'The variant keeps its accessor, only the one of the parent is written.');
+    }
+
     public static function productShapeProvider(): \Generator
     {
         yield 'variant of a parent' => [false];
@@ -345,6 +374,7 @@ class CheapestPriceUpdaterTest extends TestCase
      * @param array<string, string> $storedPriceHashes
      * @param array<string, string> $storedParentAccessors
      * @param list<array{parentId: string, id: string, accessor: string, hasCheapestPrice: bool}> $storedVariantAccessors
+     * @param array<int, array<string, mixed>> $defaultPriceRows
      *
      * @return list<array{sql: string, params: array<mixed>}>
      */
@@ -355,6 +385,7 @@ class CheapestPriceUpdaterTest extends TestCase
         array $storedParentAccessors,
         array $storedVariantAccessors,
         EventDispatcherInterface $dispatcher,
+        array $defaultPriceRows = [],
     ): array {
         $queryBuilder = static::createStub(QueryBuilder::class);
         $queryBuilder->method('setParameter')->willReturnSelf();
@@ -367,7 +398,7 @@ class CheapestPriceUpdaterTest extends TestCase
         $prices = static::createStub(Result::class);
         $prices->method('fetchAllAssociative')->willReturn($priceRows);
         $defaults = static::createStub(Result::class);
-        $defaults->method('fetchAllAssociative')->willReturn([]);
+        $defaults->method('fetchAllAssociative')->willReturn($defaultPriceRows);
         $queryBuilder->method('executeQuery')->willReturnOnConsecutiveCalls($prices, $defaults);
 
         $quantitySelector = static::createStub(AbstractCheapestPriceQuantitySelector::class);
@@ -415,6 +446,24 @@ class CheapestPriceUpdaterTest extends TestCase
         }
 
         return $values;
+    }
+
+    /**
+     * @param list<array{sql: string, params: array<mixed>}> $statements
+     *
+     * @return list<string>
+     */
+    private function collectProductIdsWithRemovedAccessor(array $statements): array
+    {
+        $productIds = [];
+        foreach ($statements as $statement) {
+            // a single-row batch that removes the value binds the key of the row first
+            if (str_contains($statement['sql'], '`cheapest_price_accessor` = CASE `id` WHEN ? THEN NULL ELSE')) {
+                $productIds[] = Uuid::fromBytesToHex((string) $statement['params'][0]);
+            }
+        }
+
+        return $productIds;
     }
 
     /**
@@ -472,7 +521,7 @@ class CheapestPriceUpdaterTest extends TestCase
     /**
      * @return array<string, mixed>
      */
-    private function createPriceRow(string $parentId, string $variantId, ?string $ruleId = null, ?string $priceJson = null): array
+    private function createPriceRow(string $parentId, string $variantId, ?string $ruleId = null, ?string $priceJson = null, ?int $childCount = null): array
     {
         return [
             'parent_id' => $parentId,
@@ -484,7 +533,7 @@ class CheapestPriceUpdaterTest extends TestCase
             'unit_id' => null,
             'purchase_unit' => null,
             'reference_unit' => null,
-            'child_count' => null,
+            'child_count' => $childCount,
         ];
     }
 }

@@ -115,6 +115,12 @@ class CheapestPriceUpdater
                 $updateQueue->addUpdate(Uuid::fromHexToBytes($productId), $values);
             }
 
+            // The container only holds a default price for a parent with variants. Such a parent gets no accessor,
+            // only its variants do: an own one is left over from before it had variants and is never updated again.
+            if ($container->getDefault() !== null && ($parentAccessors[Uuid::fromHexToBytes($productId)] ?? null) !== null) {
+                $updateQueue->addUpdate(Uuid::fromHexToBytes($productId), ['cheapest_price_accessor' => null]);
+            }
+
             $variantIds = $container->getVariantIds();
 
             if (!$variantIds) {

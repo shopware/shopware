@@ -1071,9 +1071,16 @@ class EntityReader implements EntityReaderInterface
         // Order of IDs in criteria will determine result order, when no order by is given
         $fieldCriteria->resetSorting();
 
+        $referenceId = 'LOWER(HEX(' . $root . '.' . $referenceColumn . '))';
+        if ($limitQuery !== null) {
+            // Items before the offset become NULL instead of being filtered out, so entities whose page is empty keep
+            // their mapping row. A missing row would be treated as an inherited association and load the parent's items.
+            $referenceId = 'IF(counter_table.id_count > :offset, ' . $referenceId . ', NULL)';
+        }
+
         $query->select(
             'LOWER(HEX(' . $root . '.' . $localColumn . ')) as `key`',
-            'GROUP_CONCAT(LOWER(HEX(' . $root . '.' . $referenceColumn . ')) ' . $orderBy . ') as `value`',
+            'GROUP_CONCAT(' . $referenceId . ' ' . $orderBy . ') as `value`',
         );
 
         $query->addGroupBy($root . '.' . $localColumn);
@@ -1096,7 +1103,9 @@ class EntityReader implements EntityReaderInterface
                      counter_table.id_count <= :limit'
                 )
             );
-            $query->setParameter('limit', $fieldCriteria->getLimit());
+            $offset = (int) $fieldCriteria->getOffset();
+            $query->setParameter('offset', $offset);
+            $query->setParameter('limit', $offset + (int) $fieldCriteria->getLimit());
         }
 
         $mapping = $query->executeQuery()->fetchAllKeyValue();

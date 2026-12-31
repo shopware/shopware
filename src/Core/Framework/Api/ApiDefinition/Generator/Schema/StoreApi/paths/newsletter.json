@@ -8,7 +8,7 @@
                     "Newsletter"
                 ],
                 "summary": "Confirm a newsletter registration",
-                "description": "You have to use the hash from the link sent out via email to confirm the user registration.",
+                "description": "Use the `hash` and `em` parameters from the confirmation email. Repeating a valid request for an already confirmed subscription returns success and preserves the original confirmation time.",
                 "operationId": "confirmNewsletter",
                 "requestBody": {
                     "required": true,

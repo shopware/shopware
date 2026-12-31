@@ -13,57 +13,8 @@ import getBlockDataScope from 'src/app/component/structure/sw-block-override/sw-
 import SwBlock from 'src/app/component/structure/sw-block-override/sw-block/index';
 import SwBlockParent from 'src/app/component/structure/sw-block-override/sw-block-parent/index';
 import SwSilenceDeprecations from 'src/app/component/utils/sw-silence-deprecations/index';
-import {
-    MtActionMenu,
-    MtActionMenuGroup,
-    MtActionMenuItem,
-    MtBanner,
-    MtButton,
-    MtCard,
-    MtCheckbox,
-    MtRadioGroupCardItem,
-    MtRadioGroupCustomItem,
-    MtRadioGroupIndicator,
-    MtRadioGroupItem,
-    MtRadioGroupList,
-    MtRadioGroupRoot,
-    MtColorpicker,
-    MtDataTable,
-    MtDatepicker,
-    MtDivider,
-    MtDropdownMenuPortal,
-    MtDropdownMenuRoot,
-    MtDropdownMenuSub,
-    MtDropdownMenuTrigger,
-    MtEmailField,
-    MtEmptyState,
-    MtFloatingUi,
-    MtHelpText,
-    MtIcon,
-    MtInset,
-    MtLink,
-    MtLoader,
-    MtNumberField,
-    MtPagination,
-    MtPasswordField,
-    MtPopover,
-    MtPopoverItem,
-    MtPopoverItemResult,
-    MtProgressBar,
-    MtSelect,
-    MtSkeletonBar,
-    MtStatusDot,
-    MtSwitch,
-    MtTabs,
-    MtText,
-    MtTextField,
-    MtTextarea,
-    MtThemeSelect,
-    MtToast,
-    MtTextEditor,
-    MtTooltip,
-} from '@shopware-ag/meteor-component-library';
 import { createI18n } from 'vue-i18n';
+import createLazyMeteorStubs, { getLazyMeteorStubProxy } from '../_helper_/lazy-meteor-stubs';
 import aclService from './_mocks_/acl.service.mock';
 import feature, { FeatureMock } from './_mocks_/feature.service.mock';
 import repositoryFactory from './_mocks_/repositoryFactory.service.mock';
@@ -162,8 +113,42 @@ function assertFeatureServiceNotShadowed(wrapper) {
     }
 }
 
+const installLazyMeteorFinders = (wrapper) => {
+    const originalFindComponent = wrapper.findComponent.bind(wrapper);
+    wrapper.findComponent = (selector) => {
+        const result = originalFindComponent(selector);
+        if (result.exists()) {
+            return result;
+        }
+
+        const proxy = getLazyMeteorStubProxy(selector);
+        return proxy ? originalFindComponent(proxy) : result;
+    };
+
+    const originalFindAllComponents = wrapper.findAllComponents.bind(wrapper);
+    wrapper.findAllComponents = (selector) => {
+        const results = originalFindAllComponents(selector);
+        const proxy = getLazyMeteorStubProxy(selector);
+        if (!proxy) {
+            return results;
+        }
+
+        const proxyResults = originalFindAllComponents(proxy);
+        if (proxyResults.length === 0) {
+            return results;
+        }
+
+        const seen = new Set(results.map((match) => match.vm ?? match.element));
+
+        return [...results, ...proxyResults.filter((match) => !seen.has(match.vm ?? match.element))];
+    };
+};
+
+config.plugins.DOMWrapper.install(installLazyMeteorFinders);
+
 config.plugins.VueWrapper.install((wrapper) => {
     assertFeatureServiceNotShadowed(wrapper);
+    installLazyMeteorFinders(wrapper);
 
     // add `findByText` to the global config
     wrapper.findByText = (selector, text) => findByText(wrapper, selector, text);
@@ -318,54 +303,7 @@ config.global.stubs = {
     'mt-popover-deprecated': {
         template: `<div class="mt-popover-deprecated"><slot/></div>`,
     },
-    'mt-action-menu': MtActionMenu,
-    'mt-action-menu-group': MtActionMenuGroup,
-    'mt-action-menu-item': MtActionMenuItem,
-    'mt-banner': MtBanner,
-    'mt-button': MtButton,
-    'mt-card': MtCard,
-    'mt-checkbox': MtCheckbox,
-    'mt-radio-group-root': MtRadioGroupRoot,
-    'mt-radio-group-list': MtRadioGroupList,
-    'mt-radio-group-item': MtRadioGroupItem,
-    'mt-radio-group-card-item': MtRadioGroupCardItem,
-    'mt-radio-group-custom-item': MtRadioGroupCustomItem,
-    'mt-radio-group-indicator': MtRadioGroupIndicator,
-    'mt-colorpicker': MtColorpicker,
-    'mt-data-table': MtDataTable,
-    'mt-datepicker': MtDatepicker,
-    'mt-divider': MtDivider,
-    'mt-dropdown-menu-portal': MtDropdownMenuPortal,
-    'mt-dropdown-menu-root': MtDropdownMenuRoot,
-    'mt-dropdown-menu-sub': MtDropdownMenuSub,
-    'mt-dropdown-menu-trigger': MtDropdownMenuTrigger,
-    'mt-email-field': MtEmailField,
-    'mt-empty-state': MtEmptyState,
-    'mt-floating-ui': MtFloatingUi,
-    'mt-help-text': MtHelpText,
-    'mt-icon': MtIcon,
-    'mt-inset': MtInset,
-    'mt-link': MtLink,
-    'mt-loader': MtLoader,
-    'mt-number-field': MtNumberField,
-    'mt-pagination': MtPagination,
-    'mt-password-field': MtPasswordField,
-    'mt-popover': MtPopover,
-    'mt-popover-item': MtPopoverItem,
-    'mt-popover-item-result': MtPopoverItemResult,
-    'mt-porgress-bar': MtProgressBar,
-    'mt-select': MtSelect,
-    'mt-skeleton-bar': MtSkeletonBar,
-    'mt-status-dot': MtStatusDot,
-    'mt-switch': MtSwitch,
-    'mt-tabs': MtTabs,
-    'mt-text': MtText,
-    'mt-text-field': MtTextField,
-    'mt-textarea': MtTextarea,
-    'mt-theme-select': MtThemeSelect,
-    'mt-toast': MtToast,
-    'mt-text-editor': MtTextEditor,
-    'mt-tooltip': MtTooltip,
+    ...createLazyMeteorStubs(undefined, { registerGlobal: true }),
     ...config.global.stubs,
 };
 

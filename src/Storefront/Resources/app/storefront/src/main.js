@@ -153,6 +153,10 @@ if (window.gtagActive) {
     PluginManager.register('GoogleAnalytics', () => import('src/plugin/google-analytics/google-analytics.plugin'));
 }
 
+if (window.orderAttributionEnabled) {
+    PluginManager.register('OrderAttribution', () => import('src/plugin/order-attribution/order-attribution.plugin'));
+}
+
 // This logic ensures `grecaptcha.ready()` can be safely called at any time.
 // Callbacks passed to `grecaptcha.ready()` before reCAPTCHA loads are enqueued
 // and executed by the reCAPTCHA script once it loads.

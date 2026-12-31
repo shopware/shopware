@@ -85,6 +85,14 @@
         </input-field>
 
         <input-field type="bool">
+            <name>orderAttributionEnabled</name>
+            <label>Save campaign and referring website on orders</label>
+            <label lang="de-DE">Kampagne und verweisende Website an Bestellungen speichern</label>
+            <helpText>Adds an entry to the statistics cookies. For visitors who accept it, UTM parameters and the referring website, such as a search engine or an AI assistant, are saved on the order. Activating this asks visitors for their cookie consent again. Mention it in your privacy policy.</helpText>
+            <helpText lang="de-DE">Fügt den Statistik-Cookies einen Eintrag hinzu. Bei Besuchern, die ihn akzeptieren, werden UTM-Parameter und die verweisende Website, zum Beispiel eine Suchmaschine oder ein KI-Assistent, an der Bestellung gespeichert. Durch die Aktivierung werden Besucher erneut nach ihrer Cookie-Einwilligung gefragt. Erwähne dies in Deiner Datenschutzerklärung.</helpText>
+        </input-field>
+
+        <input-field type="bool">
             <name>showLegalGuaranteeNotice</name>
             <defaultValue>false</defaultValue>
             <label>Show legal guarantee notice on checkout page</label>

@@ -187,6 +187,7 @@ describe('src/module/sw-bulk-edit/page/sw-bulk-edit-product', () => {
                     'sw-product-detail-context-prices': true,
                     'sw-category-tree-field': true,
                     'sw-bulk-edit-product-media': true,
+                    'sw-bulk-edit-product-documents': true,
                     'sw-tabs': await wrapTestComponent('sw-tabs'),
                     'sw-tabs-deprecated': await wrapTestComponent('sw-tabs-deprecated', { sync: true }),
                     'sw-tabs-item': {
@@ -223,6 +224,7 @@ describe('src/module/sw-bulk-edit/page/sw-bulk-edit-product', () => {
                     bulkEditApiFactory: {
                         getHandler: () => {
                             return {
+                                hasVariantDocumentCopies: () => Promise.resolve(true),
                                 bulkEdit: (selectedIds) => {
                                     if (selectedIds.length === 0) {
                                         return Promise.reject();
@@ -279,6 +281,7 @@ describe('src/module/sw-bulk-edit/page/sw-bulk-edit-product', () => {
 
                                         return Promise.resolve(productEntity);
                                     },
+                                    searchIds: () => Promise.resolve({ total: 1, data: ['product-1'] }),
                                 };
                             }
 

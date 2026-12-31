@@ -24,6 +24,7 @@
         {% block sw_media_modal_folder_settings_mt_tab_content_settings %}
         <sw-container
             v-if="activeTab === 'settings'"
+            class="mt-tabs__custom-content"
             columns="1fr 1fr"
             gap="32px"
         >
@@ -77,7 +78,7 @@
         {% block sw_media_modal_folder_settings_mt_tab_content_thumbnails %}
         <sw-container
             v-if="activeTab === 'thumbnails'"
-            class="sw-media-modal-folder-settings__thumbnails-container"
+            class="sw-media-modal-folder-settings__thumbnails-container mt-tabs__custom-content"
             columns="1fr 1fr"
             gap="32px"
         >

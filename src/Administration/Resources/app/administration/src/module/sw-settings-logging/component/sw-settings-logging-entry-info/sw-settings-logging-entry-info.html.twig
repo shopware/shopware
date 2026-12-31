@@ -19,10 +19,12 @@
 
         {% block sw_settings_logging_entry_info_mt_content %}
         {% block sw_settings_logging_entry_info_mt_raw_content %}
-        <mt-textarea
+        <div
             v-if="activeTab === 'raw'"
-            :model-value="displayString"
-        />
+            class="mt-tabs__custom-content"
+        >
+            <mt-textarea :model-value="displayString" />
+        </div>
         {% endblock %}
         {% endblock %}
     </template>

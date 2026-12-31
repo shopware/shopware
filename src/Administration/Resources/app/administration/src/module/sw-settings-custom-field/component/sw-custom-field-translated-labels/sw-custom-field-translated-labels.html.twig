@@ -38,7 +38,10 @@
             v-for="locale in locales"
             :key="locale"
         >
-            <div v-if="activeLocale === locale">
+            <div
+                v-if="activeLocale === locale"
+                class="mt-tabs__custom-content"
+            >
                 {% block sw_custom_field_translated_labels_translated_mt_content_field %}
 
                 <mt-text-field

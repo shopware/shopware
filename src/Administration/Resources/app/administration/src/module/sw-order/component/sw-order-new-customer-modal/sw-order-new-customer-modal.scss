@@ -4,4 +4,8 @@
     &.sw-tabs.sw-tabs--small {
         margin-bottom: -32px;
     }
+
+    &.mt-tabs ~ .mt-tabs__custom-content {
+        margin-bottom: -32px;
+    }
 }

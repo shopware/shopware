@@ -14,7 +14,7 @@
     {% block sw_cms_el_text_config_mt_content %}
     <sw-container
         v-if="activeTab === 'content'"
-        class="sw-cms-el-config-text__tab-content"
+        class="sw-cms-el-config-text__tab-content mt-tabs__custom-content"
     >
         {% block sw_cms_el_text_config_mt_content_field %}
         <sw-cms-inherit-wrapper
@@ -65,7 +65,7 @@
     {% block sw_cms_el_text_config_mt_settings %}
     <sw-container
         v-if="activeTab === 'settings'"
-        class="sw-cms-el-config-text__tab-settings"
+        class="sw-cms-el-config-text__tab-settings mt-tabs__custom-content"
     >
         {% block sw_cms_el_text_config_mt_settings_vertical_align %}
         <sw-cms-inherit-wrapper

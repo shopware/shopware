@@ -14,7 +14,7 @@
     {% block sw_cms_el_form_config_mt_content %}
     <sw-container
         v-if="activeTab === 'content'"
-        class="sw-cms-el-config-form__tab-content"
+        class="sw-cms-el-config-form__tab-content mt-tabs__custom-content"
     >
 
         {% block sw_cms_el_form_config_mt_content_form_type %}
@@ -70,7 +70,7 @@
     {% block sw_cms_el_form_config_mt_options %}
     <sw-container
         v-if="activeTab === 'options' && requireConfigTab"
-        class="sw-cms-el-config-form__tab-options"
+        class="sw-cms-el-config-form__tab-options mt-tabs__custom-content"
     >
         <sw-cms-inherit-wrapper
             field="mailReceiver"

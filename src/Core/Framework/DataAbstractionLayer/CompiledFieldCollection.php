@@ -32,6 +32,11 @@ class CompiledFieldCollection extends FieldCollection
      */
     private array $extensionFields = [];
 
+    /**
+     * @var array<string, Field>|null
+     */
+    private ?array $basicFields = null;
+
     public function __construct(
         private readonly DefinitionInstanceRegistry $registry,
         iterable $elements = []
@@ -39,6 +44,12 @@ class CompiledFieldCollection extends FieldCollection
         foreach ($elements as $element) {
             $this->addField($element);
         }
+    }
+
+    public function __clone()
+    {
+        parent::__clone();
+        $this->basicFields = null;
     }
 
     /**
@@ -60,6 +71,7 @@ class CompiledFieldCollection extends FieldCollection
 
     public function addField(Field $field): void
     {
+        $this->basicFields = null;
         $this->elements[$field->getPropertyName()] = $field;
 
         if ($field instanceof StorageAware && !$field->getFlag(Runtime::class)) {
@@ -102,11 +114,40 @@ class CompiledFieldCollection extends FieldCollection
      */
     public function remove($fieldName): void
     {
+        $this->basicFields = null;
         if (isset($this->mappedByStorageName[$fieldName])) {
             unset($this->mappedByStorageName[$fieldName]);
         }
 
         parent::remove($fieldName);
+    }
+
+    public function set($key, $element): void
+    {
+        $this->basicFields = null;
+
+        parent::set($key, $element);
+    }
+
+    public function clear(): void
+    {
+        $this->basicFields = null;
+
+        parent::clear();
+    }
+
+    public function sort(\Closure $closure): void
+    {
+        $this->basicFields = null;
+
+        parent::sort($closure);
+    }
+
+    public function sortBy(\Closure $compute, int $flags = \SORT_REGULAR): void
+    {
+        $this->basicFields = null;
+
+        parent::sortBy($compute, $flags);
     }
 
     public function get($propertyName): ?Field
@@ -116,15 +157,30 @@ class CompiledFieldCollection extends FieldCollection
 
     public function getBasicFields(): self
     {
-        return $this->filter(
-            static function (Field $field): bool {
-                if ($field instanceof AssociationField) {
-                    return $field->getAutoload();
+        return $this->createNew($this->getBasicFieldsMap());
+    }
+
+    /**
+     * @internal
+     *
+     * @return array<string, Field>
+     */
+    public function getBasicFieldsMap(): array
+    {
+        if ($this->basicFields === null) {
+            $fields = [];
+            foreach ($this->elements as $field) {
+                if ($field instanceof AssociationField && !$field->getAutoload()) {
+                    continue;
                 }
 
-                return true;
+                $fields[$field->getPropertyName()] = $field;
             }
-        );
+
+            $this->basicFields = $fields;
+        }
+
+        return $this->basicFields;
     }
 
     public function getByStorageName(string $storageName): ?Field

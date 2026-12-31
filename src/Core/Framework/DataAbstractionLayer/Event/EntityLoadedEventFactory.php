@@ -28,9 +28,7 @@ class EntityLoadedEventFactory
      */
     public function create(array $entities, Context $context): EntityLoadedContainerEvent
     {
-        $mapping = [];
-
-        $this->recursion($entities, $mapping);
+        $mapping = $this->collectByEntityName($entities);
 
         $generator = static fn (EntityDefinition $definition, array $entities): EntityLoadedEvent => new EntityLoadedEvent($definition, $entities, $context);
 
@@ -42,9 +40,7 @@ class EntityLoadedEventFactory
      */
     public function createPartial(array $entities, Context $context): EntityLoadedContainerEvent
     {
-        $mapping = [];
-
-        $this->recursion($entities, $mapping);
+        $mapping = $this->collectByEntityName($entities);
 
         $generator = static fn (EntityDefinition $definition, array $entities): PartialEntityLoadedEvent => new PartialEntityLoadedEvent($definition, $entities, $context);
 
@@ -58,9 +54,7 @@ class EntityLoadedEventFactory
      */
     public function createForSalesChannel(array $entities, SalesChannelContext $context): array
     {
-        $mapping = [];
-
-        $this->recursion($entities, $mapping);
+        $mapping = $this->collectByEntityName($entities);
 
         $generator = static fn (EntityDefinition $definition, array $entities): EntityLoadedEvent => new EntityLoadedEvent($definition, $entities, $context->getContext());
 
@@ -79,9 +73,7 @@ class EntityLoadedEventFactory
      */
     public function createPartialForSalesChannel(array $entities, SalesChannelContext $context): array
     {
-        $mapping = [];
-
-        $this->recursion($entities, $mapping);
+        $mapping = $this->collectByEntityName($entities);
 
         $generator = static fn (EntityDefinition $definition, array $entities): PartialEntityLoadedEvent => new PartialEntityLoadedEvent($definition, $entities, $context->getContext());
 
@@ -110,9 +102,24 @@ class EntityLoadedEventFactory
 
     /**
      * @param array<mixed> $entities
-     * @param array<string, list<Entity>> $mapping
+     *
+     * @return array<string, list<Entity>>
      */
-    private function recursion(array $entities, array &$mapping): void
+    private function collectByEntityName(array $entities): array
+    {
+        $mapping = [];
+        $visited = [];
+        $this->recursion($entities, $mapping, $visited);
+
+        return $mapping;
+    }
+
+    /**
+     * @param array<mixed> $entities
+     * @param array<string, list<Entity>> $mapping
+     * @param array<int, true> $visited
+     */
+    private function recursion(array $entities, array &$mapping, array &$visited): void
     {
         foreach ($entities as $entity) {
             if (!$entity instanceof Entity && !$entity instanceof EntityCollection) {
@@ -120,24 +127,33 @@ class EntityLoadedEventFactory
             }
 
             if ($entity instanceof EntityCollection) {
-                $this->recursion($entity->getElements(), $mapping);
+                $this->recursion($entity->getElements(), $mapping, $visited);
             } else {
-                $this->map($entity, $mapping);
+                $this->map($entity, $mapping, $visited);
             }
         }
     }
 
     /**
      * @param array<string, list<Entity>> $mapping
+     * @param array<int, true> $visited
      */
-    private function map(Entity $entity, array &$mapping): void
+    private function map(Entity $entity, array &$mapping, array &$visited): void
     {
+        // The DAL assigns one object to every entity that references the same to-one association, so a shared entity
+        // and everything below it would otherwise be walked, and put into the events, once per reference.
+        $objectId = spl_object_id($entity);
+        if (isset($visited[$objectId])) {
+            return;
+        }
+        $visited[$objectId] = true;
+
         $internalEntityName = $entity->getInternalEntityName() ?? '';
         $mapping[$internalEntityName][] = $entity;
 
         foreach ($entity->getVars() as $value) {
             if ($value instanceof Entity) {
-                $this->map($value, $mapping);
+                $this->map($value, $mapping, $visited);
 
                 continue;
             }
@@ -149,7 +165,7 @@ class EntityLoadedEventFactory
                 continue;
             }
 
-            $this->recursion($value, $mapping);
+            $this->recursion($value, $mapping, $visited);
         }
     }
 }

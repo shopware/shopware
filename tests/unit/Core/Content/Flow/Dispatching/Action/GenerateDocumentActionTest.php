@@ -68,6 +68,7 @@ use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
  */
 #[Package('after-sales')]
 #[CoversClass(GenerateDocumentAction::class)]
+#[DisabledFeatures(['v6.9.0.0'])]
 class GenerateDocumentActionTest extends TestCase
 {
     private GenerateDocumentAction $action;

@@ -18,6 +18,7 @@ use Shopware\Core\Framework\Rule\RuleConfig;
 use Shopware\Core\Framework\Rule\RuleScope;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\Framework\Validation\Constraint\ArrayOfUuid;
+use Shopware\Core\Test\Annotation\DisabledFeatures;
 use Shopware\Core\Test\Generator;
 use Symfony\Component\Validator\Constraints\Choice;
 use Symfony\Component\Validator\Constraints\NotBlank;
@@ -28,6 +29,7 @@ use Symfony\Component\Validator\Constraints\NotBlank;
 #[Package('after-sales')]
 #[CoversClass(OrderDocumentTypeSentRule::class)]
 #[Group('rules')]
+#[DisabledFeatures(['v6.9.0.0'])]
 class OrderDocumentTypeSentRuleTest extends TestCase
 {
     private OrderDocumentTypeSentRule $rule;

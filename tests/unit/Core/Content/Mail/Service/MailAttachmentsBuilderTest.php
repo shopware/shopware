@@ -31,6 +31,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\EntitySearchResult;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\IdSearchResult;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
+use Shopware\Core\Test\Annotation\DisabledFeatures;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 
 /**
@@ -38,6 +39,7 @@ use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
  */
 #[Package('after-sales')]
 #[CoversClass(MailAttachmentsBuilder::class)]
+#[DisabledFeatures(['v6.9.0.0'])]
 class MailAttachmentsBuilderTest extends TestCase
 {
     private MediaService&Stub $mediaService;

@@ -27,6 +27,7 @@ use Shopware\Core\Framework\Event\OrderAware;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\User\Recovery\UserRecoveryRequestEvent;
+use Shopware\Core\Test\Annotation\DisabledFeatures;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
@@ -35,6 +36,7 @@ use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
  */
 #[Package('after-sales')]
 #[CoversClass(A11yRenderedDocumentStorer::class)]
+#[DisabledFeatures(['v6.9.0.0'])]
 class A11yRenderedDocumentStorerTest extends TestCase
 {
     private A11yRenderedDocumentStorer $storer;

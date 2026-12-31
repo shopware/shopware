@@ -40,6 +40,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\Country\CountryEntity;
+use Shopware\Core\Test\Annotation\DisabledFeatures;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 use Shopware\Tests\Unit\Core\Checkout\DocumentV2\Fixtures\StaticRenderData;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
@@ -49,6 +50,7 @@ use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
  */
 #[Package('after-sales')]
 #[CoversClass(DocumentPersister::class)]
+#[DisabledFeatures(['v6.9.0.0'])]
 class DocumentPersisterTest extends TestCase
 {
     private const DOCUMENT_TYPE = DocumentType::INVOICE->value;

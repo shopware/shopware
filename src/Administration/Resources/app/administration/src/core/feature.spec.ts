@@ -88,8 +88,13 @@ describe('src/core/feature', () => {
         it('warns instead of the error for an upcoming major the backend does not register yet', () => {
             const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
             const error = jest.spyOn(console, 'error').mockImplementation(() => {});
+            UNREGISTERED_UPCOMING_MAJORS.push('V6_10_0_0');
 
-            Feature.triggerDeprecationOrThrow('V6_9_0_0', 'upcomingMethod() is deprecated.');
+            try {
+                Feature.triggerDeprecationOrThrow('V6_10_0_0', 'upcomingMethod() is deprecated.');
+            } finally {
+                UNREGISTERED_UPCOMING_MAJORS.pop();
+            }
 
             expect(error).not.toHaveBeenCalled();
             expect(warn).toHaveBeenCalledWith('[Deprecation]', 'upcomingMethod() is deprecated.');

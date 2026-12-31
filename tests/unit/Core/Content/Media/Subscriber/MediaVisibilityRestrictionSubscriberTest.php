@@ -317,6 +317,41 @@ class MediaVisibilityRestrictionSubscriberTest extends TestCase
         static::assertCount(2, $filterAggregation->getFilter());
     }
 
+    public function testPublicMediaFilterSkipsRedundantRestrictionAndFolderQuery(): void
+    {
+        $subscriber = new MediaVisibilityRestrictionSubscriber(static::createStub(Connection::class));
+        $context = Context::createDefaultContext(new AdminApiSource(null));
+
+        foreach (['private', 'media.private'] as $field) {
+            $criteria = new Criteria();
+            $criteria->addFilter(new EqualsFilter($field, false));
+            $countAggregation = new CountAggregation('media-count', 'id');
+            $criteria->addAggregation($countAggregation);
+
+            $subscriber->securePrivateFolders(new EntitySearchedEvent($criteria, new MediaDefinition(), $context));
+            $subscriber->securePrivateMediaAggregation(new BeforeEntityAggregationEvent($criteria, new MediaDefinition(), $context));
+
+            static::assertCount(1, $criteria->getFilters());
+            static::assertSame($countAggregation, $criteria->getAggregation('media-count'));
+        }
+    }
+
+    public function testNonStrictOrPrivateFilterStillAppliesMediaRestriction(): void
+    {
+        $subscriber = $this->createSubscriber();
+        $context = Context::createDefaultContext(new AdminApiSource(null));
+
+        foreach ([new EqualsFilter('private', true), new EqualsFilter('private', 0)] as $filter) {
+            $criteria = new Criteria();
+            $criteria->addFilter($filter);
+
+            $subscriber->securePrivateFolders(new EntitySearchedEvent($criteria, new MediaDefinition(), $context));
+
+            static::assertCount(2, $criteria->getFilters());
+            self::assertPrivateProductDownloadMediaFolderId($criteria->getFilters()[1], self::PRODUCT_DOWNLOAD_MEDIA_FOLDER_ID);
+        }
+    }
+
     private function createSubscriber(string $productDownloadMediaFolderId = self::PRODUCT_DOWNLOAD_MEDIA_FOLDER_ID): MediaVisibilityRestrictionSubscriber
     {
         $connection = static::createStub(Connection::class);

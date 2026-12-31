@@ -319,14 +319,7 @@ class ProductDescriptionReviewsCmsElementResolverTest extends TestCase
         $dispatcher = new EventDispatcher();
 
         /** @var StaticSalesChannelRepository<ProductCollection> $productRepository */
-        $productRepository = new StaticSalesChannelRepository([
-            static fn (Criteria $criteria): array => array_map(static function (string $id): SalesChannelProductEntity {
-                $product = new SalesChannelProductEntity();
-                $product->setId($id);
-
-                return $product;
-            }, $criteria->getIds()),
-        ]);
+        $productRepository = new StaticSalesChannelRepository([]);
 
         return new ProductDocumentRoute(
             $productRepository,

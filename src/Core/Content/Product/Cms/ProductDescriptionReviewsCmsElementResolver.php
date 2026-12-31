@@ -70,7 +70,7 @@ class ProductDescriptionReviewsCmsElementResolver extends AbstractProductDetailC
 
         $data->setProduct($product);
 
-        $data->setDocuments($this->productDocumentRoute->load($product->getId(), new Request(), $resolverContext->getSalesChannelContext(), new Criteria())->getDocuments());
+        $data->setDocuments($this->productDocumentRoute->loadForProduct($product, new Request(), $resolverContext->getSalesChannelContext(), new Criteria())->getDocuments());
 
         if ($this->systemConfigService->getBool('core.listing.showReview', $resolverContext->getSalesChannelContext()->getSalesChannelId())) {
             $reviews = $this->productReviewLoader->load($request, $resolverContext->getSalesChannelContext(), $product->getId(), $product->getParentId());

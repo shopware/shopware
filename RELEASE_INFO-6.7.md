@@ -1801,6 +1801,12 @@ Plugins that need further elements skipped can extend it per slider, for example
 {% endblock %}
 ```
 
+### Packaging unit next to the line item unit price
+
+Product line items now store the translated packaging unit of the product in the payload key `packUnit`.
+The unit price of a line item in the cart, checkout and order views shows it, for example "€9.99 / Set", and falls back to "/ unit" when the product has no packaging unit.
+Orders placed before this change have no `packUnit` in their line item payload and keep showing "/ unit".
+
 ### Shared default address shown as one card in the address book
 
 When a customer's default shipping and default billing address are the same, the account address book now shows one card with both default badges instead of two identical cards.

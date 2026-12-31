@@ -18,6 +18,7 @@
                     "markAsTopseller",
                     "optionIds",
                     "options",
+                    "packUnit",
                     "parentId",
                     "productNumber",
                     "propertyIds",
@@ -160,6 +161,10 @@
                     "purchaseUnit": {
                         "type": ["number", "null"],
                         "description": "Content of one sales unit in the product unit, for example 0.5 for a 500 g pack sold in kilograms."
+                    },
+                    "packUnit": {
+                        "type": ["string", "null"],
+                        "description": "Translated packaging unit of the product when the line item was calculated, for example \"Set\"."
                     },
                     "productType": {
                         "$ref": "#/components/schemas/Product/properties/type",

@@ -182,3 +182,6 @@ shopware:
             isRemoteEnabled: false
             isFontSubsettingEnabled: false
             defaultFont: 'DejaVu Sans'
+
+    mail:
+        update_mail_variables_on_send: false

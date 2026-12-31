@@ -53,7 +53,7 @@ export default {
             variantsNumber: 0,
             variantsGenerator: null,
             showUploadModal: false,
-            variantGenerationQueue: { createQueue: [], deleteQueue: [] },
+            variantGenerationQueue: { createQueue: [], deleteQueue: [], extendQueue: [] },
             term: '',
             paginatedVariantArray: [],
             disableRouteParams: true,
@@ -351,6 +351,7 @@ export default {
 
             const queues = {
                 deleteQueue: this.variantGenerationQueue.deleteQueue,
+                extendQueue: this.variantGenerationQueue.extendQueue ?? [],
                 createQueue: this.variantGenerationQueue.createQueue.map((item) => {
                     const variant = {
                         ...item,
@@ -378,17 +379,16 @@ export default {
                 ...this.product.configuratorSettings.filter((setting) => !originalOptionIds.has(setting.optionId)),
             ];
 
+            const savedVariants = [...queues.extendQueue, ...queues.createQueue];
+
             this.variantsGenerator
-                .saveConfiguratorSettings(configuratorSettings, queues.createQueue)
-                .then(() => {
-                    return this.variantsGenerator.saveVariantRestrictions();
-                })
-                .then(() => {
-                    return this.variantsGenerator.saveVariantListingConfig();
-                })
-                .then(() => {
-                    return this.variantsGenerator.saveVariants(queues);
-                })
+                .saveVariantRestrictions()
+                .then(() => this.variantsGenerator.saveVariantListingConfig())
+                // Deleting variants removes the settings of all options without a variant, so the settings are saved after it.
+                // They are saved before the new variants, so that they exist even when only a part of the variants is saved.
+                .then(() => this.variantsGenerator.saveVariants({ ...queues, extendQueue: [], createQueue: [] }))
+                .then(() => this.variantsGenerator.saveConfiguratorSettings(configuratorSettings, savedVariants))
+                .then(() => this.variantsGenerator.saveVariants({ ...queues, deleteQueue: [] }))
                 .then(() => {
                     this.$emit('variations-finish-generate');
                     this.$emit('modal-close');
@@ -578,6 +578,7 @@ export default {
             this.originalConfiguratorSettings.forEach((configSetting) => {
                 this.product.configuratorSettings.add(configSetting);
             });
+            this.originalConfiguratorSettings = [];
             this.calcVariantsNumber();
         },
 

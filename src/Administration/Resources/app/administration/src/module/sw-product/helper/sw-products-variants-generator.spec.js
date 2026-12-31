@@ -260,6 +260,7 @@ describe('/src/module/sw-product/helper/sw-products-variants-generator.spec.js',
         expect(variants).toEqual({
             createQueue: [],
             deleteQueue: ['455ff20cec764a2aab42d2282d08456c'],
+            extendQueue: [],
         });
     });
 
@@ -307,6 +308,7 @@ describe('/src/module/sw-product/helper/sw-products-variants-generator.spec.js',
         expect(variants).toEqual({
             createQueue: [],
             deleteQueue: ['a6ebe32c706b4a16a69041b31df5d7fb'],
+            extendQueue: [],
         });
     });
 

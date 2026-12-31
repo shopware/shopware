@@ -178,6 +178,12 @@
             </span>
             {{ $t('sw-product.variations.configuratorModal.uploadInfoBoxDeleteLabel', { count: variantGenerationQueue.deleteQueue.length }, variantGenerationQueue.deleteQueue.length) }}
         </div>
+        <div
+            v-if="variantGenerationQueue.extendQueue?.length > 0"
+            class="sw-product-modal-variant-generation__infoBoxContent sw-product-modal-variant-generation__extend-info"
+        >
+            {{ $t('sw-product.variations.configuratorModal.uploadInfoBoxExtendLabel', { count: variantGenerationQueue.extendQueue.length }, variantGenerationQueue.extendQueue.length) }}
+        </div>
     </div>
     {% endblock %}
 

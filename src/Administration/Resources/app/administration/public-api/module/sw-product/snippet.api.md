@@ -509,6 +509,7 @@ keys
   sw-product.variations.configuratorModal.uploadInfoBoxCount  {count}  plural/2
   sw-product.variations.configuratorModal.uploadInfoBoxCreateLabel
   sw-product.variations.configuratorModal.uploadInfoBoxDeleteLabel
+  sw-product.variations.configuratorModal.uploadInfoBoxExtendLabel  {count}  plural/2
   sw-product.variations.configuratorModal.uploadInfoBoxHeader
   sw-product.variations.deleteVariationsButton
   sw-product.variations.deliveryModal.listing

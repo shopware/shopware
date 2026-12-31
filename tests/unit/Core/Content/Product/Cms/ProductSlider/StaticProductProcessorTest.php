@@ -11,15 +11,23 @@ use Shopware\Core\Content\Cms\DataResolver\FieldConfig;
 use Shopware\Core\Content\Cms\DataResolver\FieldConfigCollection;
 use Shopware\Core\Content\Cms\SalesChannel\Struct\ProductSliderStruct;
 use Shopware\Core\Content\Product\Cms\ProductSlider\StaticProductProcessor;
+use Shopware\Core\Content\Product\Cms\UnavailableParentProductFilter;
 use Shopware\Core\Content\Product\Events\ProductSliderStaticCriteriaEvent;
 use Shopware\Core\Content\Product\ProductCollection;
+use Shopware\Core\Content\Product\ProductEntity;
+use Shopware\Core\Content\Product\SalesChannel\ProductCloseoutFilterFactory;
+use Shopware\Core\Framework\Adapter\Cache\CacheTagCollector;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityCollection;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\AggregationResult\AggregationResultCollection;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\AggregationResult\Bucket\Bucket;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\AggregationResult\Bucket\TermsResult;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\EntitySearchResult;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Plugin\Exception\DecorationPatternException;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
+use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticSalesChannelRepository;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
 /**
@@ -205,6 +213,41 @@ class StaticProductProcessorTest extends TestCase
         static::assertFalse($products->has('product-2'));
     }
 
+    public function testEnrichHidesParentsWithoutAvailableVariant(): void
+    {
+        $this->eventDispatcher->expects($this->never())->method('dispatch');
+        $this->hideUnavailableProducts(true);
+
+        $this->config->add(new FieldConfig('products', FieldConfig::SOURCE_STATIC, ['sold-out-parent', 'available-parent']));
+        $slot = ProductSliderFixture::getSlot($this->config);
+
+        $soldOutParent = new ProductEntity();
+        $soldOutParent->setId('sold-out-parent');
+        $soldOutParent->setIsCloseout(true);
+        $soldOutParent->setStock(10);
+        $soldOutParent->setChildCount(2);
+
+        $availableParent = new ProductEntity();
+        $availableParent->setId('available-parent');
+        $availableParent->setIsCloseout(true);
+        $availableParent->setStock(0);
+        $availableParent->setChildCount(2);
+
+        $data = new ElementDataCollection();
+        $data->add('product-slider_id', ProductSliderFixture::getEntitySearchResult(
+            new ProductCollection([$soldOutParent, $availableParent])
+        ));
+
+        $processor = $this->getProcessor([
+            new AggregationResultCollection([new TermsResult('parentIds', [new Bucket('available-parent', 1, null)])]),
+        ]);
+        $processor->enrich($slot, $data, ProductSliderFixture::getResolverContext());
+
+        $slider = $slot->getData();
+        static::assertInstanceOf(ProductSliderStruct::class, $slider);
+        static::assertSame(['available-parent'], array_values($slider->getProducts()?->getIds() ?? []));
+    }
+
     public function testEnrichDoesNothingWithoutSearchResult(): void
     {
         $this->configService->expects($this->never())->method('getBool');
@@ -246,9 +289,20 @@ class StaticProductProcessorTest extends TestCase
         static::assertNull($data);
     }
 
-    private function getProcessor(): StaticProductProcessor
+    /**
+     * @param list<AggregationResultCollection> $variantResults
+     */
+    private function getProcessor(array $variantResults = []): StaticProductProcessor
     {
-        return new StaticProductProcessor($this->configService, $this->eventDispatcher);
+        return new StaticProductProcessor(
+            $this->configService,
+            $this->eventDispatcher,
+            new UnavailableParentProductFilter(
+                StaticSalesChannelRepository::of(ProductCollection::class, $variantResults),
+                new ProductCloseoutFilterFactory(),
+                static::createStub(CacheTagCollector::class),
+            ),
+        );
     }
 
     private function hideUnavailableProducts(bool $value): void

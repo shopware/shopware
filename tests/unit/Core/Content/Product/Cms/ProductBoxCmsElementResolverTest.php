@@ -14,6 +14,7 @@ use Shopware\Core\Content\Cms\DataResolver\ResolverContext\EntityResolverContext
 use Shopware\Core\Content\Cms\DataResolver\ResolverContext\ResolverContext;
 use Shopware\Core\Content\Cms\SalesChannel\Struct\ProductBoxStruct;
 use Shopware\Core\Content\Product\Cms\ProductBoxCmsElementResolver;
+use Shopware\Core\Content\Product\Cms\UnavailableParentProductFilter;
 use Shopware\Core\Content\Product\ProductCollection;
 use Shopware\Core\Content\Product\ProductDefinition;
 use Shopware\Core\Content\Product\SalesChannel\SalesChannelProductDefinition;
@@ -39,11 +40,17 @@ class ProductBoxCmsElementResolverTest extends TestCase
 
     private Stub&SystemConfigService $systemConfig;
 
+    private Stub&UnavailableParentProductFilter $unavailableParentProductFilter;
+
     protected function setUp(): void
     {
         $this->systemConfig = static::createStub(SystemConfigService::class);
+        $this->unavailableParentProductFilter = static::createStub(UnavailableParentProductFilter::class);
 
-        $this->boxCmsElementResolver = new ProductBoxCmsElementResolver($this->systemConfig);
+        $this->boxCmsElementResolver = new ProductBoxCmsElementResolver(
+            $this->systemConfig,
+            $this->unavailableParentProductFilter,
+        );
     }
 
     public function testGetType(): void
@@ -240,14 +247,18 @@ class ProductBoxCmsElementResolverTest extends TestCase
         }
     }
 
-    public function testEnrichShowsHiddenCloseoutParentWithVariants(): void
+    #[DataProvider('closeoutParentProvider')]
+    public function testEnrichShowsCloseoutParentOnlyWithAvailableVariant(int $parentStock, bool $hasAvailableVariant): void
     {
         $this->systemConfig->method('getBool')->willReturn(true);
+        $this->unavailableParentProductFilter->method('filter')->willReturnCallback(
+            static fn (ProductCollection $products): ProductCollection => $hasAvailableVariant ? $products : new ProductCollection()
+        );
 
         $productId = Uuid::randomHex();
         $product = new SalesChannelProductEntity();
         $product->setId($productId);
-        $product->setStock(0);
+        $product->setStock($parentStock);
         $product->setIsCloseout(true);
         $product->setChildCount(2);
         $product->internalSetEntityData('product', new FieldVisibility([]));
@@ -279,7 +290,17 @@ class ProductBoxCmsElementResolverTest extends TestCase
         $productBoxStruct = $slot->getData();
 
         static::assertInstanceOf(ProductBoxStruct::class, $productBoxStruct);
-        static::assertSame($product, $productBoxStruct->getProduct());
+        static::assertSame($hasAvailableVariant ? $product : null, $productBoxStruct->getProduct());
+    }
+
+    /**
+     * @return iterable<string, array{parentStock: int, hasAvailableVariant: bool}>
+     */
+    public static function closeoutParentProvider(): iterable
+    {
+        yield 'parent without own stock is shown when a variant is available' => ['parentStock' => 0, 'hasAvailableVariant' => true];
+        yield 'parent without own stock is hidden when no variant is available' => ['parentStock' => 0, 'hasAvailableVariant' => false];
+        yield 'parent with own stock is hidden when no variant is available' => ['parentStock' => 10, 'hasAvailableVariant' => false];
     }
 
     /**

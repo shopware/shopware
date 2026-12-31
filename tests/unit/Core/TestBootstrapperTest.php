@@ -289,7 +289,7 @@ class TestBootstrapperTest extends TestCase
 
     /**
      * The container returns the given connection for the installation check;
-     * any other service request means system:install started.
+     * shutting the kernel down for the installation or any other service request means system:install started.
      */
     private function createKernelForInstallCheck(Connection $connection): Kernel
     {
@@ -304,6 +304,7 @@ class TestBootstrapperTest extends TestCase
 
         $kernel = static::createStub(Kernel::class);
         $kernel->method('getContainer')->willReturn($container);
+        $kernel->method('shutdown')->willThrowException(new \LogicException('Installation started'));
 
         return $kernel;
     }

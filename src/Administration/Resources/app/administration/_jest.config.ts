@@ -75,10 +75,13 @@ const sharedTestPathIgnorePatterns = [
 ];
 
 function globToTestPathIgnorePattern(specGlob: string): string {
-    const pattern = specGlob
-        .replace(/[.+?^${}()|[\]\\]/g, '\\$&')
-        .replace(/\*\*\//g, '(?:.*/)?')
-        .replace(/\*/g, '[^/]*');
+    const pattern = specGlob.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*\*\/|\*\*|\*/g, (token) => {
+        if (token === '**/') {
+            return '(?:.*/)?';
+        }
+
+        return token === '**' ? '.*' : '[^/]*';
+    });
 
     return `<rootDir>/${pattern}$`;
 }
@@ -126,6 +129,14 @@ const adminProject: Config = shopwareAdminJest({
 const toolingProject: Config = {
     displayName: 'tooling',
     rootDir: __dirname,
+    // Restrict hasteFS crawling and untested-file coverage scanning to tooling directories so Jest
+    // does not re-index and double-instrument `src/` alongside `adminProject`.
+    roots: [
+        '<rootDir>/eslint-rules',
+        '<rootDir>/build/vite-plugins',
+        '<rootDir>/build/vue-setup-transform',
+        '<rootDir>/scripts',
+    ],
     testEnvironment: 'node',
     resolver: adminProject.resolver,
     moduleFileExtensions: adminProject.moduleFileExtensions,

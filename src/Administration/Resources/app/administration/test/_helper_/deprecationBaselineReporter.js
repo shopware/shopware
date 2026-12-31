@@ -173,7 +173,7 @@ function isFilteredBesidesShard(globalConfig) {
         globalConfig.onlyChanged,
         globalConfig.onlyFailures,
         // Not in the global config: they filter the projects, or the spec files of a project.
-        process.argv.some((arg) => /^--(test-?path-?ignore-?patterns|select-?projects)\b/i.test(arg)),
+        process.argv.some((arg) => /^--(test-?path-?ignore-?patterns|select-?projects|ignore-?projects)\b/i.test(arg)),
     ].some(Boolean);
 }
 

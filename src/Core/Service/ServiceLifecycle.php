@@ -4,15 +4,19 @@ namespace Shopware\Core\Service;
 
 use Psr\Log\LoggerInterface;
 use Shopware\Core\Framework\App\AppCollection;
+use Shopware\Core\Framework\App\AppEntity;
 use Shopware\Core\Framework\App\AppException;
+use Shopware\Core\Framework\App\Event\AppActivatedEvent;
 use Shopware\Core\Framework\App\Exception\AppAlreadyInstalledException;
 use Shopware\Core\Framework\App\Exception\AppXmlParsingException;
 use Shopware\Core\Framework\App\Lifecycle\AppManager;
+use Shopware\Core\Framework\App\Lifecycle\AppSecretRotationService;
 use Shopware\Core\Framework\App\Lifecycle\Parameters\AppInstallParameters;
 use Shopware\Core\Framework\App\Lifecycle\Parameters\AppUpdateParameters;
 use Shopware\Core\Framework\App\Manifest\Manifest;
 use Shopware\Core\Framework\App\Manifest\ManifestFactory;
 use Shopware\Core\Framework\App\Privileges\Privileges;
+use Shopware\Core\Framework\App\Source\SourceResolver;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
@@ -26,6 +30,7 @@ use Shopware\Core\Service\Requirement\RequirementsValidator;
 use Shopware\Core\Service\ServiceRegistry\Client;
 use Shopware\Core\Service\ServiceRegistry\ServiceEntry;
 use Shopware\Core\Service\ServiceRegistry\ServiceStatus;
+use Symfony\Component\Lock\LockFactory;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
 /**
@@ -56,6 +61,9 @@ class ServiceLifecycle
         private readonly Client $serviceRegistryClient,
         private readonly ServiceClientFactory $serviceClientFactory,
         private readonly Privileges $privileges,
+        private readonly LockFactory $lockFactory,
+        private readonly SourceResolver $appSourceResolver,
+        private readonly AppSecretRotationService $appSecretRotationService,
     ) {
     }
 
@@ -369,6 +377,21 @@ class ServiceLifecycle
 
     private function upgradeAppToService(string $appId, ServiceEntry $entry, AppInfo $appInfo, Context $context): bool
     {
+        // two runs would rotate against each other and leave the app server with a key that is cleaned up a day later
+        $lock = $this->lockFactory->createLock('convert-app-' . $appId, 120);
+        if (!$lock->acquire()) {
+            return false;
+        }
+
+        $app = $this->appRepository->search(new Criteria([$appId]), $context)->getEntities()->first();
+        if (!$app || $app->isSelfManaged()) {
+            return false;
+        }
+
+        if (!$this->registerAsService($app, $entry, $appInfo, $context)) {
+            return false;
+        }
+
         $this->appRepository->update(
             [
                 [
@@ -379,16 +402,6 @@ class ServiceLifecycle
             $context
         );
 
-        // it was possibly disabled during the update process; this is a requirement-driven
-        // activation, so it must not be subject to the manual state change policy
-        $service = $this->serviceStorage->findByName($entry->name, $context);
-
-        if (!$service) {
-            throw ServiceException::notFound('name', $entry->name);
-        }
-
-        $this->appManager->activate($service->app, $context);
-
         $service = $this->serviceStorage->findByName($entry->name, $context);
 
         if (!$service) {
@@ -398,20 +411,60 @@ class ServiceLifecycle
         $result = $this->performUpdate($entry, $appInfo, $service, $context);
 
         if ($result) {
+            $converted = $this->serviceStorage->findByName($entry->name, $context);
+            // registering left the shop inactive at the service; the app itself did not change state, so no script hook
+            if ($converted?->active) {
+                $this->eventDispatcher->dispatch(new AppActivatedEvent($converted->app, $context));
+            }
+
             return true;
         }
 
-        // reset it back to a normal app
+        // reset it back to a normal app; with the service's version, the next run would skip the update
         $this->appRepository->update(
             [
                 [
                     'id' => $appId,
                     'selfManaged' => false,
+                    'version' => $app->getVersion(),
                 ],
             ],
             $context
         );
 
         return false;
+    }
+
+    /**
+     * Registers the app as the service before anything else about it changes, so a refused handshake leaves the
+     * working app as it was. When the answer to the confirmation is lost, the service may already use the new secret
+     * while the shop still signs with the old one, until the next install run retries with both.
+     */
+    private function registerAsService(AppEntity $app, ServiceEntry $entry, AppInfo $appInfo, Context $context): bool
+    {
+        try {
+            $this->appSourceResolver->reset();
+            $fs = $this->sourceResolver->filesystemForVersion($appInfo);
+
+            // the resolver caches by name and version: under the installed version, the refresh finds the service's manifest
+            $manifest = $this->createManifest($fs->path('manifest.xml'), $entry->host, $appInfo);
+            $manifest->getMetadata()->setVersion($app->getVersion());
+            $this->appSourceResolver->filesystemForManifest($manifest);
+
+            if ($app->getAppSecret()) {
+                $this->appManager->refreshRegistration($app, $context);
+            } elseif ($manifest->getSetup()) {
+                // the update would register it too, but deletes the app when refused; only a recovery accepts a missing secret
+                $this->appSecretRotationService->rotateNow($app->getId(), $context, AppSecretRotationService::TRIGGER_RECOVERY);
+            }
+
+            return true;
+        } catch (\Exception $e) {
+            $this->logger->warning(\sprintf('Cannot register app "%s" as a service because of error: "%s"', $entry->name, $e->getMessage()));
+
+            return false;
+        } finally {
+            $this->appSourceResolver->reset();
+        }
     }
 }

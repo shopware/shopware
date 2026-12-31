@@ -10,9 +10,11 @@ use Shopware\Core\Framework\App\AppStorage;
 use Shopware\Core\Framework\App\Command\UninstallAppCommand;
 use Shopware\Core\Framework\App\Lifecycle\AppLifecycle;
 use Shopware\Core\Framework\App\Lifecycle\AppManager;
+use Shopware\Core\Framework\App\Lifecycle\AppSecretRotationService;
 use Shopware\Core\Framework\App\Manifest\ManifestFactory;
 use Shopware\Core\Framework\App\Privileges\Privileges;
 use Shopware\Core\Framework\App\ShopId\ShopIdProvider;
+use Shopware\Core\Framework\App\Source\SourceResolver;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\Validation\WriteOutcome;
 use Shopware\Core\Framework\Notification\NotificationService;
 use Shopware\Core\Framework\Store\Services\FirstRunWizardService;
@@ -118,6 +120,9 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(Client::class),
             service(ServiceClientFactory::class),
             service(Privileges::class),
+            service('lock.factory'),
+            service(SourceResolver::class),
+            service(AppSecretRotationService::class),
         ]);
 
     $services->set(ServiceStorage::class)

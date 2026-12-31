@@ -1207,6 +1207,10 @@ When a shop copy takes over production's app registrations, for example after "M
 Before a shop gets a new ShopId or removes its apps, it keeps its app secrets for 72 hours, so the copy can hand them to production.
 See [Recovering production after a shop copy took over](https://developer.shopware.com/docs/guides/plugins/apps/lifecycle/app-secret-recovery.html#recovering-production-after-a-shop-copy-took-over).
 
+### Apps converted into a service carry over their state
+
+When an installed app is converted into the Shopware Service of the same name, the service carries over the app's previous state and is registered like a newly installed service.
+
 ## Administration
 
 ### First Run Wizard offers AI discoverability

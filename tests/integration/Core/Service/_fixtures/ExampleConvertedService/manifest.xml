@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<manifest xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/shopware/shopware/trunk/src/Core/Framework/App/Manifest/Schema/manifest-3.0.xsd">
+    <meta>
+        <name>ExampleConvertedService</name>
+        <label>Example Converted</label>
+        <description>Service that replaces the app of the same name</description>
+        <author>Example AG</author>
+        <copyright>(c) by Example AG</copyright>
+        <version>2.0.0</version>
+        <license>MIT</license>
+    </meta>
+    <setup>
+        <registrationUrl>https://converted.services.example.com/register</registrationUrl>
+        <secret>s3cr3t</secret>
+    </setup>
+    <permissions>
+        <read>category</read>
+        <read>product</read>
+    </permissions>
+    <webhooks>
+        <webhook name="activated" url="https://converted.services.example.com/hook" event="app.activated"/>
+        <webhook name="deactivated" url="https://converted.services.example.com/hook" event="app.deactivated"/>
+        <webhook name="updated" url="https://converted.services.example.com/hook" event="app.updated"/>
+        <webhook name="category" url="https://converted.services.example.com/hook" event="category.written"/>
+    </webhooks>
+</manifest>

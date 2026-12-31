@@ -14,18 +14,24 @@ use Shopware\Core\Framework\Api\Context\AdminApiSource;
 use Shopware\Core\Framework\App\AppCollection;
 use Shopware\Core\Framework\App\AppEntity;
 use Shopware\Core\Framework\App\AppException;
+use Shopware\Core\Framework\App\Event\AppActivatedEvent;
 use Shopware\Core\Framework\App\Exception\AppXmlParsingException;
 use Shopware\Core\Framework\App\Lifecycle\AppManager;
+use Shopware\Core\Framework\App\Lifecycle\AppSecretRotationService;
 use Shopware\Core\Framework\App\Lifecycle\Parameters\AppInstallParameters;
 use Shopware\Core\Framework\App\Lifecycle\Parameters\AppUpdateParameters;
 use Shopware\Core\Framework\App\Manifest\Manifest;
 use Shopware\Core\Framework\App\Manifest\ManifestFactory;
 use Shopware\Core\Framework\App\Privileges\Privileges;
+use Shopware\Core\Framework\App\Source\NoDatabaseSourceResolver;
+use Shopware\Core\Framework\App\Source\Source;
+use Shopware\Core\Framework\App\Source\SourceResolver;
 use Shopware\Core\Framework\App\Validation\Error\IncompatibleAppError;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Util\Filesystem;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\Service\AppInfo;
 use Shopware\Core\Service\Event\ServiceInstalledEvent;
@@ -44,6 +50,8 @@ use Shopware\Core\Service\ServiceStorage;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 use Shopware\Core\Test\Stub\Framework\Util\StaticFilesystem;
 use Shopware\Tests\Unit\Core\Framework\App\AppFixture;
+use Symfony\Component\Lock\LockFactory;
+use Symfony\Component\Lock\Store\InMemoryStore;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
 /**
@@ -77,6 +85,12 @@ class ServiceLifecycleTest extends TestCase
 
     private Privileges $privileges;
 
+    private LockFactory $lockFactory;
+
+    private SourceResolver $appSourceResolver;
+
+    private AppSecretRotationService $appSecretRotationService;
+
     protected function setUp(): void
     {
         $this->appManager = $this->createMock(AppManager::class);
@@ -91,6 +105,9 @@ class ServiceLifecycleTest extends TestCase
         $this->serviceClient = static::createStub(ServiceClient::class);
         $this->serviceClientFactory = static::createStub(ServiceClientFactory::class);
         $this->privileges = static::createStub(Privileges::class);
+        $this->lockFactory = new LockFactory(new InMemoryStore());
+        $this->appSourceResolver = $this->createAppSourceResolver();
+        $this->appSecretRotationService = static::createStub(AppSecretRotationService::class);
     }
 
     public function testInstallInstallsWhenInstallationRequirementsAreMet(): void
@@ -340,74 +357,167 @@ class ServiceLifecycleTest extends TestCase
         static::assertFalse($this->createLifecycle($this->buildAppRepository())->install($this->entry, Context::createDefaultContext()));
     }
 
-    public function testInstallUpgradesAppToService(): void
+    public function testInstallUpgradesActiveAppToService(): void
     {
         $context = Context::createDefaultContext();
         $this->fetchReturnsAppInfo();
         $this->requirementsMet(true);
-        // the re-activation during the upgrade is requirement-driven, so it must succeed even for
-        // services whose state may not be changed manually (the policy may or may not be consulted)
-        $this->requirementsValidator->method('permitsStateChange')->willReturn(false);
 
-        $app = AppFixture::createAppEntity(name: 'MyCoolService');
-        $appRepo = StaticEntityRepository::of(AppCollection::class, [
-            static function (Criteria $criteria) use ($app): array {
-                static::assertCount(2, $criteria->getFilters());
+        $app = $this->createStoreApp();
+        $appRepo = $this->buildRepositoryForUpgrade($app);
+        $calls = [];
+        static::assertSame('/store', $this->appSourceResolver->filesystemForApp($app)->location);
 
-                $filters = $criteria->getFilters();
-                static::assertInstanceOf(EqualsFilter::class, $filters[0]);
-                static::assertInstanceOf(EqualsFilter::class, $filters[1]);
+        $this->sourceResolver->expects($this->exactly(2))->method('filesystemForVersion')->with($this->appInfo)->willReturn(new StaticFilesystem());
+        $this->manifestFactory->expects($this->exactly(2))->method('createFromXmlFile')->with('/app-root/manifest.xml')->willReturn($this->createManifest());
 
-                static::assertSame('name', $filters[0]->getField());
-                static::assertSame('MyCoolService', $filters[0]->getValue());
-
-                static::assertSame('selfManaged', $filters[1]->getField());
-                static::assertFalse($filters[1]->getValue());
-
-                return [$app];
-            },
-            static function (Criteria $criteria) use ($app): array { // load service for activation
-                $app->setSelfManaged(true);
-
-                return [$app];
-            },
-            static function (Criteria $criteria) use ($app): array { // load service during update
-                $app->setSelfManaged(true);
-
-                return [$app];
-            },
-        ]);
-
-        $this->sourceResolver->expects($this->once())
-            ->method('filesystemForVersion')
-            ->with($this->appInfo)
-            ->willReturn(new StaticFilesystem());
-
-        $this->manifestFactory
-            ->expects($this->once())
-            ->method('createFromXmlFile')
-            ->with('/app-root/manifest.xml')
-            ->willReturn($this->createManifest());
-
-        $this->appManager->expects($this->once())->method('activate')->with($app, $context);
+        $this->appManager->expects($this->once())
+            ->method('refreshRegistration')
+            ->willReturnCallback(function (AppEntity $refreshed) use ($app, $appRepo, &$calls): void {
+                static::assertSame($app, $refreshed);
+                static::assertSame('/service', $this->appSourceResolver->filesystemForApp($refreshed)->location);
+                static::assertSame([], $appRepo->updates, 'The app must not change before it is registered as a service');
+                $calls[] = 'refresh';
+            });
 
         $this->appManager->expects($this->once())
             ->method('update')
-            ->willReturnCallback(static function (Manifest $manifest, AppUpdateParameters $parameters, AppEntity $service) use ($app): void {
+            ->willReturnCallback(static function (Manifest $manifest, AppUpdateParameters $parameters, AppEntity $service) use ($app, &$calls): void {
                 static::assertSame($app, $service);
                 static::assertSame('https://example.com', $manifest->getPath());
                 static::assertSame('6.6.0.0-a1bcd', $manifest->getMetadata()->getVersion());
+                $calls[] = 'update';
             });
 
+        $this->appManager->expects($this->never())->method('activate');
         $this->eventDispatcher
-            ->expects($this->once())
+            ->expects($this->exactly(2))
             ->method('dispatch')
-            ->with(static::callback(static fn ($event): bool => $event instanceof ServiceUpdatedEvent && $event->service === 'MyCoolService'));
+            ->willReturnCallback(static function (object $event) use (&$calls): object {
+                $calls[] = $event::class;
+
+                return $event;
+            });
 
         $this->logger->expects($this->once())->method('debug');
 
         static::assertTrue($this->createLifecycle($appRepo)->install($this->entry, $context));
+        static::assertSame([
+            'refresh',
+            'update',
+            ServiceUpdatedEvent::class,
+            AppActivatedEvent::class,
+        ], $calls);
         static::assertSame([[['id' => $app->getId(), 'selfManaged' => true]]], $appRepo->updates);
+    }
+
+    public function testInstallUpgradesInactiveAppToServiceWithoutActivatingIt(): void
+    {
+        $this->fetchReturnsAppInfo();
+        $this->requirementsMet(true);
+
+        $app = $this->createStoreApp();
+        $app->setActive(false);
+
+        $this->sourceResolver->expects($this->exactly(2))->method('filesystemForVersion')->willReturn(new StaticFilesystem());
+        $this->manifestFactory->expects($this->exactly(2))->method('createFromXmlFile')->willReturn($this->createManifest());
+
+        $this->appManager->expects($this->once())->method('refreshRegistration');
+        $this->appManager->expects($this->once())->method('update');
+        $this->appManager->expects($this->never())->method('activate');
+        $this->eventDispatcher->expects($this->once())->method('dispatch')->with(static::isInstanceOf(ServiceUpdatedEvent::class));
+
+        $this->logger->expects($this->once())->method('debug');
+
+        static::assertTrue($this->createLifecycle($this->buildRepositoryForUpgrade($app))->install($this->entry, Context::createDefaultContext()));
+    }
+
+    public function testInstallLeavesAppUntouchedWhenItCannotBeRegisteredAsService(): void
+    {
+        $this->fetchReturnsAppInfo();
+        $this->requirementsMet(true);
+
+        $app = $this->createStoreApp();
+        $appRepo = $this->buildRepositoryForUpgrade($app);
+
+        $this->sourceResolver->expects($this->once())->method('filesystemForVersion')->willReturn(new StaticFilesystem());
+        $this->manifestFactory->expects($this->once())->method('createFromXmlFile')->willReturn($this->createManifest());
+
+        $this->appManager->expects($this->once())
+            ->method('refreshRegistration')
+            ->willThrowException(AppException::appSecretRecoveryFailed('MyCoolService'));
+        $this->appManager->expects($this->never())->method('update');
+        $this->eventDispatcher->expects($this->never())->method('dispatch');
+        $this->logger->expects($this->once())->method('warning')->with(static::stringStartsWith('Cannot register app "MyCoolService" as a service'));
+
+        static::assertFalse($this->createLifecycle($appRepo)->install($this->entry, Context::createDefaultContext()));
+        static::assertSame([], $appRepo->updates);
+        static::assertSame('/store', $this->appSourceResolver->filesystemForApp($app)->location);
+    }
+
+    public function testInstallKeepsAppWhenTheUpdateFailsAfterTheRegistration(): void
+    {
+        $this->fetchReturnsAppInfo();
+        $this->requirementsMet(true);
+
+        $app = $this->createStoreApp();
+        $appRepo = $this->buildRepositoryForUpgrade($app);
+
+        $this->sourceResolver->expects($this->exactly(2))->method('filesystemForVersion')->willReturn(new StaticFilesystem());
+        $this->manifestFactory->expects($this->exactly(2))->method('createFromXmlFile')->willReturn($this->createManifest());
+
+        $this->appManager->expects($this->once())->method('refreshRegistration');
+        $this->appManager->expects($this->once())
+            ->method('update')
+            ->willThrowException(AppException::validationFailedFromErrors([new IncompatibleAppError('MyCoolService')]));
+        $this->eventDispatcher->expects($this->never())->method('dispatch');
+        $this->logger->expects($this->once())->method('debug');
+
+        static::assertFalse($this->createLifecycle($appRepo)->install($this->entry, Context::createDefaultContext()));
+        static::assertSame([
+            [['id' => $app->getId(), 'selfManaged' => true]],
+            [['id' => $app->getId(), 'selfManaged' => false, 'version' => $app->getVersion()]],
+        ], $appRepo->updates);
+    }
+
+    public function testInstallUpgradesAppWithoutSecretToServiceWithoutSetup(): void
+    {
+        $this->fetchReturnsAppInfo();
+        $this->requirementsMet(true);
+
+        $app = $this->createStoreApp();
+        $app->setAppSecret(null);
+
+        $this->sourceResolver->expects($this->exactly(2))->method('filesystemForVersion')->willReturn(new StaticFilesystem());
+        $this->manifestFactory->expects($this->exactly(2))->method('createFromXmlFile')->willReturn($this->createManifest());
+
+        $rotationService = $this->createMock(AppSecretRotationService::class);
+        $rotationService->expects($this->never())->method('rotateNow');
+        $this->appSecretRotationService = $rotationService;
+        $this->appManager->expects($this->never())->method('refreshRegistration');
+        $this->appManager->expects($this->once())->method('update');
+        $this->logger->expects($this->never())->method('warning');
+        $this->eventDispatcher->expects($this->exactly(2))->method('dispatch');
+
+        static::assertTrue($this->createLifecycle($this->buildRepositoryForUpgrade($app))->install($this->entry, Context::createDefaultContext()));
+    }
+
+    public function testInstallDoesNotUpgradeAppWhileAnotherRunDoes(): void
+    {
+        $this->fetchReturnsAppInfo();
+        $this->requirementsMet(true);
+
+        $app = $this->createStoreApp();
+        $appRepo = $this->buildRepositoryForUpgrade($app);
+        $otherRun = $this->lockFactory->createLock('convert-app-' . $app->getId());
+        static::assertTrue($otherRun->acquire());
+
+        $this->expectInstallMachineryIsNotUsed();
+        $this->appManager->expects($this->never())->method('refreshRegistration');
+        $this->appManager->expects($this->never())->method('update');
+
+        static::assertFalse($this->createLifecycle($appRepo)->install($this->entry, Context::createDefaultContext()));
+        static::assertSame([], $appRepo->updates);
     }
 
     public function testInstallDoesNotUpgradeAppToServiceWhenPrivilegeRequirementsAreNotMet(): void
@@ -1034,6 +1144,72 @@ class ServiceLifecycleTest extends TestCase
     }
 
     /**
+     * A real resolver, because the conversion relies on how it caches.
+     */
+    private function createAppSourceResolver(): SourceResolver
+    {
+        $source = new class implements Source {
+            public static function name(): string
+            {
+                return 'test';
+            }
+
+            public function supports(AppEntity|Manifest $app): bool
+            {
+                return true;
+            }
+
+            public function filesystem(AppEntity|Manifest $app): Filesystem
+            {
+                return new Filesystem($app instanceof Manifest ? '/service' : '/store');
+            }
+
+            public function reset(array $filesystems): void
+            {
+            }
+        };
+
+        return new SourceResolver([$source], new StaticEntityRepository([]), static::createStub(NoDatabaseSourceResolver::class));
+    }
+
+    private function createStoreApp(): AppEntity
+    {
+        $app = AppFixture::createAppEntity(name: 'MyCoolService', active: true);
+        $app->setAppSecret('s3cr3t');
+
+        return $app;
+    }
+
+    /**
+     * @return StaticEntityRepository<AppCollection>
+     */
+    private function buildRepositoryForUpgrade(AppEntity $app): StaticEntityRepository
+    {
+        $findStoreApp = static function (Criteria $criteria) use ($app): array {
+            $filters = $criteria->getFilters();
+            static::assertCount(2, $filters);
+            static::assertInstanceOf(EqualsFilter::class, $filters[0]);
+            static::assertInstanceOf(EqualsFilter::class, $filters[1]);
+            static::assertSame(['name', 'MyCoolService'], [$filters[0]->getField(), $filters[0]->getValue()]);
+            static::assertSame(['selfManaged', false], [$filters[1]->getField(), $filters[1]->getValue()]);
+
+            return [$app];
+        };
+        $findService = static function () use ($app): array {
+            $app->setSelfManaged(true);
+
+            return [$app];
+        };
+
+        return StaticEntityRepository::of(AppCollection::class, [
+            $findStoreApp,
+            [$app], // under the lock
+            $findService, // before the update
+            $findService, // after the update
+        ]);
+    }
+
+    /**
      * @param StaticEntityRepository<AppCollection> $appRepository
      */
     private function createLifecycle(StaticEntityRepository $appRepository, ?ServiceClientFactory $serviceClientFactory = null): ServiceLifecycle
@@ -1050,6 +1226,9 @@ class ServiceLifecycleTest extends TestCase
             $this->registryClient,
             $serviceClientFactory ?? $this->serviceClientFactory,
             $this->privileges,
+            $this->lockFactory,
+            $this->appSourceResolver,
+            $this->appSecretRotationService,
         );
     }
 

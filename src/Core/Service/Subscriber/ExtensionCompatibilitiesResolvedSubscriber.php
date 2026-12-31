@@ -45,7 +45,7 @@ class ExtensionCompatibilitiesResolvedSubscriber implements EventSubscriberInter
         foreach ($event->compatibilities as $compatibility) {
             $service = $services[$compatibility['name']] ?? null;
 
-            // The update wizard deactivates the app; only the conversion into the service activates it again.
+            // The update wizard deactivates the app by default. The conversion into the service does not activate it again.
             if ($service !== null && $this->serviceLifecycle->convertsAppOnInstall($service, $event->update->version)) {
                 $compatibility['statusName'] = ExtensionCompatibility::PLUGIN_COMPATIBILITY_UPDATABLE_FUTURE;
                 $compatibility['statusMessage'] = 'With new Shopware version';

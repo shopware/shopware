@@ -170,6 +170,33 @@ class LineItemViewTest extends TestCase
         static::assertSame('1234567890123', $view->ean);
     }
 
+    #[DataProvider('productNumberProvider')]
+    public function testListFromOrderUsesTheProductNumberFromThePayload(mixed $productNumber, string $expectedProductNumber): void
+    {
+        $product = new ProductEntity();
+        $product->setUniqueIdentifier(Uuid::randomHex());
+        $product->setProductNumber('SKU-NEW');
+
+        $lineItem = $this->createProductLineItem('p-1', 'Widget');
+        $lineItem->setPayload(['productNumber' => $productNumber]);
+        $lineItem->setProduct($product);
+
+        $view = LineItemView::listFromOrder($this->createOrder(CartPrice::TAX_STATE_NET, [$lineItem]))[0];
+
+        static::assertSame($expectedProductNumber, $view->productNumber);
+    }
+
+    /**
+     * @return iterable<string, array{productNumber: mixed, expectedProductNumber: string}>
+     */
+    public static function productNumberProvider(): iterable
+    {
+        yield 'text' => ['productNumber' => 'SKU-1', 'expectedProductNumber' => 'SKU-1'];
+        yield 'number' => ['productNumber' => 1000, 'expectedProductNumber' => '1000'];
+        yield 'missing number falls back to the product' => ['productNumber' => null, 'expectedProductNumber' => 'SKU-NEW'];
+        yield 'unusable value falls back to the product' => ['productNumber' => ['SKU-1'], 'expectedProductNumber' => 'SKU-NEW'];
+    }
+
     /**
      * @param array<string, mixed> $payload
      */
@@ -348,6 +375,16 @@ class LineItemViewTest extends TestCase
         $views = LineItemView::listFromCreditItems($this->createOrder(CartPrice::TAX_STATE_NET, [$credit]));
 
         static::assertSame('KGM', $views[0]->unitCode);
+    }
+
+    public function testListFromCreditItemsUsesTheProductNumberFromThePayload(): void
+    {
+        $credit = $this->createCreditLineItem('Refund', new CalculatedPrice(10.0, 10.0, new CalculatedTaxCollection(), new TaxRuleCollection()));
+        $credit->setPayload(['productNumber' => 1000]);
+
+        $views = LineItemView::listFromCreditItems($this->createOrder(CartPrice::TAX_STATE_NET, [$credit]));
+
+        static::assertSame('1000', $views[0]->productNumber);
     }
 
     public function testListFromCreditItemsSubtractsTaxPerRowForGrossOrders(): void

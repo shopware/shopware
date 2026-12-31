@@ -821,6 +821,62 @@ class ZugferdDocumentTest extends TestCase
         ];
     }
 
+    #[DataProvider('productNumberProvider')]
+    public function testLineUsesTheProductNumberFromThePayload(mixed $productNumber, string $expectedProductNumber): void
+    {
+        $order = new OrderEntity();
+        $order->setTaxStatus(CartPrice::TAX_STATE_GROSS);
+        $order->setAmountTotal(100.0);
+        $order->setAmountNet(100);
+        $order->setItemRounding(new CashRoundingConfig(2, .01, false));
+        $order->setTotalRounding(new CashRoundingConfig(2, .01, false));
+
+        $product = new ProductEntity();
+        $product->setUniqueIdentifier(Uuid::randomHex());
+        $product->setProductNumber('ZUG-1000-NEW');
+
+        $lineItem = new OrderLineItemEntity();
+        $lineItem->setId(Uuid::randomHex());
+        $lineItem->setLabel('Product ' . $lineItem->getId());
+        $lineItem->setQuantity(1);
+        $lineItem->setPosition(1);
+        $lineItem->setPayload(['productNumber' => $productNumber]);
+        $lineItem->setProduct($product);
+        $lineItem->setPrice(new CalculatedPrice(
+            100.0,
+            100.0,
+            new CalculatedTaxCollection([]),
+            new TaxRuleCollection(),
+        ));
+
+        $document = new ZugferdDocumentMock(ZugferdDocumentBuilder::createNew(ZugferdProfiles::PROFILE_XRECHNUNG_3), true);
+        $document->withProductLineItem($lineItem, '');
+        $document->withPaidAmount(100.0);
+
+        $calculator = new AmountCalculator(
+            new CashRounding(),
+            new PercentageTaxRuleBuilder(),
+            new TaxCalculator()
+        );
+
+        $sellerAssignedId = $document->getDomContent($order, $calculator)
+            ->getElementsByTagName('SellerAssignedID')->item(0);
+
+        static::assertInstanceOf(\DOMElement::class, $sellerAssignedId);
+        static::assertSame($expectedProductNumber, $sellerAssignedId->textContent);
+    }
+
+    /**
+     * @return iterable<string, array{productNumber: mixed, expectedProductNumber: string}>
+     */
+    public static function productNumberProvider(): iterable
+    {
+        yield 'text' => ['productNumber' => 'ZUG-1000', 'expectedProductNumber' => 'ZUG-1000'];
+        yield 'number' => ['productNumber' => 1000, 'expectedProductNumber' => '1000'];
+        yield 'missing number falls back to the product' => ['productNumber' => null, 'expectedProductNumber' => 'ZUG-1000-NEW'];
+        yield 'unusable value falls back to the product' => ['productNumber' => ['ZUG-1000'], 'expectedProductNumber' => 'ZUG-1000-NEW'];
+    }
+
     /**
      * @param array<string, mixed> $payload
      */

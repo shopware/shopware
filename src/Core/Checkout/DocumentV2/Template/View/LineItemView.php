@@ -160,7 +160,7 @@ final readonly class LineItemView
 
         $items[] = new self(
             lineId: $parentPosition . $lineItem->getPosition(),
-            productNumber: $product?->getProductNumber(),
+            productNumber: self::getProductNumber($lineItem),
             ean: $product?->getEan(),
             name: $lineItem->getLabel(),
             quantity: $quantity,
@@ -261,7 +261,7 @@ final readonly class LineItemView
 
         return new self(
             lineId: $lineId,
-            productNumber: $product?->getProductNumber(),
+            productNumber: self::getProductNumber($lineItem),
             ean: $product?->getEan(),
             name: $lineItem->getLabel(),
             quantity: $quantity,
@@ -272,6 +272,13 @@ final readonly class LineItemView
             taxCategory: TaxExemptionView::getTaxCategory($taxExemption, $taxRate),
             taxRate: $taxRate,
         );
+    }
+
+    private static function getProductNumber(OrderLineItemEntity $lineItem): ?string
+    {
+        $productNumber = $lineItem->getPayloadValue('productNumber');
+
+        return \is_scalar($productNumber) ? (string) $productNumber : $lineItem->getProduct()?->getProductNumber();
     }
 
     private static function getUnitCode(OrderLineItemEntity $lineItem): string

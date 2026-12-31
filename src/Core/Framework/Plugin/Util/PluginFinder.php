@@ -57,7 +57,7 @@ class PluginFinder
                 ->getIterator();
 
             foreach ($filesystemPlugins as $filesystemPlugin) {
-                $pluginPath = $filesystemPlugin->getRealPath();
+                $pluginPath = $filesystemPlugin->getPathname();
 
                 try {
                     $package = $this->packageProvider->getPluginComposerPackage($pluginPath, $composerIO);
@@ -77,7 +77,7 @@ class PluginFinder
 
                 $plugins[$pluginName] = (new PluginFromFileSystemStruct())->assign([
                     'baseClass' => $pluginName,
-                    'path' => $filesystemPlugin->getPathname(),
+                    'path' => $pluginPath,
                     'managedByComposer' => false,
                     'composerPackage' => $package,
                 ]);
@@ -97,7 +97,7 @@ class PluginFinder
     {
         return isset($package->getExtra()[self::SHOPWARE_PLUGIN_CLASS_EXTRA_IDENTIFIER])
             && $package->getExtra()[self::SHOPWARE_PLUGIN_CLASS_EXTRA_IDENTIFIER] !== ''
-            && !empty($package->getExtra()['label']);
+            && (bool) ($package->getExtra()['label'] ?? false);
     }
 
     private function getPluginNameFromPackage(CompletePackageInterface $pluginPackage): string

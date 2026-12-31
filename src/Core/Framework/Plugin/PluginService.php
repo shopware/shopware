@@ -20,6 +20,7 @@ use Shopware\Core\Framework\Plugin\Util\VersionSanitizer;
 use Shopware\Core\Framework\ShopwareHttpException;
 use Shopware\Core\System\Language\LanguageCollection;
 use Symfony\Component\Filesystem\Filesystem;
+use Symfony\Component\Filesystem\Path;
 use Symfony\Contracts\Service\ResetInterface;
 
 /**
@@ -69,6 +70,11 @@ class PluginService implements ResetInterface
                     $pluginPath . '/composer.json',
                     ['Neither a PSR-4 nor PSR-0 autoload information is given.']
                 ));
+
+                $currentPluginEntity = $installedPlugins->filterByProperty('baseClass', $baseClass)->first();
+                if ($currentPluginEntity !== null) {
+                    $installedPlugins->remove($currentPluginEntity->getId());
+                }
 
                 continue;
             }
@@ -136,6 +142,8 @@ class PluginService implements ResetInterface
             });
         }
 
+        $this->preserveErroredPlugins($installedPlugins, $errors);
+
         // delete plugins, which are in storage but not in filesystem anymore
         $deletePluginIds = $installedPlugins->getIds();
         if ($deletePluginIds !== []) {
@@ -175,6 +183,49 @@ class PluginService implements ResetInterface
     private function getPlugins(Criteria $criteria, Context $context): PluginCollection
     {
         return $this->pluginRepo->search($criteria, $context)->getEntities();
+    }
+
+    private function preserveErroredPlugins(PluginCollection $installedPlugins, ExceptionCollection $errors): void
+    {
+        if ($installedPlugins->count() === 0 || $errors->count() === 0) {
+            return;
+        }
+
+        $filesystem = new Filesystem();
+        $failedPaths = [];
+        foreach ($errors as $error) {
+            if (!$error instanceof PluginComposerJsonInvalidException) {
+                continue;
+            }
+
+            $composerJsonPath = $error->getParameter('composerJsonPath');
+            if (!\is_string($composerJsonPath) || $composerJsonPath === '') {
+                continue;
+            }
+
+            $pluginDir = \dirname($composerJsonPath);
+            $relativePath = Path::isAbsolute($pluginDir)
+                ? $filesystem->makePathRelative($pluginDir, $this->projectDir)
+                : $pluginDir;
+
+            $failedPaths[$this->normalizePluginPath($relativePath)] = true;
+        }
+
+        if ($failedPaths === []) {
+            return;
+        }
+
+        foreach ($installedPlugins->getElements() as $installedPlugin) {
+            $path = $installedPlugin->getPath();
+            if ($path !== null && isset($failedPaths[$this->normalizePluginPath($path)])) {
+                $installedPlugins->remove($installedPlugin->getId());
+            }
+        }
+    }
+
+    private function normalizePluginPath(string $path): string
+    {
+        return rtrim(Path::canonicalize($path), '/');
     }
 
     private function hasPluginUpdate(string $updateVersion, string $currentVersion): bool

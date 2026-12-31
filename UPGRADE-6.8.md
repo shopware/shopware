@@ -3862,7 +3862,7 @@ Hardcoded CSS language flags in `src/Storefront/Resources/app/storefront/src/scs
 
 ## Storefront analytics report amounts without tax
 
-The analytics events of the Storefront report `value`, `price` and `discount` without tax for all customers.
+The analytics events of the Storefront report `value`, `price`, `discount` and `shipping` without tax for all customers.
 Before, they contained tax for customers with gross prices.
 Reported revenue of shops with gross prices is therefore lower than before the update, so review goals, bidding strategies and reports that compare both periods.
 
@@ -3878,7 +3878,7 @@ If your theme or extension renders the `data-product-information` attribute itse
 
 If your theme overrides the block `layout_head_meta_tags_opengraph` of `page/product-detail/meta.html.twig`, take over the `data-analytics-price` attribute, otherwise the product detail page still reports the gross price.
 If it overrides the block `buy_widget`, pass the prices in `data-product-prices` through `sw_analytics_amount` as well.
-If it overrides the block `component_hidden_line_items_information`, take over the lines that set `gaValue`, `gaDiscounts`, `gaDiscount` and `gaPrice` together.
+If it overrides the block `component_hidden_line_items_information`, take over the lines that set `gaShipping`, `gaValue`, `gaDiscounts`, `gaDiscount` and `gaPrice` together, and render `gaShipping` as `data-shipping`.
 With only `gaValue`, the event `value` contains no tax, but the item prices still contain tax and no discount.
 
 ## Removal of `CheckoutProgressEvent` for Google Analytics

@@ -1861,8 +1861,8 @@ A theme that overrides the outer block `component_hidden_line_items_information`
 
 ### Storefront analytics report amounts without tax with `v6.8.0.0`
 
-With the `v6.8.0.0` feature flag active, all analytics events report `value`, `price` and `discount` without tax, also for customers with gross prices.
-The event parameters `shipping` and `tax` stay the same.
+With the `v6.8.0.0` feature flag active, all analytics events report `value`, `price`, `discount` and `shipping` without tax, also for customers with gross prices.
+The event parameter `tax` stays the same.
 Themes and extensions with their own product markup can prepare with the new Twig function `sw_analytics_amount`, see the [upgrade guide](./UPGRADE-6.8.md#storefront-analytics-report-amounts-without-tax).
 
 ## Hosting & Configuration

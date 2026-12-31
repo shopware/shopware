@@ -1,16 +1,17 @@
 {% block component_hidden_line_items_information %}
     {# only the analytics script reads these, so a sales channel without analytics renders nothing #}
     {% if storefrontAnalytics and storefrontAnalytics.isActive() %}
+        {% set gaShipping = sw_analytics_amount(cart.shippingCosts.totalPrice, cart.shippingCosts, cart.price.taxStatus) %}
         {% if feature('v6.8.0.0') %}
             {# The sum of all line items including promotion discounts, without shipping and tax #}
-            {% set gaValue = cart ? (cart.price.netPrice - sw_analytics_amount(cart.shippingCosts.totalPrice, cart.shippingCosts, cart.price.taxStatus))|round(8) : null %}
+            {% set gaValue = cart ? (cart.price.netPrice - gaShipping)|round(8) : null %}
         {% else %}
             {# @deprecated tag:v6.8.0 - Will be removed, the position price contains tax for customers with gross prices #}
             {% set gaValue = cart.price.positionPrice %}
         {% endif %}
         <div class="d-none hidden-line-items-information"
              data-currency="{{ context.currency.translated.shortName }}"
-             data-shipping="{{ cart.shippingCosts.totalPrice }}"
+             data-shipping="{{ gaShipping }}"
              data-value="{{ gaValue }}"
              data-tax="{{ cart.price.calculatedTaxes.amount }}"
         >

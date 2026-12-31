@@ -436,6 +436,7 @@ export function shopwareAdminJest(options = {}) {
             '^vue-router$': fromNodeModules('vue-router'),
             '^lodash-es$': fromNodeModules('lodash'),
             '^lodash-es/(.*)$': `${fromNodeModules('lodash')}/$1`,
+            '^twig$': fromNodeModules('twig/twig.js'),
             '^vue$': fromNodeModules('vue/dist/vue.cjs.js'),
         }),
     };

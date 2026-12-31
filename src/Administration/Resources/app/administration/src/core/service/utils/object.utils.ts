@@ -1,11 +1,13 @@
-import objectMerge from 'lodash-es/merge';
-import objectMergeWith from 'lodash-es/mergeWith';
-import objectCopy from 'lodash-es/cloneDeep';
-import objectGet from 'lodash-es/get';
-import objectSet from 'lodash-es/set';
-import objectPick from 'lodash-es/pick';
-import objectUnset from 'lodash-es/unset';
-import objectHas from 'lodash-es/has';
+import {
+    cloneDeep as objectCopy,
+    get as objectGet,
+    has as objectHas,
+    merge as objectMerge,
+    mergeWith as objectMergeWith,
+    pick as objectPick,
+    set as objectSet,
+    unset as objectUnset,
+} from 'lodash-es';
 import type from 'src/core/service/utils/types.utils';
 
 /**

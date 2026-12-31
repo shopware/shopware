@@ -23,7 +23,10 @@ class WriteConstraintViolationExceptionTest extends TestCase
     {
         $exception = self::createException();
 
-        static::assertSame('Caught 1 constraint violation errors.', $exception->getMessage());
+        static::assertSame(
+            'Caught 1 constraint violation errors.' . \PHP_EOL . \PHP_EOL . '1. [/0/type] This value should not be blank.',
+            $exception->getMessage()
+        );
         static::assertSame('FRAMEWORK__WRITE_CONSTRAINT_VIOLATION', $exception->getErrorCode());
         static::assertSame(Response::HTTP_BAD_REQUEST, $exception->getStatusCode());
         static::assertCount(1, $exception->getViolations());
@@ -31,6 +34,40 @@ class WriteConstraintViolationExceptionTest extends TestCase
 
         $exception->setPath('/1');
         static::assertSame('/1', $exception->getPath());
+    }
+
+    #[TestDox('message lists every violation with its pointer and is updated when the path changes')]
+    public function testMessageContainsAllViolations(): void
+    {
+        $violations = new ConstraintViolationList([
+            new ConstraintViolation('This value should not be blank.', null, [], null, '/name', ''),
+            new ConstraintViolation('The value "$1 \\1" is not valid.', null, [], null, '/price', '$1 \\1'),
+        ]);
+
+        $exception = new WriteConstraintViolationException($violations, '/0');
+
+        static::assertSame(
+            implode(\PHP_EOL, [
+                'Caught 2 constraint violation errors.',
+                '',
+                '1. [/0/name] This value should not be blank.',
+                '2. [/0/price] The value "$1 \\1" is not valid.',
+            ]),
+            $exception->getMessage()
+        );
+
+        $exception->setPath('/3');
+
+        static::assertStringContainsString('1. [/3/name] This value should not be blank.', $exception->getMessage());
+        static::assertStringNotContainsString('/0/', $exception->getMessage());
+    }
+
+    #[TestDox('message has no violation details when the list is empty')]
+    public function testMessageWithoutViolations(): void
+    {
+        $exception = new WriteConstraintViolationException(new ConstraintViolationList(), '/0');
+
+        static::assertSame('Caught 0 constraint violation errors.', $exception->getMessage());
     }
 
     #[TestDox('toArray exposes message, template, parameters and property path per violation')]

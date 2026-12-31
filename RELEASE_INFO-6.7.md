@@ -48,6 +48,25 @@ Sanitized HTML may contain escaped `&lt;` and `&gt;` again, so don't decode it b
 
 ## Core
 
+### Write constraint violation messages list each violation
+
+The message of `WriteConstraintViolationException` lists every violation with its pointer and message, instead of only the number of violations.
+
+Before:
+
+```text
+Caught 2 constraint violation errors.
+```
+
+After:
+
+```text
+Caught 2 constraint violation errors.
+
+1. [/0/name] This value should not be blank.
+2. [/0/stock] This value should be of type int.
+```
+
 ### MCP write results report the operation of every record
 
 The `shopware-entity-upsert` and `shopware-entity-delete` tools now list each written record with the operation the DAL reports for it: `insert`, `update` or `delete`.

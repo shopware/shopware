@@ -7,6 +7,7 @@ use League\Flysystem\FilesystemOperator;
 use League\Flysystem\UnableToDeleteFile;
 use Psr\Clock\ClockInterface;
 use Shopware\Core\Content\ProductExport\ProductExportEntity;
+use Shopware\Core\Content\ProductExport\ProductExportException;
 use Shopware\Core\Content\ProductExport\Struct\ExportBehavior;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
@@ -77,25 +78,51 @@ class ProductExportFileHandler implements ProductExportFileHandlerInterface
 
     public function finalizePartialProductExport(string $partialFilePath, string $finalFilePath, string $headerContent, string $footerContent): bool
     {
-        $content = $this->fileSystem->read($partialFilePath);
+        $feed = fopen('php://temp', 'w+b');
+        \assert(\is_resource($feed));
 
         try {
-            $this->fileSystem->delete($partialFilePath);
-        } catch (UnableToDeleteFile) {
-            return false;
-        }
+            $partialContent = $this->fileSystem->readStream($partialFilePath);
+            fwrite($feed, $headerContent);
+            stream_copy_to_stream($partialContent, $feed);
+            fwrite($feed, $footerContent);
+            fclose($partialContent);
 
-        $this->replaceFile($finalFilePath, $headerContent . $content . $footerContent);
+            if (ftell($feed) !== \strlen($headerContent) + $this->fileSystem->fileSize($partialFilePath) + \strlen($footerContent)) {
+                throw ProductExportException::incompleteFeed(basename($finalFilePath));
+            }
+
+            try {
+                $this->fileSystem->delete($partialFilePath);
+            } catch (UnableToDeleteFile) {
+                return false;
+            }
+
+            rewind($feed);
+            $this->replaceFile($finalFilePath, $feed);
+        } finally {
+            if (\is_resource($feed)) {
+                fclose($feed);
+            }
+        }
 
         return true;
     }
 
-    private function replaceFile(string $filePath, string $content): void
+    /**
+     * @param string|resource $content
+     */
+    private function replaceFile(string $filePath, $content): void
     {
         $temporaryFilePath = $filePath . '.' . Uuid::randomHex() . '.tmp';
 
         try {
-            $this->fileSystem->write($temporaryFilePath, $content);
+            if (\is_string($content)) {
+                $this->fileSystem->write($temporaryFilePath, $content);
+            } else {
+                $this->fileSystem->writeStream($temporaryFilePath, $content);
+            }
+
             $this->fileSystem->move($temporaryFilePath, $filePath);
         } catch (FilesystemException $exception) {
             try {

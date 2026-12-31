@@ -9,13 +9,20 @@ use Shopware\Core\Framework\MessageQueue\AsyncMessageInterface;
 class ProductExportPartialGeneration implements AsyncMessageInterface
 {
     /**
+     * Has a default value, so messages that were queued before runs had an ID can still be read.
+     */
+    private ?string $runId = null;
+
+    /**
      * @internal
      */
     public function __construct(
         private readonly string $productExportId,
         private readonly string $salesChannelId,
-        private readonly int $offset = 0
+        private readonly int $offset = 0,
+        ?string $runId = null
     ) {
+        $this->runId = $runId;
     }
 
     /**
@@ -34,5 +41,13 @@ class ProductExportPartialGeneration implements AsyncMessageInterface
     public function getSalesChannelId(): string
     {
         return $this->salesChannelId;
+    }
+
+    /**
+     * Null for a fresh run, and for messages that were queued before runs had an ID.
+     */
+    public function getRunId(): ?string
+    {
+        return $this->runId;
     }
 }

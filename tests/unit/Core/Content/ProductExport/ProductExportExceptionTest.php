@@ -127,4 +127,13 @@ class ProductExportExceptionTest extends TestCase
         static::assertSame('Each JSONL line must decode to an object.', $exception->getMessage());
         static::assertSame(['line' => 7], $exception->getParameters());
     }
+
+    public function testIncompleteFeed(): void
+    {
+        $exception = ProductExportException::incompleteFeed('feed.xml');
+
+        static::assertSame(Response::HTTP_INTERNAL_SERVER_ERROR, $exception->getStatusCode());
+        static::assertSame('PRODUCT_EXPORT__INCOMPLETE_FEED', $exception->getErrorCode());
+        static::assertSame('The feed "feed.xml" of the product export is incomplete and was not published.', $exception->getMessage());
+    }
 }

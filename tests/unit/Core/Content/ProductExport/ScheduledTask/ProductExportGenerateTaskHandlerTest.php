@@ -27,7 +27,7 @@ use Symfony\Component\Messenger\Envelope;
 class ProductExportGenerateTaskHandlerTest extends TestCase
 {
     /**
-     * @param array{id: string, sales_channel_id: string, generated_at: ?string, next_generation_at: ?string, interval: int, is_running: bool, updated_at: ?string, created_at: ?string} $productExportRow
+     * @param array{id: string, sales_channel_id: string, generated_at: ?string, next_generation_at: ?string, interval: int, is_running: bool, run_heartbeat_at?: string, updated_at: ?string, created_at: ?string} $productExportRow
      */
     #[DataProvider('shouldBeRunDataProvider')]
     public function testShouldBeRun(array $productExportRow, bool $expectedResult, bool $expectsReset): void
@@ -174,10 +174,22 @@ class ProductExportGenerateTaskHandlerTest extends TestCase
             true,
             true,
         ];
+        yield 'already running without a heartbeat although the export was just saved' => [
+            // Should run because: saving the export does not count as an activity of the run
+            ['run_heartbeat_at' => '-1 hour'] + self::productExportRow(true, null, 10, '-10 seconds'),
+            true,
+            true,
+        ];
+        yield 'already running with a recent heartbeat' => [
+            // Should not run because: the run is still active although the export itself was saved long ago
+            ['run_heartbeat_at' => '-10 seconds'] + self::productExportRow(true, null, 10, '-1 hour'),
+            false,
+            false,
+        ];
     }
 
     /**
-     * @return array{id: string, sales_channel_id: string, generated_at: ?string, next_generation_at: ?string, interval: int, is_running: bool, updated_at: ?string, created_at: ?string}
+     * @return array{id: string, sales_channel_id: string, generated_at: ?string, next_generation_at: ?string, interval: int, is_running: bool, run_heartbeat_at?: string, updated_at: ?string, created_at: ?string}
      */
     private static function productExportRow(bool $isRunning, ?string $generatedAt, int $interval, ?string $updatedAt = null, ?string $nextGenerationAt = null, ?string $createdAt = null): array
     {

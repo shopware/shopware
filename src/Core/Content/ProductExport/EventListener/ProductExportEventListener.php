@@ -13,6 +13,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWriteEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\Command\ChangeSetAware;
+use Shopware\Core\Framework\DataAbstractionLayer\Write\Command\WriteCommand;
 use Shopware\Core\Framework\Log\Package;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 
@@ -44,11 +45,15 @@ class ProductExportEventListener implements EventSubscriberInterface
 
     public function requestChangeSet(EntityWriteEvent $event): void
     {
+        $commands = [];
         foreach ($event->getCommandsForEntity(ProductExportDefinition::ENTITY_NAME) as $command) {
             if ($command instanceof ChangeSetAware) {
                 $command->requestChangeSet();
+                $commands[] = $command;
             }
         }
+
+        $event->addSuccess(fn () => $this->mergeChangeSets($commands));
     }
 
     public function afterWrite(EntityWrittenEvent $event): void
@@ -61,18 +66,17 @@ class ProductExportEventListener implements EventSubscriberInterface
             $primaryKey = $writeResult->getPrimaryKey();
             $primaryKey = \is_array($primaryKey) ? $primaryKey['id'] : $primaryKey;
 
-            $this->productExportRepository->update(
-                [
-                    [
-                        'id' => $primaryKey,
-                        'generatedAt' => null,
-                        'nextGenerationAt' => null,
-                        // Reset stuck runs when a user/admin edits the export
-                        'isRunning' => false,
-                    ],
-                ],
-                $event->getContext()
-            );
+            $update = [
+                'id' => $primaryKey,
+                'generatedAt' => null,
+                'nextGenerationAt' => null,
+            ];
+            if ($this->hasChanges($writeResult)) {
+                // Reset stuck runs when a user/admin edits the export
+                $update['isRunning'] = false;
+            }
+
+            $this->productExportRepository->update([$update], $event->getContext());
 
             $productExport = $this->productExportRepository->search(new Criteria([$primaryKey]), $event->getContext())->getEntities()->first();
             if (!$productExport || $this->keepsFile($writeResult, $productExport)) {
@@ -84,6 +88,37 @@ class ProductExportEventListener implements EventSubscriberInterface
                 $this->fileSystem->delete($filePath);
             }
         }
+    }
+
+    /**
+     * The write result of an export only carries the change set of its last update.
+     *
+     * @param list<WriteCommand&ChangeSetAware> $commands
+     */
+    private function mergeChangeSets(array $commands): void
+    {
+        $changeSets = [];
+        foreach ($commands as $command) {
+            $changeSet = $command->getChangeSet();
+            if ($changeSet === null) {
+                continue;
+            }
+
+            $id = $command->getPrimaryKey()['id'];
+            if (isset($changeSets[$id])) {
+                $changeSet->merge($changeSets[$id]);
+            }
+            $changeSets[$id] = $changeSet;
+        }
+    }
+
+    private function hasChanges(EntityWriteResult $writeResult): bool
+    {
+        $changes = $writeResult->getChangeSet()?->getAfter(null);
+
+        return $writeResult->getOperation() !== EntityWriteResult::OPERATION_UPDATE
+            || !\is_array($changes)
+            || array_diff_key($changes, ['updated_at' => true]) !== [];
     }
 
     private function keepsFile(EntityWriteResult $writeResult, ProductExportEntity $productExport): bool

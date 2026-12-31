@@ -74,6 +74,7 @@ final class ProductExportGenerateTaskHandler extends ScheduledTaskHandler
                     product_export.next_generation_at,
                     product_export.interval,
                     product_export.is_running,
+                    product_export.run_heartbeat_at,
                     product_export.updated_at,
                     product_export.created_at
                 FROM product_export
@@ -109,7 +110,7 @@ final class ProductExportGenerateTaskHandler extends ScheduledTaskHandler
     {
         if ($productExport['is_running']) {
             // If a previous run was aborted unexpectedly, the flag may be stuck.
-            // Consider the run stale if the entity hasn't been updated for a
+            // Consider the run stale if it hasn't sent a heartbeat for a
             // reasonable duration based on the configured interval.
             if ($this->isStale($productExport, $now)) {
                 // Reset the running flag to allow scheduling to continue
@@ -145,8 +146,8 @@ final class ProductExportGenerateTaskHandler extends ScheduledTaskHandler
      */
     private function isStale(array $productExport, \DateTimeImmutable $now): bool
     {
-        // Determine the last activity timestamp: updatedAt when available, otherwise createdAt
-        $lastActivity = $productExport['updated_at'] ?? $productExport['created_at'];
+        // Determine the last activity timestamp: the heartbeat of the run when available, otherwise updatedAt or createdAt
+        $lastActivity = $productExport['run_heartbeat_at'] ?? $productExport['updated_at'] ?? $productExport['created_at'];
         if ($lastActivity === null) {
             return false;
         }

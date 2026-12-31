@@ -129,6 +129,9 @@
                 "feature_toggle": {
                     "$ref": "#/definitions/feature_toggle"
                 },
+                "product_export": {
+                    "$ref": "#/definitions/product_export"
+                },
                 "product_stream": {
                     "$ref": "#/definitions/product_stream"
                 },
@@ -295,6 +298,21 @@
                 }
             },
             "title": "Feature toggle"
+        },
+        "product_export": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+                "read_buffer_size": {
+                    "type": "integer",
+                    "minimum": 1
+                },
+                "work_unit_seconds": {
+                    "type": "integer",
+                    "minimum": 0
+                }
+            },
+            "title": "Product Export"
         },
         "product_stream": {
             "type": "object",

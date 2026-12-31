@@ -28,6 +28,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteContext;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticDefinitionInstanceRegistry;
+use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
 
 /**
@@ -38,7 +39,7 @@ use Symfony\Component\Validator\Validator\ValidatorInterface;
 class ProductExportEventListenerTest extends TestCase
 {
     #[DataProvider('editedExportProvider')]
-    public function testAfterWriteResetsFlagsAndKeepsTheFileOnlyWhileTheSchedulerFeedUrlAndFormatStayTheSame(bool $generateByCronjob, int $interval, string $operation, ?ChangeSet $changeSet, bool $deletesFile): void
+    public function testAfterWriteResetsFlagsAndKeepsTheFileOnlyWhileTheSchedulerFeedUrlAndFormatStayTheSame(bool $generateByCronjob, int $interval, string $operation, ?ChangeSet $changeSet, bool $deletesFile, bool $endsRun = true): void
     {
         $id = Uuid::randomHex();
         $context = Context::createDefaultContext();
@@ -57,7 +58,7 @@ class ProductExportEventListenerTest extends TestCase
         $productExportRepository
             ->expects($this->once())
             ->method('update')
-            ->with(static::callback(static function (array $payload) use ($id): bool {
+            ->with(static::callback(static function (array $payload) use ($id, $endsRun): bool {
                 $first = $payload[0] ?? [];
 
                 return ($first['id'] ?? null) === $id
@@ -65,8 +66,7 @@ class ProductExportEventListenerTest extends TestCase
                     && $first['generatedAt'] === null
                     && \array_key_exists('nextGenerationAt', $first)
                     && $first['nextGenerationAt'] === null
-                    && \array_key_exists('isRunning', $first)
-                    && $first['isRunning'] === false;
+                    && ($endsRun ? ($first['isRunning'] ?? null) === false : !\array_key_exists('isRunning', $first));
             }), $context);
 
         $productExportRepository
@@ -156,6 +156,59 @@ class ProductExportEventListenerTest extends TestCase
         $listener->afterWrite(new EntityWrittenEvent('product_export', [$writeResult], $context));
     }
 
+    /**
+     * @param array<string, mixed> $secondPayload
+     */
+    #[DataProvider('repeatedUpdateProvider')]
+    public function testAfterWriteEndsTheRunWhenAnyUpdateOfTheWriteChangesTheExport(array $secondPayload, bool $endsRun): void
+    {
+        $exportDefinition = new ProductExportDefinition();
+        new StaticDefinitionInstanceRegistry(
+            [$exportDefinition],
+            static::createStub(ValidatorInterface::class),
+            static::createStub(EntityWriteGatewayInterface::class)
+        );
+
+        $id = Uuid::randomHex();
+        $productExportRepository = new StaticEntityRepository([new ProductExportCollection()]);
+
+        $state = ['id' => Uuid::fromHexToBytes($id), 'interval' => '300', 'header_template' => 'header', 'updated_at' => '2026-12-24 00:00:00.000'];
+        $payloads = [$secondPayload, ['interval' => 300, 'updated_at' => '2026-12-25 00:00:00.000']];
+        $commands = array_map(static fn (array $payload): UpdateCommand => new UpdateCommand(
+            $exportDefinition,
+            $payload,
+            ['id' => Uuid::fromHexToBytes($id)],
+            static::createStub(EntityExistence::class),
+            '/0'
+        ), $payloads);
+
+        $listener = new ProductExportEventListener(
+            $productExportRepository,
+            static::createStub(ProductExportFileHandlerInterface::class),
+            static::createStub(FilesystemOperator::class)
+        );
+        $writeEvent = EntityWriteEvent::create(WriteContext::createFromContext(Context::createDefaultContext()), $commands);
+        $listener->requestChangeSet($writeEvent);
+        foreach ($commands as $command) {
+            $command->setChangeSet(new ChangeSet($state, $command->getPayload(), false));
+        }
+        $writeEvent->success();
+
+        $writeResult = new EntityWriteResult($id, [], 'product_export', EntityWriteResult::OPERATION_UPDATE, changeSet: $commands[1]->getChangeSet());
+        $listener->afterWrite(new EntityWrittenEvent('product_export', [$writeResult], Context::createDefaultContext()));
+
+        $update = $productExportRepository->updates[0][0];
+        static::assertNull($update['generatedAt']);
+        static::assertNull($update['nextGenerationAt']);
+        static::assertSame($endsRun, \array_key_exists('isRunning', $update));
+    }
+
+    public static function repeatedUpdateProvider(): \Generator
+    {
+        yield 'unchanged values only' => [['header_template' => 'header'], false];
+        yield 'changed value in an earlier update' => [['header_template' => 'edited'], true];
+    }
+
     public function testRequestsAChangeSetForUpdatedExportsOnly(): void
     {
         $exportDefinition = new ProductExportDefinition();
@@ -204,15 +257,15 @@ class ProductExportEventListenerTest extends TestCase
             'file_format' => ProductExportEntity::FILE_FORMAT_CSV,
         ];
 
-        yield 'edited export without scheduler' => [false, 300, $update, new ChangeSet($current, [], false), true];
-        yield 'edited scheduler export with the interval Live' => [true, 0, $update, new ChangeSet($current, [], false), true];
-        yield 'edited scheduler export' => [true, 300, $update, new ChangeSet($current, [], false), false];
-        yield 'scheduler export saved with unchanged values' => [true, 300, $update, new ChangeSet($current, $current, false), false];
+        yield 'edited export without scheduler' => [false, 300, $update, new ChangeSet($current + ['interval' => '600'], ['interval' => 300], false), true];
+        yield 'edited scheduler export with the interval Live' => [true, 0, $update, new ChangeSet($current + ['interval' => '600'], ['interval' => 300], false), true];
+        yield 'edited scheduler export' => [true, 300, $update, new ChangeSet($current + ['interval' => '600'], ['interval' => 300], false), false];
+        yield 'scheduler export saved with unchanged values' => [true, 300, $update, new ChangeSet($current, $current, false), false, false];
         yield 'renamed scheduler export' => [true, 300, $update, new ChangeSet(['file_name' => 'Previous.csv'] + $current, $current, false), true];
         yield 'scheduler export with a new access key' => [true, 300, $update, new ChangeSet(['access_key' => 'previous-access-key'] + $current, $current, false), true];
         yield 'scheduler export with a new encoding' => [true, 300, $update, new ChangeSet(['encoding' => ProductExportEntity::ENCODING_ISO88591] + $current, $current, false), true];
         yield 'scheduler export with a new file format' => [true, 300, $update, new ChangeSet(['file_format' => ProductExportEntity::FILE_FORMAT_XML] + $current, $current, false), true];
-        yield 'scheduler export with a new access key from another update in the same write' => [true, 300, $update, new ChangeSet(['access_key' => 'previous-access-key'] + $current, [], false), true];
+        yield 'scheduler export with a new access key from another update in the same write' => [true, 300, $update, new ChangeSet(['access_key' => 'previous-access-key'] + $current, [], false), true, false];
         yield 'scheduler export updated without a change set' => [true, 300, $update, null, true];
         yield 'new scheduler export' => [true, 300, EntityWriteResult::OPERATION_INSERT, null, true];
     }

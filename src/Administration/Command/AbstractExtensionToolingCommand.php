@@ -7,6 +7,7 @@ use Shopware\Core\Framework\Log\Package;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputArgument;
 use Symfony\Component\Console\Input\InputInterface;
+use Symfony\Component\Console\Output\ConsoleOutputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Style\SymfonyStyle;
 use Symfony\Component\HttpKernel\KernelInterface;
@@ -116,8 +117,21 @@ abstract class AbstractExtensionToolingCommand extends Command
             $process->setTty(true);
         }
 
-        return $process->run(static function (string $type, string $buffer) use ($output): void {
-            $output->write($buffer);
-        });
+        return $process->run(self::forwardOutput($output));
+    }
+
+    /**
+     * Passes the tooling's output on unformatted, so console markup cannot alter the JSON of `--json`,
+     * and keeps its stderr apart from the stdout a program reads.
+     *
+     * @return \Closure(string, string): void
+     */
+    protected static function forwardOutput(OutputInterface $output): \Closure
+    {
+        $errorOutput = $output instanceof ConsoleOutputInterface ? $output->getErrorOutput() : $output;
+
+        return static function (string $type, string $buffer) use ($output, $errorOutput): void {
+            ($type === Process::ERR ? $errorOutput : $output)->write($buffer, false, OutputInterface::OUTPUT_RAW);
+        };
     }
 }

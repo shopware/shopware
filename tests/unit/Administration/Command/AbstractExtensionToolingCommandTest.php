@@ -11,12 +11,14 @@ use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Tester\CommandTester;
 use Symfony\Component\HttpKernel\KernelInterface;
+use Symfony\Component\Process\Process;
 
 /**
  * @internal
  *
  * The bridge behaviour every tooling command inherits: the missing-dependency
- * guard, argument forwarding, exit-code propagation and app-root resolution.
+ * guard, argument forwarding, exit-code propagation, output forwarding and
+ * app-root resolution.
  * `CheckExtensionsCommand` is only the concrete vehicle — driving a real named
  * subclass is what makes `execute()`/`configure()` coverage attributable.
  * The spawn itself is intercepted through the `runTooling()` seam; the real
@@ -66,6 +68,32 @@ class AbstractExtensionToolingCommandTest extends TestCase
             ],
             $command->spawned['command'],
         );
+    }
+
+    public function testForwardsToolingOutputUnformattedAndItsStderrToTheErrorOutput(): void
+    {
+        $json = '{"message":"<info>\\\\<sw-button>"}';
+        $command = new class($this->kernel(), self::ADMINISTRATION_ROOT, $json) extends CheckExtensionsCommand {
+            public function __construct(KernelInterface $kernel, string $administrationRoot, private readonly string $json)
+            {
+                parent::__construct($kernel, $administrationRoot);
+            }
+
+            protected function runTooling(array $command, string $cwd, array $env, OutputInterface $output): int
+            {
+                $forward = self::forwardOutput($output);
+                $forward(Process::OUT, $this->json);
+                $forward(Process::ERR, 'Unknown option --jsno');
+
+                return Command::INVALID;
+            }
+        };
+
+        $tester = new CommandTester($command);
+        $tester->execute([], ['capture_stderr_separately' => true]);
+
+        static::assertSame($json, $tester->getDisplay());
+        static::assertSame('Unknown option --jsno', $tester->getErrorOutput());
     }
 
     public function testAdministrationRootResolvesToTheBundleResourcesPathByDefault(): void

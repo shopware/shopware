@@ -3,9 +3,12 @@
 namespace Shopware\Tests\Integration\Core\Framework\TestCaseBase;
 
 use Doctrine\DBAL\Connection;
+use PHPUnit\Framework\Attributes\Depends;
 use PHPUnit\Framework\Attributes\DoesNotPerformAssertions;
 use PHPUnit\Framework\ExpectationFailedException;
 use PHPUnit\Framework\TestCase;
+use Shopware\Core\Framework\App\Manifest\Manifest;
+use Shopware\Core\Framework\App\Source\SourceResolver;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\DatabaseTransactionBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelLifecycleManager;
@@ -19,6 +22,10 @@ class DatabaseTransactionBehaviourTest extends TestCase
 {
     use DatabaseTransactionBehaviour;
     use KernelTestBehaviour;
+
+    // two fixtures of an app with the same name and version
+    private const APP_FIXTURE = __DIR__ . '/../App/Manifest/_fixtures/test';
+    private const OTHER_APP_FIXTURE = __DIR__ . '/../App/Lifecycle/_fixtures/paymentMethodWithIcon/test';
 
     private bool $setUpIsInTransaction = false;
 
@@ -67,6 +74,25 @@ class DatabaseTransactionBehaviourTest extends TestCase
     public function testLastTestCaseIsSet(): void
     {
         static::assertSame($this->nameWithDataSet(), static::$lastTestCase);
+    }
+
+    public function testAppDirectoryIsResolved(): void
+    {
+        $manifest = Manifest::createFromXmlFile(self::APP_FIXTURE . '/manifest.xml');
+
+        $filesystem = static::getContainer()->get(SourceResolver::class)->filesystemForManifest($manifest);
+
+        static::assertSame(self::APP_FIXTURE, $filesystem->location);
+    }
+
+    #[Depends('testAppDirectoryIsResolved')]
+    public function testAppDirectoryOfThePreviousTestIsNotKept(): void
+    {
+        $manifest = Manifest::createFromXmlFile(self::OTHER_APP_FIXTURE . '/manifest.xml');
+
+        $filesystem = static::getContainer()->get(SourceResolver::class)->filesystemForManifest($manifest);
+
+        static::assertSame(self::OTHER_APP_FIXTURE, $filesystem->location);
     }
 
     public function testTransactionOpenWithoutClose(): void

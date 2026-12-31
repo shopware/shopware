@@ -25,6 +25,8 @@ class WebhookCacheClearer implements EventSubscriberInterface, ResetInterface
     {
         return [
             AppEvents::APP_WRITTEN_EVENT => 'clearWebhookCache',
+            WebhookDefinition::ENTITY_NAME . '.written' => 'clearWebhookCache',
+            WebhookDefinition::ENTITY_NAME . '.deleted' => 'clearWebhookCache',
         ];
     }
 

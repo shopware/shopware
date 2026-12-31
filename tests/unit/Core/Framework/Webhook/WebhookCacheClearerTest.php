@@ -20,6 +20,8 @@ class WebhookCacheClearerTest extends TestCase
     {
         static::assertSame([
             AppEvents::APP_WRITTEN_EVENT => 'clearWebhookCache',
+            'webhook.written' => 'clearWebhookCache',
+            'webhook.deleted' => 'clearWebhookCache',
         ], WebhookCacheClearer::getSubscribedEvents());
     }
 

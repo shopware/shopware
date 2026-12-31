@@ -276,19 +276,144 @@ class ElasticsearchIndexerTest extends TestCase
         $indexer->updateIds(static::createStub(EntityDefinition::class), ['1', '2']);
     }
 
-    public function testUpdateIndexDoesNotExistsCreatesThem(): void
+    public function testUpdateIdsSendsOneBulkRequestToTheAlias(): void
     {
+        $id = Uuid::randomHex();
+        $productDefinition = $this->registerProductDefinition($id);
+
+        $helper = $this->createMock(ElasticsearchHelper::class);
+        $helper->expects($this->once())->method('allowIndexing')->willReturn(true);
+        $helper->method('getIndexName')->willReturn('sw_product');
+
+        $client = $this->createMock(Client::class);
+        $client->expects($this->never())->method('indices');
+        $client->expects($this->once())
+            ->method('bulk')
+            ->with([
+                'index' => 'sw_product',
+                'body' => [
+                    ['index' => ['_id' => $id]],
+                    ['id' => $id],
+                ],
+                'refresh' => true,
+                'require_alias' => true,
+            ])
+            ->willReturn(['errors' => false, 'items' => []]);
+
+        $connection = $this->createMock(Connection::class);
+        $connection->expects($this->never())->method('executeStatement');
+
+        $indexer = $this->getIndexer(connection: $connection, helper: $helper, client: $client);
+
+        $indexer->updateIds($productDefinition->getEntityDefinition(), [$id]);
+    }
+
+    public function testUpdateIdsCreatesTheIndicesWhenTheAliasIsMissing(): void
+    {
+        $id = Uuid::randomHex();
+        $productDefinition = $this->registerProductDefinition($id);
+
         $indexCreator = $this->createMock(IndexCreator::class);
         $indexCreator
             ->expects($this->once())
             ->method('createIndex');
 
+        $client = $this->createMock(Client::class);
+        $client->expects($this->exactly(2))
+            ->method('bulk')
+            ->with(static::callback(static fn (array $arguments): bool => $arguments['require_alias'] === true))
+            ->willReturnOnConsecutiveCalls(
+                [
+                    'errors' => true,
+                    'items' => [
+                        [
+                            'index' => [
+                                '_id' => $id,
+                                '_index' => 'sw_product',
+                                'status' => 404,
+                                'error' => [
+                                    'type' => 'index_not_found_exception',
+                                    'reason' => 'no such index [sw_product] and [require_alias] request flag is [true] and [sw_product] is not an alias',
+                                ],
+                            ],
+                        ],
+                    ],
+                ],
+                ['errors' => false, 'items' => []],
+            );
+
         $connection = $this->createMock(Connection::class);
         $connection->expects($this->never())->method('insert');
 
-        $indexer = $this->getIndexer(connection: $connection, indexCreator: $indexCreator);
+        $helper = $this->createMock(ElasticsearchHelper::class);
+        $helper->method('allowIndexing')->willReturn(true);
+        $helper->expects($this->never())->method('logAndThrowException');
 
-        $indexer->updateIds(static::createStub(EntityDefinition::class), ['1', '2']);
+        $indexer = $this->getIndexer(connection: $connection, helper: $helper, indexCreator: $indexCreator, client: $client);
+
+        $indexer->updateIds($productDefinition->getEntityDefinition(), [$id]);
+    }
+
+    public function testUpdateIdsSkipsEntitiesWithoutASearchIndex(): void
+    {
+        $helper = $this->createMock(ElasticsearchHelper::class);
+        $helper->method('allowIndexing')->willReturn(true);
+        $helper->expects($this->never())->method('logAndThrowException');
+
+        $connection = $this->createMock(Connection::class);
+        $connection->expects($this->never())->method('executeStatement');
+
+        $indexCreator = $this->createMock(IndexCreator::class);
+        $indexCreator->expects($this->never())->method('createIndex');
+
+        $client = $this->createMock(Client::class);
+        $client->expects($this->never())->method('indices');
+        $client->expects($this->never())->method('bulk');
+
+        $indexer = $this->getIndexer(connection: $connection, helper: $helper, indexCreator: $indexCreator, client: $client);
+
+        $indexer->updateIds($this->createDefinition('unknown')->getEntityDefinition(), [Uuid::randomHex()]);
+    }
+
+    public function testUpdateIdsReportsOtherBulkErrorsWithoutCreatingIndices(): void
+    {
+        $id = Uuid::randomHex();
+        $productDefinition = $this->registerProductDefinition($id);
+
+        $indexCreator = $this->createMock(IndexCreator::class);
+        $indexCreator->expects($this->never())->method('createIndex');
+
+        $this->client->method('bulk')->willReturn([
+            'errors' => true,
+            'items' => [
+                [
+                    'index' => [
+                        '_id' => $id,
+                        '_index' => 'sw_product_1',
+                        'status' => 400,
+                        'error' => [
+                            'type' => 'mapper_parsing_exception',
+                            'reason' => 'failed to parse',
+                        ],
+                    ],
+                ],
+            ],
+        ]);
+
+        $helper = $this->createMock(ElasticsearchHelper::class);
+        $helper->method('allowIndexing')->willReturn(true);
+        $helper->expects($this->once())->method('logAndThrowException')->with(ElasticsearchException::indexingError([
+            [
+                'index' => 'sw_product_1',
+                'id' => $id,
+                'type' => 'mapper_parsing_exception',
+                'reason' => 'failed to parse',
+            ],
+        ]));
+
+        $indexer = $this->getIndexer(helper: $helper, indexCreator: $indexCreator);
+
+        $indexer->updateIds($productDefinition->getEntityDefinition(), [$id]);
     }
 
     public function testHandleESDisabled(): void
@@ -609,6 +734,16 @@ class ElasticsearchIndexerTest extends TestCase
             new NativeClock(),
             true
         );
+    }
+
+    private function registerProductDefinition(string $id): AbstractElasticsearchDefinition
+    {
+        $productDefinition = $this->createDefinition('product');
+        $productDefinition->method('fetch')->willReturn([$id => ['id' => $id]]);
+
+        $this->registry = new ElasticsearchRegistry([$productDefinition]);
+
+        return $productDefinition;
     }
 
     /**

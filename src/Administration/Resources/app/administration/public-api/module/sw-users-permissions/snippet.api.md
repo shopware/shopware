@@ -58,13 +58,39 @@ keys
   sw-users-permissions.roles.detail.role
   sw-users-permissions.roles.detailed-additional-permissions.title
   sw-users-permissions.roles.detailed-grid.coveredByGeneralMessage
+  sw-users-permissions.roles.detailed-grid.grantedVia  {sources}
   sw-users-permissions.roles.general.cardLabel
   sw-users-permissions.roles.general.labelCreateNewRole
   sw-users-permissions.roles.grid.disabledCheckboxMessage
+  sw-users-permissions.roles.grid.includedAccessHint
+  sw-users-permissions.roles.grid.includedAccessPreviewTooltip  {count, role}  plural/2
+  sw-users-permissions.roles.grid.includedAccessTooltip  {count}  plural/2
+  sw-users-permissions.roles.grid.reviewIncludedAccess  {count}  plural/2
+  sw-users-permissions.roles.grid.roleModalDescription
+  sw-users-permissions.roles.grid.roleModalSubtitle  {count}  plural/2
+  sw-users-permissions.roles.grid.roleModalTitle
+  sw-users-permissions.roles.grid.rowModalDescription  {area}
+  sw-users-permissions.roles.grid.rowModalSubtitlePreview  {role}
+  sw-users-permissions.roles.grid.rowModalSubtitleSelected  {roles}
+  sw-users-permissions.roles.grid.rowModalTitle  {area}
   sw-users-permissions.roles.grid.title
   sw-users-permissions.roles.grid.tooltipEntityAll  {entity, roles}
   sw-users-permissions.roles.grid.tooltipParentAll  {parent, roles}
   sw-users-permissions.roles.grid.tooltipParentRole  {parent, role}
+  sw-users-permissions.roles.included-access.columnAccess
+  sw-users-permissions.roles.included-access.columnArea
+  sw-users-permissions.roles.included-access.fullAccess
+  sw-users-permissions.roles.included-access.grantedBy  {count}  plural/2
+  sw-users-permissions.roles.included-access.operations.create
+  sw-users-permissions.roles.included-access.operations.delete
+  sw-users-permissions.roles.included-access.operations.read
+  sw-users-permissions.roles.included-access.operations.update
+  sw-users-permissions.roles.included-access.sharedData
+  sw-users-permissions.roles.included-access.sharedDataDescription
+  sw-users-permissions.roles.included-access.sourceEntry  {area, role}
+  sw-users-permissions.roles.included-access.tiers.personal
+  sw-users-permissions.roles.included-access.tiers.read
+  sw-users-permissions.roles.included-access.tiers.write
   sw-users-permissions.roles.mcpHint.linkText
   sw-users-permissions.roles.mcpHint.text  {count}
   sw-users-permissions.roles.mcpModal.description

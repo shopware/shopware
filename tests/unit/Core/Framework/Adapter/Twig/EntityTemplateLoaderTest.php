@@ -235,4 +235,52 @@ class EntityTemplateLoaderTest extends TestCase
 
         static::assertFalse($loader->exists('@TestApp/storefront/page/index.html.twig'));
     }
+
+    public function testRepeatedMissingLookupsOnlyQueryDatabaseOnce(): void
+    {
+        $queries = 0;
+        $connection = static::createStub(Connection::class);
+        $connection->method('fetchAllAssociative')->willReturnCallback(static function () use (&$queries): array {
+            ++$queries;
+
+            return [];
+        });
+
+        $loader = new EntityTemplateLoader($connection, 'prod');
+
+        static::assertFalse($loader->exists('@Storefront/storefront/base.html.twig'));
+        static::assertFalse($loader->exists('@Storefront/storefront/utilities/icon.html.twig'));
+        static::assertFalse($loader->exists('plain.html.twig'));
+        static::assertSame(1, $queries);
+    }
+
+    public function testSamePathAcrossMultipleAppNamespacesIsIsolated(): void
+    {
+        $connection = static::createStub(Connection::class);
+        $connection->method('fetchAllAssociative')->willReturn([
+            [
+                'path' => 'storefront/base.html.twig',
+                'template' => '<div>AppA</div>',
+                'hash' => 'hash-a',
+                'updatedAt' => null,
+                'namespace' => 'AppA',
+            ],
+            [
+                'path' => 'storefront/base.html.twig',
+                'template' => '<div>AppB</div>',
+                'hash' => 'hash-b',
+                'updatedAt' => null,
+                'namespace' => 'AppB',
+            ],
+        ]);
+
+        $loader = new EntityTemplateLoader($connection, 'prod');
+
+        static::assertTrue($loader->exists('@AppA/storefront/base.html.twig'));
+        static::assertSame('<div>AppA</div>', $loader->getSourceContext('@AppA/storefront/base.html.twig')->getCode());
+        static::assertTrue($loader->exists('@AppB/storefront/base.html.twig'));
+        static::assertSame('<div>AppB</div>', $loader->getSourceContext('@AppB/storefront/base.html.twig')->getCode());
+        static::assertFalse($loader->exists('@AppC/storefront/base.html.twig'));
+        static::assertFalse($loader->exists('storefront/base.html.twig'));
+    }
 }

@@ -6,6 +6,7 @@ namespace Shopware\Tests\Integration\Core\Framework\App\Cookie;
 
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Cookie\Event\CookieGroupCollectEvent;
+use Shopware\Core\Content\Cookie\Service\CookieDefinitionMerger;
 use Shopware\Core\Content\Cookie\Service\CookieProvider;
 use Shopware\Core\Content\Cookie\Struct\CookieEntry;
 use Shopware\Core\Content\Cookie\Struct\CookieEntryCollection;
@@ -15,6 +16,7 @@ use Shopware\Core\Framework\App\Cookie\AppCookieCollectListener;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\DatabaseTransactionBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
+use Shopware\Core\System\SystemConfig\SystemConfigService;
 use Shopware\Core\Test\AppSystemTestBehaviour;
 use Shopware\Core\Test\Generator;
 use Symfony\Component\HttpFoundation\Request;
@@ -33,7 +35,10 @@ class CookieGroupCollectListenerTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->listener = new AppCookieCollectListener(static::getContainer()->get('app.repository'));
+        $this->listener = new AppCookieCollectListener(
+            static::getContainer()->get('app.repository'),
+            new CookieDefinitionMerger(static::getContainer()->get(SystemConfigService::class)),
+        );
     }
 
     public function testSingleCookie(): void
@@ -173,6 +178,26 @@ class CookieGroupCollectListenerTest extends TestCase
         static::assertNotNull($secondAppCookie);
         static::assertSame('swag-app-foobar', $secondAppCookie->cookie);
         static::assertSame('other.app.foobar', $secondAppCookie->name);
+    }
+
+    public function testCookieInCoreGroupFollowsTheConfigOfTheApp(): void
+    {
+        $this->loadAppsFromDir(__DIR__ . '/_fixtures/conditionalCookie');
+
+        $event = new CookieGroupCollectEvent(
+            new CookieGroupCollection(),
+            new Request(),
+            Generator::generateSalesChannelContext()
+        );
+
+        $this->listener->__invoke($event);
+        static::assertCount(0, $event->cookieGroupCollection, 'The cookie must be left out while its config is not set');
+
+        static::getContainer()->get(SystemConfigService::class)->set('SwagApp.config.trackingEnabled', true);
+
+        $this->listener->__invoke($event);
+        $entries = $event->cookieGroupCollection->get(CookieProvider::SNIPPET_NAME_COOKIE_GROUP_STATISTICAL)?->getEntries();
+        static::assertSame(['swag-tracking'], $entries?->getKeys());
     }
 
     public function testItIgnoresDeactivatedApps(): void

@@ -2,6 +2,8 @@
 
 namespace Shopware\Core\Framework\App\Manifest\Xml\Cookie;
 
+use Shopware\Core\Content\Cookie\Service\CookieDefinitionMerger;
+use Shopware\Core\Framework\App\Exception\AppXmlParsingException;
 use Shopware\Core\Framework\App\Manifest\Xml\XmlElement;
 use Shopware\Core\Framework\Log\Package;
 
@@ -17,6 +19,8 @@ class Cookies extends XmlElement
     private const VALUE_TAG = 'value';
     private const EXPIRATION_TAG = 'expiration';
     private const ENTRIES_TAG = 'entries';
+    private const GROUP_ATTRIBUTE = 'group';
+    private const CONDITION_ATTRIBUTES = ['when-config', 'when-not-empty'];
 
     /**
      * @var list<array<string, mixed>>
@@ -67,6 +71,24 @@ class Cookies extends XmlElement
             if ($child->tagName === self::ENTRIES_TAG) {
                 $cookie[self::ENTRIES_TAG] = self::parse($child)['cookies'];
             }
+        }
+
+        foreach (self::CONDITION_ATTRIBUTES as $condition) {
+            if ($element->hasAttribute($condition)) {
+                $cookie[self::kebabCaseToSnakeCase($condition)] = $element->getAttribute($condition);
+            }
+        }
+
+        if ($element->hasAttribute(self::GROUP_ATTRIBUTE)) {
+            // the XSD cannot require the element without breaking existing manifests
+            if (trim($cookie[self::COOKIE_TAG] ?? '') === '') {
+                throw AppXmlParsingException::cannotParseContent('A cookie with the attribute "group" needs a "cookie" element with its name.');
+            }
+
+            $cookie = [
+                'snippet_name' => CookieDefinitionMerger::CORE_GROUPS[$element->getAttribute(self::GROUP_ATTRIBUTE)],
+                self::ENTRIES_TAG => [$cookie],
+            ];
         }
 
         $values[] = $cookie;

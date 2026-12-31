@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" elementFormDefault="qualified">
+    <xs:element name="cookies">
+        <xs:complexType>
+            <xs:choice minOccurs="0" maxOccurs="unbounded">
+                <xs:element name="cookie" type="root-cookie"/>
+                <xs:element name="group" type="cookie-group"/>
+            </xs:choice>
+        </xs:complexType>
+    </xs:element>
+    <xs:complexType name="cookie">
+        <xs:all>
+            <xs:element name="snippet-name" type="non-empty-string"/>
+            <xs:element name="snippet-description" type="xs:string" minOccurs="0"/>
+            <xs:element name="cookie" type="non-empty-string"/>
+            <xs:element name="value" type="xs:string" minOccurs="0"/>
+            <xs:element name="expiration" type="xs:int" minOccurs="0">
+                <xs:annotation>
+                    <xs:documentation xml:lang="en">
+                        Lifetime of the cookie in days.
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+        </xs:all>
+        <xs:attributeGroup ref="conditions"/>
+    </xs:complexType>
+    <xs:complexType name="root-cookie">
+        <xs:complexContent>
+            <xs:extension base="cookie">
+                <xs:attribute name="group" type="core-group">
+                    <xs:annotation>
+                        <xs:documentation xml:lang="en">
+                            Adds the cookie to one of the cookie groups provided by Shopware.
+                            Without this attribute the cookie is listed on its own, next to the groups.
+                        </xs:documentation>
+                    </xs:annotation>
+                </xs:attribute>
+            </xs:extension>
+        </xs:complexContent>
+    </xs:complexType>
+    <xs:complexType name="cookie-group">
+        <xs:all>
+            <xs:element name="snippet-name" type="non-empty-string"/>
+            <xs:element name="snippet-description" type="xs:string" minOccurs="0"/>
+            <xs:element name="entries" type="cookie-entries"/>
+        </xs:all>
+        <xs:attributeGroup ref="conditions"/>
+    </xs:complexType>
+    <xs:complexType name="cookie-entries">
+        <xs:sequence>
+            <xs:element name="cookie" type="cookie" maxOccurs="unbounded"/>
+        </xs:sequence>
+    </xs:complexType>
+    <xs:attributeGroup name="conditions">
+        <xs:attribute name="when-config" type="config-key">
+            <xs:annotation>
+                <xs:documentation xml:lang="en">
+                    Only register if this system config value is truthy in the current sales channel, e.g. "MyPlugin.config.ga4Enabled".
+                    Combined with "when-not-empty", both conditions have to match.
+                </xs:documentation>
+            </xs:annotation>
+        </xs:attribute>
+        <xs:attribute name="when-not-empty" type="config-key">
+            <xs:annotation>
+                <xs:documentation xml:lang="en">
+                    Only register if this system config value is set in the current sales channel, e.g. "MyPlugin.config.trackingId".
+                    Missing values, blank strings and empty lists count as empty.
+                </xs:documentation>
+            </xs:annotation>
+        </xs:attribute>
+    </xs:attributeGroup>
+    <xs:simpleType name="core-group">
+        <xs:restriction base="xs:string">
+            <xs:enumeration value="required"/>
+            <xs:enumeration value="statistical"/>
+            <xs:enumeration value="comfort"/>
+            <xs:enumeration value="marketing"/>
+        </xs:restriction>
+    </xs:simpleType>
+    <xs:simpleType name="config-key">
+        <xs:restriction base="xs:string">
+            <xs:pattern value="[^\s.]+(\.[^\s.]+)+"/>
+        </xs:restriction>
+    </xs:simpleType>
+    <xs:simpleType name="non-empty-string">
+        <xs:restriction base="xs:string">
+            <xs:pattern value="\s*\S[\s\S]*"/>
+        </xs:restriction>
+    </xs:simpleType>
+</xs:schema>

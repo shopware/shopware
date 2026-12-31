@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<cookies xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/shopware/shopware/trunk/src/Core/Content/Cookie/Schema/cookies-1.0.xsd">
+    <cookie group="marketing">
+        <snippet-name>myPlugin.cookie</snippet-name>
+        <cookie>my-cookie</cookie>
+        <value>100%value%</value>
+    </cookie>
+</cookies>

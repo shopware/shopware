@@ -1121,6 +1121,15 @@ The optional query parameter `ignoreVisibility` lists the products of every sale
 Before, these requests failed with HTTP 500.
 Send the final URL of the file, because redirects are not followed.
 
+### Clear the whole wishlist through the Store API
+
+`DELETE /store-api/customer/wishlist/items` removes all products from the wishlist of the logged-in customer in the current sales channel and returns HTTP 204.
+This includes products that `GET /store-api/customer/wishlist` does not return, for example hidden clearance products.
+The request also succeeds when the wishlist is empty or does not exist yet.
+
+Clearing dispatches a `WishlistProductRemovedEvent` for every removed product.
+Extensions that already listen to `WishlistProductRemovedEvent` need no change.
+
 ## App System
 
 ### Send mails from custom flow events triggered through the API

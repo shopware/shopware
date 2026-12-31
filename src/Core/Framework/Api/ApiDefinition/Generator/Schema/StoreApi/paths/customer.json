@@ -131,6 +131,35 @@
                 ]
             }
         },
+        "/customer/wishlist/items": {
+            "delete": {
+                "tags": [
+                    "Wishlist"
+                ],
+                "summary": "Clear a wishlist",
+                "description": "Removes all products from the customer's wishlist in the current sales channel, including products that are currently not available there. The request also succeeds if the wishlist is already empty or does not exist yet.\n\n    **Important constraints**\n\n    * Anonymous (not logged-in) customers can not have wishlists.\n    * The wishlist feature has to be activated.",
+                "operationId": "clearCustomerWishlist",
+                "responses": {
+                    "204": {
+                        "description": "Returns a no content response indicating that the wishlist is empty."
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/401",
+                        "description": "The `sw-access-key` header is missing."
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/403",
+                        "description": "No customer is logged in, the logged in customer is a guest, or the wishlist feature is disabled for this sales channel."
+                    }
+                },
+                "security": [
+                    {
+                        "ApiKey": [],
+                        "ContextToken": []
+                    }
+                ]
+            }
+        },
         "/customer/wishlist/merge": {
             "post": {
                 "tags": [

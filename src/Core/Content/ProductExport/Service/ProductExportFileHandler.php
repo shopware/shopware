@@ -7,6 +7,7 @@ use League\Flysystem\FilesystemOperator;
 use League\Flysystem\UnableToDeleteFile;
 use Psr\Clock\ClockInterface;
 use Shopware\Core\Content\ProductExport\ProductExportEntity;
+use Shopware\Core\Content\ProductExport\ProductExportException;
 use Shopware\Core\Content\ProductExport\Struct\ExportBehavior;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
@@ -47,15 +48,24 @@ class ProductExportFileHandler implements ProductExportFileHandlerInterface
             return true;
         }
 
-        $existingContent = '';
-        if ($this->fileSystem->fileExists($filePath)) {
-            $existingContent = $this->fileSystem->read($filePath);
+        if (!$this->fileSystem->fileExists($filePath)) {
+            $this->fileSystem->write($filePath, $content);
+
+            return true;
         }
 
-        $this->fileSystem->write(
-            $filePath,
-            $existingContent . $content
-        );
+        // The existing content is copied through a temporary stream instead of being read into
+        // memory, so appending a batch costs one batch of memory however large the export is.
+        $buffer = $this->openBuffer();
+
+        try {
+            $this->copyFileInto($filePath, $buffer);
+            $this->writeToBuffer($content, $buffer);
+            $this->rewindBuffer($buffer);
+            $this->fileSystem->writeStream($filePath, $buffer);
+        } finally {
+            fclose($buffer);
+        }
 
         return true;
     }
@@ -77,25 +87,41 @@ class ProductExportFileHandler implements ProductExportFileHandlerInterface
 
     public function finalizePartialProductExport(string $partialFilePath, string $finalFilePath, string $headerContent, string $footerContent): bool
     {
-        $content = $this->fileSystem->read($partialFilePath);
+        $buffer = $this->openBuffer();
 
         try {
-            $this->fileSystem->delete($partialFilePath);
-        } catch (UnableToDeleteFile) {
-            return false;
-        }
+            $this->writeToBuffer($headerContent, $buffer);
+            $this->copyFileInto($partialFilePath, $buffer);
+            $this->writeToBuffer($footerContent, $buffer);
+            $this->rewindBuffer($buffer);
 
-        $this->replaceFile($finalFilePath, $headerContent . $content . $footerContent);
+            try {
+                $this->fileSystem->delete($partialFilePath);
+            } catch (UnableToDeleteFile) {
+                return false;
+            }
+
+            $this->replaceFile($finalFilePath, $buffer);
+        } finally {
+            fclose($buffer);
+        }
 
         return true;
     }
 
-    private function replaceFile(string $filePath, string $content): void
+    /**
+     * @param string|resource $content
+     */
+    private function replaceFile(string $filePath, $content): void
     {
         $temporaryFilePath = $filePath . '.' . Uuid::randomHex() . '.tmp';
 
         try {
-            $this->fileSystem->write($temporaryFilePath, $content);
+            if (\is_string($content)) {
+                $this->fileSystem->write($temporaryFilePath, $content);
+            } else {
+                $this->fileSystem->writeStream($temporaryFilePath, $content);
+            }
             $this->fileSystem->move($temporaryFilePath, $filePath);
         } catch (FilesystemException $exception) {
             try {
@@ -104,6 +130,62 @@ class ProductExportFileHandler implements ProductExportFileHandlerInterface
             }
 
             throw $exception;
+        }
+    }
+
+    /**
+     * php://temp moves to disk beyond 2MB, so a buffered export does not stay in memory.
+     *
+     * @return resource
+     */
+    private function openBuffer()
+    {
+        $buffer = fopen('php://temp', 'r+b');
+
+        if ($buffer === false) {
+            throw ProductExportException::temporaryStreamFailed('open a temporary stream');
+        }
+
+        return $buffer;
+    }
+
+    /**
+     * @param resource $buffer
+     */
+    private function copyFileInto(string $filePath, $buffer): void
+    {
+        $source = $this->fileSystem->readStream($filePath);
+
+        try {
+            if (stream_copy_to_stream($source, $buffer) === false) {
+                throw ProductExportException::temporaryStreamFailed(\sprintf('copy "%s" into the temporary stream', $filePath));
+            }
+        } finally {
+            if (\is_resource($source)) {
+                fclose($source);
+            }
+        }
+    }
+
+    /**
+     * @param resource $buffer
+     */
+    private function writeToBuffer(string $content, $buffer): void
+    {
+        $written = fwrite($buffer, $content);
+
+        if ($written === false || $written !== \strlen($content)) {
+            throw ProductExportException::temporaryStreamFailed('write the export content to the temporary stream');
+        }
+    }
+
+    /**
+     * @param resource $buffer
+     */
+    private function rewindBuffer($buffer): void
+    {
+        if (!rewind($buffer)) {
+            throw ProductExportException::temporaryStreamFailed('rewind the temporary stream');
         }
     }
 

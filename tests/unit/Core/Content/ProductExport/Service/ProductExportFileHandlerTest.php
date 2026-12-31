@@ -160,6 +160,27 @@ class ProductExportFileHandlerTest extends TestCase
         }
     }
 
+    public function testAppendAddsTheBatchAfterTheExistingContent(): void
+    {
+        $fileSystem = new Filesystem(new InMemoryFilesystemAdapter());
+        $fileSystem->write('export/feed.xml.partial', '<item>1</item>');
+
+        $handler = new ProductExportFileHandler($fileSystem, 'export', new FrozenClock());
+        $handler->writeProductExportContent('<item>2</item>', 'export/feed.xml.partial', true);
+
+        static::assertSame('<item>1</item><item>2</item>', $fileSystem->read('export/feed.xml.partial'));
+    }
+
+    public function testAppendToAMissingFileCreatesIt(): void
+    {
+        $fileSystem = new Filesystem(new InMemoryFilesystemAdapter());
+
+        $handler = new ProductExportFileHandler($fileSystem, 'export', new FrozenClock());
+        $handler->writeProductExportContent('<item>1</item>', 'export/feed.xml.partial', true);
+
+        static::assertSame('<item>1</item>', $fileSystem->read('export/feed.xml.partial'));
+    }
+
     /**
      * @return list<string>
      */
@@ -297,6 +318,9 @@ class FeedWatchingFilesystem implements FilesystemOperator
     public function writeStream(string $location, $contents, array $config = []): void
     {
         $this->inner->writeStream($location, $contents, $config);
+        if ($this->failOn === 'write') {
+            throw UnableToWriteFile::atLocation($location, 'simulated failure');
+        }
         $this->check('writeStream ' . $location);
     }
 

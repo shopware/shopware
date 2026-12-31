@@ -22,6 +22,7 @@ use Shopware\Core\Framework\Mcp\McpServerInstructions;
 use Shopware\Core\Framework\Mcp\McpToolsetRegistry;
 use Shopware\Core\Framework\Mcp\Notification\McpListChangedNotificationSet;
 use Shopware\Core\Framework\Mcp\Notification\McpListChangedNotifier;
+use Shopware\Core\Framework\Mcp\RateLimit\McpListenStreamLimiter;
 use Shopware\Core\Framework\Mcp\RateLimit\McpRateLimiter;
 use Shopware\Core\Framework\Mcp\Session\McpSessionIdValidator;
 use Shopware\Core\Framework\Mcp\Session\McpSessionPrincipalBinding;
@@ -74,6 +75,7 @@ class McpServerController
         private readonly McpAllowlistFilter $allowlistFilter = new McpAllowlistFilter(),
         private readonly ?McpListChangedNotifier $listChangedNotifier = null,
         private readonly ?McpSessionPrincipalBinding $sessionBinding = null,
+        private readonly ?McpListenStreamLimiter $listenStreamLimiter = null,
     ) {
     }
 
@@ -120,7 +122,18 @@ class McpServerController
             }
         }
 
-        $psrResponse = $this->server->run($this->transportFactory->createTransport($request));
+        $server = $this->server;
+        if ($this->listenStreamLimiter === null) {
+            return $this->run($server, $request);
+        }
+
+        // Before the stream opens, so a listen stream over the per-principal cap holds no worker.
+        return $this->listenStreamLimiter->limit($request, fn (): Response => $this->run($server, $request));
+    }
+
+    private function run(Server $server, Request $request): Response
+    {
+        $psrResponse = $server->run($this->transportFactory->createTransport($request));
         $this->bindNewSession($request, $psrResponse);
         $this->syncListVersions($request, $psrResponse);
         $this->flushPendingToolsListChanged($request);

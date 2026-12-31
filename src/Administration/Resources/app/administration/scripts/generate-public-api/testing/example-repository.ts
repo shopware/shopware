@@ -69,19 +69,9 @@ export interface ExampleRepository {
 export function createExampleRepository(): ExampleRepository {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'public-api-example-repository-'));
     const git = (...args: string[]): string =>
-        execFileSync(
-            'git',
-            [
-                '-C',
-                root,
-                '-c',
-                'user.name=Test',
-                '-c',
-                'user.email=test@example.com',
-                ...args,
-            ],
-            { encoding: 'utf8' },
-        ).trim();
+        execFileSync('git', ['-C', root, '-c', 'user.name=Test', '-c', 'user.email=test@example.com', ...args], {
+            encoding: 'utf8',
+        }).trim();
     const commit = (subject: string, files: Record<string, string>): string => {
         Object.entries(files).forEach(([file, content]) => {
             fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });

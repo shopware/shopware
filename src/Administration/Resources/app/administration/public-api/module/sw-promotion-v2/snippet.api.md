@@ -151,6 +151,7 @@ keys
   sw-promotion-v2.detail.discounts.wizard.shipping-discount.titleTriggerSelection
   sw-promotion-v2.detail.header.titleCreate
   sw-promotion-v2.detail.header.titleEdit
+  sw-promotion-v2.detail.messagePromotionNotFound
   sw-promotion-v2.detail.shipping-discount-trigger.description
   sw-promotion-v2.detail.shipping-discount-trigger.labelUseTrigger
   sw-promotion-v2.detail.shipping-discount-trigger.modalTitle

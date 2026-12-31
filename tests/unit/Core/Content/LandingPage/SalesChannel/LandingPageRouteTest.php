@@ -2,7 +2,6 @@
 
 namespace Shopware\Tests\Unit\Core\Content\LandingPage\SalesChannel;
 
-use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\MockObject\MockObject;
@@ -25,6 +24,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\EntitySearchResult;
 use Shopware\Core\Framework\Extensions\ExtensionDispatcher;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
+use Shopware\Core\System\Language\LanguageLoaderInterface;
 use Shopware\Core\System\SalesChannel\Entity\SalesChannelRepository;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticSalesChannelRepository;
@@ -112,7 +112,7 @@ class LandingPageRouteTest extends TestCase
         $route = new LandingPageRoute(
             $repository,
             $this->cmsPageLoader,
-            new EntityCmsSlotConfigInheritanceBuilder(static::createStub(Connection::class)),
+            new EntityCmsSlotConfigInheritanceBuilder(static::createStub(LanguageLoaderInterface::class)),
             static::createStub(LandingPageDefinition::class),
             static::createStub(CacheTagCollector::class),
             new ExtensionDispatcher(new EventDispatcher())
@@ -159,7 +159,7 @@ class LandingPageRouteTest extends TestCase
         return new LandingPageRoute(
             $repository,
             $this->cmsPageLoader,
-            new EntityCmsSlotConfigInheritanceBuilder(static::createStub(Connection::class)),
+            new EntityCmsSlotConfigInheritanceBuilder(static::createStub(LanguageLoaderInterface::class)),
             static::createStub(LandingPageDefinition::class),
             static::createStub(CacheTagCollector::class),
             new ExtensionDispatcher(new EventDispatcher())

@@ -91,4 +91,46 @@ class SystemConfigReadToolTest extends TestCase
         static::assertSame('core', $output->data['domain']);
         static::assertCount(1, $output->data['values']);
     }
+
+    public function testReadSingleKeyWithoutValuePointsToEntityFields(): void
+    {
+        $configService = static::createStub(SystemConfigService::class);
+        $configService->method('get')->willReturn(null);
+
+        $tool = new SystemConfigReadTool($configService);
+        $output = ($tool)('core.basicInformation.maintenance');
+
+        static::assertFalse($output->isError());
+        static::assertNull($output->data['value']);
+        static::assertNotNull($output->summary);
+        static::assertStringContainsString('"core.basicInformation.maintenance"', $output->summary);
+        static::assertStringContainsString('shopware-entity-schema', $output->summary);
+    }
+
+    public function testReadEmptyDomainPointsToEntityFields(): void
+    {
+        $configService = static::createStub(SystemConfigService::class);
+        $configService->method('getDomain')->willReturn([]);
+
+        $tool = new SystemConfigReadTool($configService);
+        $output = ($tool)('core.maintenance');
+
+        static::assertFalse($output->isError());
+        static::assertSame([], $output->data['values']);
+        static::assertNotNull($output->summary);
+        static::assertStringContainsString('"core.maintenance"', $output->summary);
+        static::assertStringContainsString('shopware-entity-schema', $output->summary);
+    }
+
+    public function testFoundValueHasNoHint(): void
+    {
+        $configService = static::createStub(SystemConfigService::class);
+        $configService->method('get')->willReturn(false);
+        $configService->method('getDomain')->willReturn(['core.listing.defaultSorting' => 'name-asc']);
+
+        $tool = new SystemConfigReadTool($configService);
+
+        static::assertNull(($tool)('core.cart.showDeliveryTime')->summary);
+        static::assertNull(($tool)('core.listing')->summary);
+    }
 }

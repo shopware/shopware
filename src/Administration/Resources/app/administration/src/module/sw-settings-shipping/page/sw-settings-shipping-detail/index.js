@@ -13,12 +13,7 @@ const { warn } = Shopware.Utils.debug;
 export default {
     template,
 
-    inject: [
-        'ruleConditionDataProviderService',
-        'repositoryFactory',
-        'acl',
-        'customFieldDataProviderService',
-    ],
+    inject: ['ruleConditionDataProviderService', 'repositoryFactory', 'acl', 'customFieldDataProviderService'],
 
     mixins: [Mixin.getByName('notification'), Mixin.getByName('placeholder')],
 
@@ -66,12 +61,7 @@ export default {
             return Shopware.Store.get('swShippingDetail').restrictedRuleIds;
         },
 
-        ...mapPropertyErrors('shippingMethod', [
-            'name',
-            'technicalName',
-            'deliveryTimeId',
-            'availabilityRuleId',
-        ]),
+        ...mapPropertyErrors('shippingMethod', ['name', 'technicalName', 'deliveryTimeId', 'availabilityRuleId']),
 
         identifier() {
             return this.placeholder(this.shippingMethod, 'name');

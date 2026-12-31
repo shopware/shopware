@@ -168,27 +168,17 @@ const UNIT_KINDS: Record<string, UnitKind> = {
     'block-contract': {
         ...NO_PARTS,
         owner: 'component',
-        contractMembers: [
-            'blocks',
-            BLOCK_CONTEXT.contractMember,
-            'crossings',
-        ],
+        contractMembers: ['blocks', BLOCK_CONTEXT.contractMember, 'crossings'],
     },
     'block-structure': {
         ...NO_PARTS,
         owner: 'component',
-        reportSections: [
-            BLOCK_CONTEXT.reportSection,
-            'crossings',
-        ],
+        reportSections: [BLOCK_CONTEXT.reportSection, 'crossings'],
     },
     'block-findings': {
         ...NO_PARTS,
         owner: 'component',
-        elementKinds: [
-            'block',
-            'crossing',
-        ],
+        elementKinds: ['block', 'crossing'],
     },
     'component-members': {
         ...NO_PARTS,
@@ -209,119 +199,63 @@ const UNIT_KINDS: Record<string, UnitKind> = {
     'member-contract': {
         ...NO_PARTS,
         owner: 'component',
-        contractMembers: [
-            'props',
-            'emits',
-            'slots',
-            'mixins',
-            'inject',
-            'provide',
-            'data',
-            'computed',
-            'methods',
-            'refs',
-        ],
+        contractMembers: ['props', 'emits', 'slots', 'mixins', 'inject', 'provide', 'data', 'computed', 'methods', 'refs'],
     },
     'member-findings': {
         ...NO_PARTS,
         owner: 'component',
-        elementKinds: [
-            'prop',
-            'computed',
-            'method',
-            'position',
-            'dataset',
-            'ref',
-        ],
+        elementKinds: ['prop', 'computed', 'method', 'position', 'dataset', 'ref'],
     },
     'service-units': {
         ...NO_PARTS,
         owner: 'service',
         reportSections: ['service'],
-        indexKeys: [
-            'file',
-            'visibility',
-        ],
+        indexKeys: ['file', 'visibility'],
         elementKinds: ['service'],
     },
     'service-members': {
         ...NO_PARTS,
         owner: 'service',
-        reportSections: [
-            'properties',
-            'methods',
-        ],
-        elementKinds: [
-            'property',
-            'method',
-        ],
+        reportSections: ['properties', 'methods'],
+        elementKinds: ['property', 'method'],
     },
     'store-units': {
         ...NO_PARTS,
         owner: 'store',
         reportSections: ['store'],
-        indexKeys: [
-            'file',
-            'visibility',
-        ],
+        indexKeys: ['file', 'visibility'],
         elementKinds: ['store'],
     },
     'store-members': {
         ...NO_PARTS,
         owner: 'store',
-        reportSections: [
-            'state',
-            'getters',
-            'actions',
-        ],
-        elementKinds: [
-            'state',
-            'getter',
-            'action',
-        ],
+        reportSections: ['state', 'getters', 'actions'],
+        elementKinds: ['state', 'getter', 'action'],
     },
     'global-units': {
         ...NO_PARTS,
         owner: 'global',
         reportSections: ['global'],
-        indexKeys: [
-            'file',
-            'visibility',
-        ],
+        indexKeys: ['file', 'visibility'],
     },
     'global-members': {
         ...NO_PARTS,
         owner: 'global',
-        reportSections: [
-            'properties',
-            'methods',
-        ],
-        elementKinds: [
-            'property',
-            'method',
-        ],
+        reportSections: ['properties', 'methods'],
+        elementKinds: ['property', 'method'],
     },
     'module-units': {
         ...NO_PARTS,
         owner: 'module',
         reportSections: ['module'],
-        indexKeys: [
-            'file',
-            'visibility',
-        ],
+        indexKeys: ['file', 'visibility'],
         elementKinds: ['module'],
     },
     'module-members': {
         ...NO_PARTS,
         owner: 'module',
-        reportSections: [
-            'routes',
-            'navigation',
-        ],
-        elementKinds: [
-            'route',
-            'navigation',
-        ],
+        reportSections: ['routes', 'navigation'],
+        elementKinds: ['route', 'navigation'],
     },
     ...Object.fromEntries(FOLDER_KIND_NAMES.flatMap(folderViews)),
 };
@@ -719,10 +653,7 @@ export function fixtureTests<Snapshot extends SnapshotFiles>(
             };
         });
     });
-    const problems = [
-        ...expectedFailureProblems(expectedFailures, tests),
-        ...unitKindProblems(cases),
-    ];
+    const problems = [...expectedFailureProblems(expectedFailures, tests), ...unitKindProblems(cases)];
 
     if (problems.length > 0) {
         throw new Error(problems.join('\n'));

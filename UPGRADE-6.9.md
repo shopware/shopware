@@ -153,6 +153,17 @@ Usages with custom `icon` slot content, markup in the default slot, conditional 
 Check the `TODO Codemod` comment the rule adds above each converted usage.
 It names removed props and bound values that no longer fall back to the module icon or description.
 
+## Product detail `showProductCard()` and `modeSettings` removed
+
+The product detail page always shows all tabs and cards since the advanced mode was removed in 6.8.
+These members, which still told which card to show, were removed without replacement:
+
+- `sw-product-detail-base` and `sw-product-detail-specifications`: the method `showProductCard()`
+- `sw-product-detail`: the computed property `modeSettings`
+- the `swProductDetail` store: the state `modeSettings` and the action `showProductCard()`
+
+Remove conditions on them from your overrides, for example `v-show="showProductCard('media')"`, because the content they guarded always shows.
+
 ## `sw-radio-field`, `sw-boolean-radio-group` and `sw-radio-panel` removed
 
 The deprecated radio components were removed.

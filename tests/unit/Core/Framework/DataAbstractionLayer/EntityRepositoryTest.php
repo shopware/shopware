@@ -644,6 +644,7 @@ class EntityRepositoryTest extends TestCase
             new WriteResult(['product' => [new EntityWriteResult('test', [], 'product', EntityWriteResult::OPERATION_DELETE)]], [], []),
             static fn (EntityRepository $repo, Context $context): EntityWrittenContainerEvent => $repo->delete([['id' => 'test']], $context),
         ];
+        yield 'clone' => ['clone', $written, static fn (EntityRepository $repo, Context $context): EntityWrittenContainerEvent => $repo->clone('test', $context)];
     }
 
     public function testCreateVersionNotVersionAware(): void

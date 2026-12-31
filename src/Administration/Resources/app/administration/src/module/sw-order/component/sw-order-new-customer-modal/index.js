@@ -44,24 +44,11 @@ export default {
     computed: {
         ...mapPageErrors({
             'sw.order.new.customer.detail': {
-                customer: [
-                    'firstName',
-                    'lastName',
-                    'email',
-                    'salesChannelId',
-                    'customerNumber',
-                    'groupId',
-                ],
+                customer: ['firstName', 'lastName', 'email', 'salesChannelId', 'customerNumber', 'groupId'],
             },
 
             'sw.order.new.customer.address': {
-                customer_address: [
-                    'firstName',
-                    'lastName',
-                    'street',
-                    'city',
-                    'countryId',
-                ],
+                customer_address: ['firstName', 'lastName', 'street', 'city', 'countryId', 'zipcode'],
             },
         }),
 
@@ -124,6 +111,7 @@ export default {
                 }
 
                 if (newValue === true) {
+                    Shopware.Store.get('error').removeApiError(`customer_address.${this.customer.defaultShippingAddressId}`);
                     this.customer.defaultShippingAddressId = this.customer.defaultBillingAddressId;
 
                     // remove all addresses but default billing...
@@ -376,7 +364,7 @@ export default {
                     return;
                 }
 
-                errorStore.removeApiError(`customer_address.${addressId}.company`);
+                errorStore.removeApiError(`customer_address.${addressId}`);
             });
 
             if (this.customer?.id) {
@@ -387,10 +375,7 @@ export default {
         },
 
         createErrorMessageForContactPerson() {
-            [
-                'firstName',
-                'lastName',
-            ].forEach((field) => {
+            ['firstName', 'lastName'].forEach((field) => {
                 if (this.customer[field]?.trim().length) {
                     return;
                 }

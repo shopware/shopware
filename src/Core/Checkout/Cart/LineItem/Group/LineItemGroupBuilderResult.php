@@ -166,9 +166,7 @@ class LineItemGroupBuilderResult
         foreach ($definitions as $definition) {
             $count = $this->getGroupCount($definition);
 
-            if ($lowestCommonCount === null) {
-                $lowestCommonCount = $count;
-            }
+            $lowestCommonCount ??= $count;
 
             if ($count < $lowestCommonCount) {
                 $lowestCommonCount = $count;

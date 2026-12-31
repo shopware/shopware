@@ -72,6 +72,30 @@ class McpAdminToolRequiresPrivilegeRuleTest extends RuleTestCase
         $this->analyse([__DIR__ . '/data/McpAdminToolRequiresPrivilegeRule/AdminToolWithRequires.php'], []);
     }
 
+    public function testSubclassInheritingRequiresFromItsParentPasses(): void
+    {
+        $this->analyse([__DIR__ . '/data/McpAdminToolRequiresPrivilegeRule/AdminToolInheritingRequires.php'], []);
+    }
+
+    public function testSubclassInheritingNoPrivilegeOptOutPasses(): void
+    {
+        $this->analyse([__DIR__ . '/data/McpAdminToolRequiresPrivilegeRule/AdminToolInheritingNoPrivilege.php'], []);
+    }
+
+    public function testSubclassInheritingNoPrivilegeOptOutWithRequirePrivilegeCallFails(): void
+    {
+        $this->analyse([__DIR__ . '/data/McpAdminToolRequiresPrivilegeRule/AdminToolInheritingNoPrivilegeCallingRequirePrivilege.php'], [[
+            'Admin API MCP tool ' . self::FIXTURE_NAMESPACE . 'AdminToolInheritingNoPrivilegeCallingRequirePrivilege inherits #[McpToolRequiresNoPrivilege] but calls requirePrivilege(). Declare the privileges it checks with #[McpToolRequires] instead.',
+            13,
+        ]]);
+    }
+
+    public function testSubclassOfAnAncestorWithBothAttributesInheritsTheRequires(): void
+    {
+        // The compiler pass applies the #[McpToolRequires] of such an ancestor, so the call checks a declared privilege.
+        $this->analyse([__DIR__ . '/data/McpAdminToolRequiresPrivilegeRule/AdminToolInheritingRequiresAndNoPrivilegeCallingRequirePrivilege.php'], []);
+    }
+
     public function testStoreApiToolIsNotChecked(): void
     {
         $this->analyse([__DIR__ . '/data/McpAdminToolRequiresPrivilegeRule/StoreApiToolWithoutRequires.php'], []);

@@ -35,6 +35,10 @@
     }
 }
 
+.mt-card:has(.sw-text-editor-toolbar-button__children) {
+    overflow: visible;
+}
+
 .sw-text-editor-toolbar-button__children {
     background: var(--color-elevation-surface-raised);
     border-radius: 4px;

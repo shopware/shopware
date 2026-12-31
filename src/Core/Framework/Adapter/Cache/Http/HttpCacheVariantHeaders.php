@@ -2,17 +2,22 @@
 
 namespace Shopware\Core\Framework\Adapter\Cache\Http;
 
+use Shopware\Core\Framework\Adapter\Cache\Http\Extension\ResolveHttpCacheVariantHeadersExtension;
+use Shopware\Core\Framework\Extensions\ExtensionDispatcher;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\PlatformRequest;
+use Symfony\Component\HttpFoundation\Request;
 
 /**
- * Single source of truth for the request inputs that select a cache variant of a URL.
+ * Single source of truth for the request headers that select a cache variant of a URL.
  *
- * Every name listed here is emitted as `Vary` on sales channel responses and folded into
+ * Every resolved name is emitted as `Vary` on sales channel responses and folded into
  * the internal HTTP cache key, so the internal cache and external reverse proxies always
  * differentiate the same variants.
  *
- * @codeCoverageIgnore - list of constants
+ * Extensions add their own headers through `ResolveHttpCacheVariantHeadersExtension`.
+ * The list is resolved once per request: the cache lookup, the cache write and the response headers
+ * all use the result of the first call, so they can never disagree on the variants of a request.
  *
  * @internal
  */
@@ -20,6 +25,7 @@ use Shopware\Core\PlatformRequest;
 final readonly class HttpCacheVariantHeaders
 {
     /**
+     * Headers that select a variant in every installation.
      * `sw-cache-hash` is transported as a cookie/header; the other values are plain request headers.
      */
     public const HEADERS = [
@@ -29,4 +35,39 @@ final readonly class HttpCacheVariantHeaders
         PlatformRequest::HEADER_INCLUDE_SEO_URLS,
         HttpCacheKeyGenerator::CONTEXT_CACHE_COOKIE,
     ];
+
+    /**
+     * @var \WeakMap<Request, list<string>>
+     */
+    private \WeakMap $resolved;
+
+    public function __construct(
+        private ExtensionDispatcher $extensions,
+    ) {
+        $this->resolved = new \WeakMap();
+    }
+
+    /**
+     * @return list<string> the built-in headers first, then the ones added by extensions, each name once and lowercased
+     */
+    public function all(Request $request): array
+    {
+        if (isset($this->resolved[$request])) {
+            return $this->resolved[$request];
+        }
+
+        $extension = new ResolveHttpCacheVariantHeadersExtension($request, self::HEADERS);
+
+        /** @var list<string> $headers */
+        $headers = $this->extensions->publish(
+            name: ResolveHttpCacheVariantHeadersExtension::NAME,
+            extension: $extension,
+            function: static fn (Request $request, array $headers): array => $headers,
+        );
+
+        // header names are case-insensitive, the built-in names are lowercase already
+        $headers = array_map(static fn (string $header): string => strtolower($header), $headers);
+
+        return $this->resolved[$request] = array_values(array_unique($headers));
+    }
 }

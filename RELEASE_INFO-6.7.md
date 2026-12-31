@@ -126,6 +126,27 @@ Guest customers now receive their own cache permutation.
 The `logged-in` part of `HttpCacheCookieEvent` is `guest` for them, next to `logged-in` and `not-logged-in`.
 Subscribers that compare this part against `logged-in` need to handle `guest` as well.
 
+### Extensions declare the request headers that select an HTTP cache variant
+
+The built-in HTTP cache does not evaluate the `Vary` header.
+It differentiates responses of one URL only by its cache key, which contains the values of the `sw-access-key`, `sw-language-id`, `sw-currency-id`, `sw-include-seo-urls` and `sw-cache-hash` request headers.
+An extension whose response depends on another request header had to add it to the cache key with `HttpCacheKeyEvent` and to `Vary` with a second listener, and the two could drift apart.
+The new `ResolveHttpCacheVariantHeadersExtension` resolves both from one listener:
+
+```php
+ResolveHttpCacheVariantHeadersExtension::NAME . '.pre' => 'addVariantHeader',
+
+public function addVariantHeader(ResolveHttpCacheVariantHeadersExtension $extension): void
+{
+    $extension->headers[] = 'x-acme-store';
+}
+```
+
+Every resolved name is added to the `Vary` response header and to the key of the built-in HTTP cache.
+The extension receives the request, so a listener can limit a header to a path or host.
+It runs for every request before the request is handled, so it must not query the database.
+Every distinct header value creates another cache entry, so only add headers that change the response.
+
 ### Ignore own tables in `dal:validate`
 
 `dal:validate` reports every database table without an entity definition.

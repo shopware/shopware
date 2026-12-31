@@ -87,7 +87,7 @@ class CacheResponseSubscriber implements EventSubscriberInterface
             return;
         }
 
-        $this->cacheHeadersService->applyCacheHeaders($context, $response);
+        $this->cacheHeadersService->applyCacheHeaders($request, $context, $response);
 
         $area = $this->isStoreApi($request) ? self::POLICY_AREA_STORE_API : self::POLICY_AREA_STOREFRONT;
 

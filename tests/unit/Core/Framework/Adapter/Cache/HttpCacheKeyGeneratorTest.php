@@ -8,7 +8,10 @@ use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Adapter\Cache\Event\HttpCacheCookieEvent;
 use Shopware\Core\Framework\Adapter\Cache\Event\HttpCacheKeyEvent;
+use Shopware\Core\Framework\Adapter\Cache\Http\Extension\ResolveHttpCacheVariantHeadersExtension;
 use Shopware\Core\Framework\Adapter\Cache\Http\HttpCacheKeyGenerator;
+use Shopware\Core\Framework\Adapter\Cache\Http\HttpCacheVariantHeaders;
+use Shopware\Core\Framework\Extensions\ExtensionDispatcher;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\EventDispatcherBehaviour;
 use Shopware\Core\PlatformRequest;
@@ -36,7 +39,7 @@ class HttpCacheKeyGeneratorTest extends TestCase
     protected function setUp(): void
     {
         $this->eventDispatcher = new EventDispatcher();
-        $this->cacheKeyGenerator = new HttpCacheKeyGenerator('foo', $this->eventDispatcher, ['_ga']);
+        $this->cacheKeyGenerator = new HttpCacheKeyGenerator('foo', $this->eventDispatcher, ['_ga'], new HttpCacheVariantHeaders(new ExtensionDispatcher($this->eventDispatcher)));
     }
 
     #[DataProvider('differentKeyProvider')]
@@ -209,6 +212,32 @@ class HttpCacheKeyGeneratorTest extends TestCase
         static::assertSame($firstKey->key, $secondKey->key);
         static::assertTrue($firstKey->isCacheable);
         static::assertFalse($secondKey->isCacheable);
+    }
+
+    public function testVariantHeaderAddedByExtensionSplitsTheCacheKey(): void
+    {
+        $this->addEventListener(
+            $this->eventDispatcher,
+            ResolveHttpCacheVariantHeadersExtension::NAME . '.pre',
+            static function (ResolveHttpCacheVariantHeadersExtension $extension): void {
+                $extension->headers[] = 'x-acme-store';
+            }
+        );
+
+        $storeA = $this->cacheKeyGenerator->generate(self::createRequestWithHeaders('https://domain.com/method', ['x-acme-store' => 'a']));
+        $storeB = $this->cacheKeyGenerator->generate(self::createRequestWithHeaders('https://domain.com/method', ['x-acme-store' => 'b']));
+        $noStore = $this->cacheKeyGenerator->generate(Request::create('https://domain.com/method'));
+
+        static::assertNotSame($storeA->key, $storeB->key, 'each value of an added variant header gets its own cache entry');
+        static::assertNotSame($storeA->key, $noStore->key, 'a request without the header is a variant of its own');
+    }
+
+    public function testUnknownHeaderDoesNotSplitTheCacheKey(): void
+    {
+        $storeA = $this->cacheKeyGenerator->generate(self::createRequestWithHeaders('https://domain.com/method', ['x-acme-store' => 'a']));
+        $storeB = $this->cacheKeyGenerator->generate(self::createRequestWithHeaders('https://domain.com/method', ['x-acme-store' => 'b']));
+
+        static::assertSame($storeA->key, $storeB->key, 'only the built-in and the added variant headers are part of the key');
     }
 
     public static function sameKeyProvider(): \Generator

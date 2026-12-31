@@ -19,7 +19,9 @@ use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Adapter\Cache\Event\HttpCacheCookieEvent;
 use Shopware\Core\Framework\Adapter\Cache\Http\CacheHeadersService;
 use Shopware\Core\Framework\Adapter\Cache\Http\CacheRelevantRulesResolver;
+use Shopware\Core\Framework\Adapter\Cache\Http\Extension\ResolveHttpCacheVariantHeadersExtension;
 use Shopware\Core\Framework\Adapter\Cache\Http\HttpCacheKeyGenerator;
+use Shopware\Core\Framework\Adapter\Cache\Http\HttpCacheVariantHeaders;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\RuleAreas;
 use Shopware\Core\Framework\Extensions\ExtensionDispatcher;
 use Shopware\Core\Framework\Log\Package;
@@ -71,6 +73,7 @@ class CacheHeadersServiceTest extends TestCase
             new CacheRelevantRulesResolver($extensionDispatcher),
             [],
             $this->eventDispatcher,
+            new HttpCacheVariantHeaders($extensionDispatcher),
         );
     }
 
@@ -574,7 +577,7 @@ class CacheHeadersServiceTest extends TestCase
         $context->expects($this->once())->method('getLanguageId')->willReturn('language-id');
         $context->expects($this->once())->method('getCurrencyId')->willReturn('currency-id');
 
-        $this->cacheHeadersService->applyCacheHeaders($context, $response);
+        $this->cacheHeadersService->applyCacheHeaders(new Request(), $context, $response);
 
         static::assertSame('language-id', $response->headers->get(PlatformRequest::HEADER_LANGUAGE_ID));
         static::assertSame('currency-id', $response->headers->get(PlatformRequest::HEADER_CURRENCY_ID));
@@ -589,6 +592,28 @@ class CacheHeadersServiceTest extends TestCase
         static::assertContains(HttpCacheKeyGenerator::CONTEXT_CACHE_COOKIE, $vary);
     }
 
+    public function testVariantHeadersAddedByExtensionAreAddedToVary(): void
+    {
+        $this->addEventListener(
+            $this->eventDispatcher,
+            ResolveHttpCacheVariantHeadersExtension::NAME . '.pre',
+            static function (ResolveHttpCacheVariantHeadersExtension $extension): void {
+                $extension->headers[] = 'x-acme-store';
+            }
+        );
+
+        $response = new Response();
+        $response->setVary('accept-encoding');
+
+        $this->cacheHeadersService->applyCacheHeaders(new Request(), static::createStub(SalesChannelContext::class), $response);
+
+        $vary = $response->headers->all('vary');
+        static::assertCount(7, $vary, 'the existing value, the five built-in headers and the added one');
+        static::assertContains('accept-encoding', $vary);
+        static::assertContains('x-acme-store', $vary);
+        static::assertContains(HttpCacheKeyGenerator::CONTEXT_CACHE_COOKIE, $vary);
+    }
+
     public function testCustomCacheRelevantCookiesInfluenceTheStateCookie(): void
     {
         $extensionDispatcher = new ExtensionDispatcher($this->eventDispatcher);
@@ -597,6 +622,7 @@ class CacheHeadersServiceTest extends TestCase
             new CacheRelevantRulesResolver($extensionDispatcher),
             ['my-custom-cookie'],
             $this->eventDispatcher,
+            new HttpCacheVariantHeaders($extensionDispatcher),
         );
 
         $request = new Request();

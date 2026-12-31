@@ -58,7 +58,8 @@ class HttpCacheKeyGenerator
     public function __construct(
         private readonly string $cacheHash,
         private readonly EventDispatcherInterface $dispatcher,
-        private readonly array $ignoredParameters
+        private readonly array $ignoredParameters,
+        private readonly HttpCacheVariantHeaders $variantHeaders,
     ) {
     }
 
@@ -124,7 +125,7 @@ class HttpCacheKeyGenerator
      */
     private function addVariantHeaders(Request $request, HttpCacheKeyEvent $event): void
     {
-        foreach (HttpCacheVariantHeaders::HEADERS as $header) {
+        foreach ($this->variantHeaders->all($request) as $header) {
             // the cache hash needs cookie precedence and is handled in addCookies()
             if ($header === self::CONTEXT_CACHE_COOKIE) {
                 continue;

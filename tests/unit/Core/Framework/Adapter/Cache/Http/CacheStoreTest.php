@@ -10,7 +10,9 @@ use Shopware\Core\Framework\Adapter\Cache\Http\CacheKey;
 use Shopware\Core\Framework\Adapter\Cache\Http\CacheStateValidator;
 use Shopware\Core\Framework\Adapter\Cache\Http\CacheStore;
 use Shopware\Core\Framework\Adapter\Cache\Http\HttpCacheKeyGenerator;
+use Shopware\Core\Framework\Adapter\Cache\Http\HttpCacheVariantHeaders;
 use Shopware\Core\Framework\Adapter\Cache\Message\RefreshHttpCacheMessage;
+use Shopware\Core\Framework\Extensions\ExtensionDispatcher;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Routing\MaintenanceModeResolver;
 use Shopware\Core\PlatformRequest;
@@ -52,7 +54,7 @@ class CacheStoreTest extends TestCase
             new TagAwareAdapter(new ArrayAdapter()),
             new CacheStateValidator(['logged-in', 'cart-filled']),
             new EventDispatcher(),
-            new HttpCacheKeyGenerator('test', new EventDispatcher(), []),
+            self::createKeyGenerator(),
             $maintenanceResolver,
             [],
             static::createStub(CacheTagCollector::class),
@@ -81,7 +83,7 @@ class CacheStoreTest extends TestCase
             $cache,
             static::createStub(CacheStateValidator::class),
             new EventDispatcher(),
-            new HttpCacheKeyGenerator('test', new EventDispatcher(), []),
+            self::createKeyGenerator(),
             static::createStub(MaintenanceModeResolver::class),
             [],
             static::createStub(CacheTagCollector::class),
@@ -117,7 +119,7 @@ class CacheStoreTest extends TestCase
             $cache,
             $stateValidator,
             new EventDispatcher(),
-            new HttpCacheKeyGenerator('test', new EventDispatcher(), []),
+            self::createKeyGenerator(),
             static::createStub(MaintenanceModeResolver::class),
             [],
             static::createStub(CacheTagCollector::class),
@@ -181,7 +183,7 @@ class CacheStoreTest extends TestCase
             $cache,
             $stateValidator,
             new EventDispatcher(),
-            new HttpCacheKeyGenerator('test', new EventDispatcher(), []),
+            self::createKeyGenerator(),
             $maintenanceResolver,
             [],
             $collector,
@@ -227,7 +229,7 @@ class CacheStoreTest extends TestCase
             $cache,
             $stateValidator,
             new EventDispatcher(),
-            new HttpCacheKeyGenerator('test', new EventDispatcher(), []),
+            self::createKeyGenerator(),
             $maintenanceResolver,
             [],
             $collector,
@@ -274,7 +276,7 @@ class CacheStoreTest extends TestCase
             $cache,
             $stateValidator,
             new EventDispatcher(),
-            new HttpCacheKeyGenerator('test', new EventDispatcher(), []),
+            self::createKeyGenerator(),
             $maintenanceResolver,
             [],
             $collector,
@@ -318,7 +320,7 @@ class CacheStoreTest extends TestCase
             $cache,
             $stateValidator,
             new EventDispatcher(),
-            new HttpCacheKeyGenerator('test', new EventDispatcher(), []),
+            self::createKeyGenerator(),
             $maintenanceResolver,
             [],
             $collector,
@@ -355,7 +357,7 @@ class CacheStoreTest extends TestCase
         $cache = new TagAwareAdapter(new ArrayAdapter());
 
         // Pre-populate cache with response data and invalidation timestamp
-        $keyGenerator = new HttpCacheKeyGenerator('test', new EventDispatcher(), []);
+        $keyGenerator = self::createKeyGenerator();
         $cacheKey = $keyGenerator->generate($request)->key;
 
         $cacheItem = $cache->getItem($cacheKey);
@@ -414,7 +416,7 @@ class CacheStoreTest extends TestCase
         $cache = new TagAwareAdapter(new ArrayAdapter());
 
         // Pre-populate cache with response data and invalidation timestamp
-        $keyGenerator = new HttpCacheKeyGenerator('test', new EventDispatcher(), []);
+        $keyGenerator = self::createKeyGenerator();
         $cacheKey = $keyGenerator->generate($request)->key;
 
         $cacheItem = $cache->getItem($cacheKey);
@@ -471,7 +473,7 @@ class CacheStoreTest extends TestCase
         $cache = new TagAwareAdapter(new ArrayAdapter());
 
         // Pre-populate cache with response data and invalidation timestamp
-        $keyGenerator = new HttpCacheKeyGenerator('test', new EventDispatcher(), []);
+        $keyGenerator = self::createKeyGenerator();
         $cacheKey = $keyGenerator->generate($request)->key;
 
         $cacheItem = $cache->getItem($cacheKey);
@@ -523,7 +525,7 @@ class CacheStoreTest extends TestCase
         $cache = new TagAwareAdapter(new ArrayAdapter());
 
         // Pre-populate cache with response data and invalidation timestamp
-        $keyGenerator = new HttpCacheKeyGenerator('test', new EventDispatcher(), []);
+        $keyGenerator = self::createKeyGenerator();
         $cacheKey = $keyGenerator->generate($request)->key;
 
         $cacheItem = $cache->getItem($cacheKey);
@@ -605,5 +607,15 @@ class CacheStoreTest extends TestCase
         );
 
         static::assertNull($store->lookup($request));
+    }
+
+    private static function createKeyGenerator(): HttpCacheKeyGenerator
+    {
+        return new HttpCacheKeyGenerator(
+            'test',
+            new EventDispatcher(),
+            [],
+            new HttpCacheVariantHeaders(new ExtensionDispatcher(new EventDispatcher()))
+        );
     }
 }

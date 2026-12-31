@@ -8,6 +8,8 @@ use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Order\SalesChannel\OrderService;
 use Shopware\Core\Framework\Adapter\Cache\Event\HttpCacheKeyEvent;
 use Shopware\Core\Framework\Adapter\Cache\Http\HttpCacheKeyGenerator;
+use Shopware\Core\Framework\Adapter\Cache\Http\HttpCacheVariantHeaders;
+use Shopware\Core\Framework\Extensions\ExtensionDispatcher;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Routing\KernelListenerPriorities;
 use Shopware\Core\Framework\Routing\StoreApiRouteScope;
@@ -46,7 +48,7 @@ class AffiliateTrackingListenerTest extends TestCase
         $listener = new AffiliateTrackingListener();
         $dispatcher = new EventDispatcher();
         $dispatcher->addSubscriber($listener);
-        $generator = new HttpCacheKeyGenerator('test', $dispatcher, [OrderService::AFFILIATE_CODE_KEY, OrderService::CAMPAIGN_CODE_KEY]);
+        $generator = new HttpCacheKeyGenerator('test', $dispatcher, [OrderService::AFFILIATE_CODE_KEY, OrderService::CAMPAIGN_CODE_KEY], new HttpCacheVariantHeaders(new ExtensionDispatcher($dispatcher)));
         $request = new Request(query: [OrderService::AFFILIATE_CODE_KEY => 'affiliate']);
         $request->attributes->set(PlatformRequest::ATTRIBUTE_ROUTE_SCOPE, [StorefrontRouteScope::ID]);
         $request->setSession(new Session(new MockArraySessionStorage()));
@@ -69,7 +71,7 @@ class AffiliateTrackingListenerTest extends TestCase
     {
         $dispatcher = new EventDispatcher();
         $dispatcher->addSubscriber(new AffiliateTrackingListener());
-        $generator = new HttpCacheKeyGenerator('test', $dispatcher, [OrderService::AFFILIATE_CODE_KEY, OrderService::CAMPAIGN_CODE_KEY]);
+        $generator = new HttpCacheKeyGenerator('test', $dispatcher, [OrderService::AFFILIATE_CODE_KEY, OrderService::CAMPAIGN_CODE_KEY], new HttpCacheVariantHeaders(new ExtensionDispatcher($dispatcher)));
         $codes = [OrderService::AFFILIATE_CODE_KEY => 'affiliate', OrderService::CAMPAIGN_CODE_KEY => 'campaign'];
         $trackedRequest = Request::create('/category', parameters: $codes);
 

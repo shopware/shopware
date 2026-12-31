@@ -43,7 +43,14 @@ class CheapestPriceUpdater
             return;
         }
 
+        $hiddenCloseoutVariants = $this->fetchHiddenCloseoutVariants($parentIds, $context);
         $all = $this->fetchPrices($parentIds, $context);
+
+        foreach ($hiddenCloseoutVariants as $variantId => $parentId) {
+            if (isset($all[$parentId])) {
+                $all[$parentId]['hidden_closeout_variant_ids'][$variantId] = true;
+            }
+        }
 
         $versionId = Uuid::fromHexToBytes($context->getVersionId());
 
@@ -147,6 +154,16 @@ class CheapestPriceUpdater
 
         if ($variantIdsUpdated !== []) {
             $this->dispatcher->dispatch(new ProductIndexerEvent($variantIdsUpdated, $context, ['product.seo-url', ProductIndexer::INHERITANCE_UPDATER]));
+        }
+
+        $currentHiddenCloseoutVariants = $this->fetchHiddenCloseoutVariants($parentIds, $context);
+        $outdatedParentIds = [
+            ...\array_values(\array_diff_key($currentHiddenCloseoutVariants, $hiddenCloseoutVariants)),
+            ...\array_values(\array_diff_key($hiddenCloseoutVariants, $currentHiddenCloseoutVariants)),
+        ];
+
+        if ($outdatedParentIds !== []) {
+            $this->update($outdatedParentIds, $context);
         }
     }
 
@@ -275,7 +292,7 @@ class CheapestPriceUpdater
         );
 
         $query->from('product', 'product');
-        $query->leftJoin('product', 'product', 'parent', 'product.parent_id = parent.id');
+        $query->leftJoin('product', 'product', 'parent', 'product.parent_id = parent.id AND parent.version_id = product.version_id');
         $query->andWhere('product.id IN (:ids) OR product.parent_id IN (:ids)');
         $query->andWhere('product.version_id = :version');
         $query->andWhere('IFNULL(product.active, parent.active) = 1 OR product.child_count > 0'); // always load parent products
@@ -324,6 +341,31 @@ class CheapestPriceUpdater
         }
 
         return $grouped;
+    }
+
+    /**
+     * @param array<string> $ids
+     *
+     * @return array<string, string> Map of variant_id => parent_id
+     */
+    private function fetchHiddenCloseoutVariants(array $ids, Context $context): array
+    {
+        /** @var array<string, string> $hiddenVariants */
+        $hiddenVariants = $this->connection->fetchAllKeyValue(
+            'SELECT LOWER(HEX(product.id)), LOWER(HEX(IFNULL(product.parent_id, product.id)))
+             FROM product
+             LEFT JOIN product parent ON parent.id = product.parent_id AND parent.version_id = product.version_id
+             WHERE (product.id IN (:ids) OR product.parent_id IN (:ids))
+             AND product.version_id = :version
+             AND IFNULL(product.child_count, 0) = 0
+             AND IFNULL(product.active, parent.active) = 1
+             AND IFNULL(product.is_closeout, parent.is_closeout) = 1
+             AND IFNULL(product.stock >= IFNULL(product.min_purchase, parent.min_purchase), 0) = 0',
+            ['ids' => Uuid::fromHexToBytesList($ids), 'version' => Uuid::fromHexToBytes($context->getVersionId())],
+            ['ids' => ArrayParameterType::BINARY]
+        );
+
+        return $hiddenVariants;
     }
 
     /**

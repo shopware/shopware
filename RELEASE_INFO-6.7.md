@@ -839,6 +839,14 @@ It returns `true` by default.
 Return `false` to skip the indexer's index entirely: no index is created or updated, and the Administration search falls back to the database for its entity.
 Use it for indexers that depend on a license or a setting that can change without a container rebuild.
 
+### Hidden closeout variants no longer set the "from" price
+
+With `core.listing.hideCloseoutProductsWhenOutOfStock` active, out-of-stock closeout variants no longer set the "from" price of their parent product.
+The new decoratable `AbstractHiddenCloseoutVariantLoader` returns the variants to leave out, per loaded product.
+The default `HiddenCloseoutVariantLoader` reads them from the cheapest price that the product indexer stores.
+Decorate it when your extension also changes `AbstractProductCloseoutFilterFactory`, or when it sets `product.available` by its own rule in `AbstractStockStorage`, so the "from" price follows the same rule as the listing.
+When a closeout variant sells out or is back in stock, the queue updates the stored "from" price, also for requests that skip `product.cheapest-price` or disable indexing.
+
 ### MCP tools can be marked as deprecated
 
 Mark a deprecated MCP tool with `meta` keys on its `#[McpTool]` attribute, optionally naming its replacement:

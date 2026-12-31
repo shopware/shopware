@@ -32,6 +32,11 @@ class CheapestPriceContainer extends HydrationCopyStruct
     protected ?array $salesChannelIds = null;
 
     /**
+     * @var array<string, true>|null
+     */
+    protected ?array $hiddenCloseoutVariantIds = null;
+
+    /**
      * @var list<string>|null
      */
     private ?array $ruleIds = null;
@@ -51,7 +56,32 @@ class CheapestPriceContainer extends HydrationCopyStruct
             unset($value['sales_channel_ids']);
         }
 
+        if (isset($value['hidden_closeout_variant_ids'])) {
+            $this->hiddenCloseoutVariantIds = $value['hidden_closeout_variant_ids'];
+            unset($value['hidden_closeout_variant_ids']);
+        }
+
         $this->value = $value;
+    }
+
+    /**
+     * @param array<string, true> $variantIds
+     */
+    public function withoutVariants(array $variantIds): self
+    {
+        $container = new self(array_diff_key($this->value, $variantIds));
+        $container->default = $this->default;
+        $container->salesChannelIds = $this->salesChannelIds;
+
+        return $container;
+    }
+
+    /**
+     * @return array<string, true>
+     */
+    public function getHiddenCloseoutVariantIds(): array
+    {
+        return $this->hiddenCloseoutVariantIds ?? [];
     }
 
     public function resolve(Context $context): ?CheapestPrice

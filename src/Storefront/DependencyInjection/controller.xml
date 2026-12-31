@@ -239,6 +239,7 @@
             <argument type="service" id="customer.repository"/>
             <argument type="service" id="Shopware\Storefront\Page\Account\CustomerGroupRegistration\CustomerGroupRegistrationPageLoader"/>
             <argument type="service" id="sales_channel_domain.repository"/>
+            <argument type="service" id="Shopware\Storefront\Framework\Guard\DoubleSubmitGuard"/>
 
             <call method="setContainer">
                 <argument type="service" id="service_container"/>

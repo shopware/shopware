@@ -33,6 +33,10 @@ export const EXPECTED_PACKAGE_JSON_FILES: readonly PackageInfo[] = [
         hasCustomAuditScript: true,
     },
     {
+        path: './.github/bin/js/mermaid/package.json',
+        name: 'GitHub Bin JS Mermaid CLI',
+    },
+    {
         path: './src/Administration/Resources/app/administration/eslint-rules/core-rules/package.json',
         name: 'ESLint Core Rules',
     },

@@ -116,6 +116,8 @@ jobs:
         run: npm ci
         working-directory: ${{ matrix.workingDirectory }}
         env:
+          # The audit reads the dependency tree: the Mermaid CLI must not download a browser for it.
+          PUPPETEER_SKIP_DOWNLOAD: "true"
           # Keep install output focused on dependency installation. The audit runs explicitly in the next step.
           NPM_CONFIG_AUDIT: false
 

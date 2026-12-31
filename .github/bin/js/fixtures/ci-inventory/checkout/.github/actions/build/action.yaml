@@ -1,0 +1,7 @@
+name: Build
+description: Builds the project
+runs:
+  using: composite
+  steps:
+    - run: echo build
+      shell: bash

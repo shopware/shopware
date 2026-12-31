@@ -1,0 +1,9 @@
+name: Only
+on:
+  workflow_dispatch:
+permissions: {}
+jobs:
+  only:
+    runs-on: ubuntu-24.04
+    steps:
+      - run: echo only

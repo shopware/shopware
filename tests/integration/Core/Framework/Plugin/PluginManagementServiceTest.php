@@ -2,23 +2,19 @@
 
 namespace Shopware\Tests\Integration\Core\Framework\Plugin;
 
-use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\TestCase;
-use Shopware\Core\DevOps\StaticAnalyze\StaticAnalyzeKernel;
 use Shopware\Core\Framework\Adapter\Cache\CacheClearer;
 use Shopware\Core\Framework\Adapter\Cache\CacheInvalidator;
-use Shopware\Core\Framework\Adapter\Kernel\KernelFactory;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Plugin\ExtensionExtractor;
-use Shopware\Core\Framework\Plugin\KernelPluginLoader\StaticKernelPluginLoader;
 use Shopware\Core\Framework\Plugin\PluginManagementService;
 use Shopware\Core\Framework\Plugin\PluginService;
 use Shopware\Core\Framework\Plugin\PluginZipDetector;
 use Shopware\Core\Framework\Plugin\Util\PluginFinder;
 use Shopware\Core\Framework\Test\Plugin\PluginTestsHelper;
-use Shopware\Core\Framework\Test\TestCaseBase\KernelLifecycleManager;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
+use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\Kernel;
 use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\Finder\Finder;
@@ -140,24 +136,8 @@ class PluginManagementServiceTest extends TestCase
 
     private function createTestCacheDirectory(): string
     {
-        $previousKernelClass = KernelFactory::$kernelClass;
-
-        // We need a new fixed cache dir, therefore, we reuse the StaticAnalyzeKernel class
-        KernelFactory::$kernelClass = StaticAnalyzeKernel::class;
-
-        $newTestKernel = KernelFactory::create(
-            'test',
-            true,
-            KernelLifecycleManager::getClassLoader(),
-            new StaticKernelPluginLoader(KernelLifecycleManager::getClassLoader()),
-            static::getContainer()->get(Connection::class)
-        );
-        static::assertInstanceOf(Kernel::class, $newTestKernel);
-        // reset the kernel class for further tests
-        KernelFactory::$kernelClass = $previousKernelClass;
-        $newTestKernel->boot();
-        $cacheDir = $newTestKernel->getCacheDir();
-        $newTestKernel->shutdown();
+        $cacheDir = sys_get_temp_dir() . '/shopware-plugin-management-test-' . Uuid::randomHex();
+        $this->filesystem->mkdir($cacheDir . '/ContainerTest');
 
         return $cacheDir;
     }

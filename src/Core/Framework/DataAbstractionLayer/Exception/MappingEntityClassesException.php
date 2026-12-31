@@ -2,22 +2,38 @@
 
 namespace Shopware\Core\Framework\DataAbstractionLayer\Exception;
 
+use Shopware\Core\Framework\Deprecation\BCChange\NewOptionalParameter;
+use Shopware\Core\Framework\HttpException;
 use Shopware\Core\Framework\Log\Package;
-use Shopware\Core\Framework\ShopwareHttpException;
+use Symfony\Component\HttpFoundation\Response;
 
-/**
- * @codeCoverageIgnore
- */
 #[Package('framework')]
-class MappingEntityClassesException extends ShopwareHttpException
+class MappingEntityClassesException extends HttpException
 {
-    public function __construct()
-    {
-        parent::__construct('Mapping definition neither have entities nor collection.');
-    }
+    public const ERROR_CODE = 'FRAMEWORK__MAPPING_ENTITY_DEFINITION_CLASSES';
 
-    public function getErrorCode(): string
+    #[NewOptionalParameter(version: 'v6.8.0', parameterName: 'entityName', parameterType: '?string', defaultValue: null, description: 'Name of the mapping entity. With a name, the message names the entity and the error carries it in its parameters.')]
+    public function __construct(/* ?string $entityName = null */)
     {
-        return 'FRAMEWORK__MAPPING_ENTITY_DEFINITION_CLASSES';
+        /** @deprecated tag:v6.8.0 - Remove next line as $entityName will become a part of method signature */
+        /** @var string|null $entityName */
+        $entityName = \func_get_args()[0] ?? null;
+
+        if ($entityName === null) {
+            parent::__construct(
+                Response::HTTP_BAD_REQUEST,
+                self::ERROR_CODE,
+                'Mapping definition neither have entities nor collection.'
+            );
+
+            return;
+        }
+
+        parent::__construct(
+            Response::HTTP_BAD_REQUEST,
+            self::ERROR_CODE,
+            'Entity "{{ entity }}" is a mapping entity and has no entities of its own. Read it through the many-to-many association of the entity it links, or write to it with a sync operation.',
+            ['entity' => $entityName]
+        );
     }
 }

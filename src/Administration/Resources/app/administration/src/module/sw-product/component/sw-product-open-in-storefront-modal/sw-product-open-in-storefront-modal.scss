@@ -1,6 +1,11 @@
 .sw-product-open-in-storefront-modal {
     position: relative;
 
+    &__loader {
+        position: relative;
+        min-height: var(--scale-size-48);
+    }
+
     &__footer {
         display: flex;
         justify-content: flex-end;
@@ -54,6 +59,11 @@
             border-style: dashed;
             cursor: not-allowed;
         }
+    }
+
+    // As high as a domain, so nothing moves when the domains replace the skeleton.
+    &__domain-skeleton .mt-skeleton-bar {
+        min-height: calc(2 * var(--font-line-height-xs) + 2 * var(--scale-size-10) + 2px);
     }
 
     &__domain-text {

@@ -21,7 +21,7 @@ properties
   type: any  [private]
 
 methods
-  fetchProductUrls(productId: string, salesChannelId: string): Promise<ProductStorefrontUrls | null>  [private]
+  fetchProductUrls(productId: string, salesChannelId: string, salesChannelDomains: SalesChannelDomain[]): Promise<ProductStorefrontUrls | null>  [private]
   getApiBasePath(id?: string | number, prefix?: any = ''): string  [private]
   getBasicHeaders(additionalHeaders?: any = {}): BasicHeaders  [private]
 ```

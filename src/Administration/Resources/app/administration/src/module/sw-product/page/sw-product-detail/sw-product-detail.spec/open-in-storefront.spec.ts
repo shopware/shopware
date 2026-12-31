@@ -3,10 +3,11 @@
  */
 import { shallowMount, type VueWrapper } from '@vue/test-utils';
 import { routerKey } from 'vue-router';
+import { deprecations } from 'test/_helper_/deprecations';
 
 const openInStorefrontModalStub = {
     name: 'sw-product-open-in-storefront-modal',
-    props: ['salesChannels', 'hasUnsavedChanges'],
+    props: ['hasUnsavedChanges'],
     template: '<div class="sw-product-open-in-storefront-modal-stub"></div>',
 };
 
@@ -83,12 +84,6 @@ async function openModal(wrapper: VueWrapper) {
     return wrapper.findComponent(openInStorefrontModalStub);
 }
 
-async function openedSalesChannelIds(wrapper: VueWrapper): Promise<string[]> {
-    const modal = await openModal(wrapper);
-
-    return (modal.props('salesChannels') as { id: string }[]).map(({ id }) => id);
-}
-
 describe('module/sw-product/page/sw-product-detail open in Storefront', () => {
     let wrapper: VueWrapper;
 
@@ -115,32 +110,40 @@ describe('module/sw-product/page/sw-product-detail open in Storefront', () => {
         expect(modal.props('hasUnsavedChanges')).toBe(true);
     });
 
-    it.each([
+    /**
+     * @characterization
+     * @deprecated tag:v6.8.0 - Test will be removed together with `visibleStorefrontSalesChannels`.
+     */
+    it.deprecated('v6.8.0.0').each([
         [
             'the Storefront sales channels the product is assigned to',
-            [visibility('storefront'), visibility('headless', 'headless-type-id')],
-            [],
+            {
+                visibilities: [visibility('storefront'), visibility('headless', 'headless-type-id')],
+            },
             ['storefront'],
         ],
         [
             'the Storefront sales channels of the parent when a variant inherits them',
-            [],
-            [visibility('parent-storefront')],
+            { visibilities: [], parentVisibilities: [visibility('parent-storefront')] },
             ['parent-storefront'],
         ],
-    ])('passes %s', async (_, visibilities, parentVisibilities, expected) => {
-        wrapper = await createWrapper({ visibilities, parentVisibilities });
+        [
+            'the saved Storefront sales channels, not unsaved visibility changes',
+            { visibilities: [visibility('saved')], draftVisibilities: [visibility('unsaved')] },
+            ['saved'],
+        ],
+    ])('reports `visibleStorefrontSalesChannels` as deprecated and returns %s', async (_, options, expected) => {
+        wrapper = await createWrapper(options);
 
-        expect(await openedSalesChannelIds(wrapper)).toEqual(expected);
-    });
+        // eslint-disable-next-line sw-test-rules/no-vm-access -- reading the deprecated computed directly is what reports it
+        const { visibleStorefrontSalesChannels } = wrapper.vm as unknown as {
+            visibleStorefrontSalesChannels: { id: string }[];
+        };
 
-    it('passes the saved Storefront sales channels, not unsaved visibility changes', async () => {
-        wrapper = await createWrapper({
-            visibilities: [visibility('saved')],
-            draftVisibilities: [visibility('unsaved')],
-        });
-
-        expect(await openedSalesChannelIds(wrapper)).toEqual(['saved']);
+        expect(visibleStorefrontSalesChannels.map(({ id }) => id)).toEqual(expected);
+        expect(deprecations).toHaveTriggered(
+            'sw-product-detail.visibleStorefrontSalesChannels is deprecated. Will be removed without replacement.',
+        );
     });
 
     it('closes the modal when another product is opened', async () => {

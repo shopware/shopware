@@ -4,7 +4,7 @@
 
 import { searchRankingPoint } from 'src/app/service/search-ranking.service';
 import Criteria from 'src/core/data/criteria.data';
-import swProductList from './index';
+import swProductList from '../index';
 
 function buildCriteria(overrides = {}) {
     return swProductList.computed.productCriteria.call({

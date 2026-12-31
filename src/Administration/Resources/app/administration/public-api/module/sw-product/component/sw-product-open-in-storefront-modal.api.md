@@ -22,41 +22,47 @@ props
   parentProduct?: Entity<'product'> | null  default=null  [private]
   product: Entity<'product'>  [private]
   productName: string  [private]
-  salesChannels: Entity<'sales_channel'>[]  [private]
 
 emits
   modal-close(...args: any[])  [private]
 
 data
-  isLoading: any  [private]
+  hasLoadError: any  [private]
+  isLoadingStorefronts: any  [private]
   loadedSalesChannel: any  [private]
   selectedSalesChannelId: any  [private]
+  storefronts: any  [private]
 
 computed
   invalidDomainUrls: string[]  [private]
+  isLoading: boolean  [private]
+  isOpening: boolean  [private]
   isProductActive: boolean  [private]
-  languageRepository: RepositoryType<'language'>  [private]
+  languageNames: Record<string, string>  [private]
   modalSubtitle: string  [private]
   persistedParentProduct: EntitySchema.Entities['product'] | null  [private]
   persistedProduct: EntitySchema.Entities['product']  [private]
   productRepository: RepositoryType<'product'>  [private]
   result: SalesChannelResult | null  [private]
+  salesChannelCriteria: CriteriaType  [private]
   salesChannelOptions: { value: string; label: string }[]  [private]
+  salesChannelRepository: RepositoryType<'sales_channel'>  [private]
+  selectedDomains: Entity<'sales_channel_domain'>[]  [private]
   selectedSalesChannel: Entity<'sales_channel'> | null  [private]
 
 methods
-  createdComponent(): void  [private]
+  createdComponent(): Promise<void>  [private]
   getFailingReasons(productUrls: ProductStorefrontUrls | null, stockReason: StockReason | null): FailingReason[]  [private]
   isSoldOutClearanceSale(): Promise<boolean>  [private]
-  loadLanguageNames(domains: ProductStorefrontUrls['domains']): Promise<Record<string, string>>  [private]
   loadSelectedSalesChannel(isCancelled: () => boolean): Promise<void>  [private]
   loadStockReason(salesChannelId: string): Promise<StockReason | null>  [private]
+  loadStorefronts(): Promise<Entity<'sales_channel'>[]>  [private]
   onLoadError(error: unknown, isCancelled: () => boolean): void  [private]
   onModalRootChange(isOpen: boolean): void  [private]
 
 blocks
   sw_product_open_in_storefront_modal  [private]
-    sw_product_open_in_storefront_modal_banners  [after v-if] [private]
+    sw_product_open_in_storefront_modal_banners  [private]
     sw_product_open_in_storefront_modal_description  [after v-if] [private]
     sw_product_open_in_storefront_modal_footer  [private]
     sw_product_open_in_storefront_modal_result  [after v-if] [private]

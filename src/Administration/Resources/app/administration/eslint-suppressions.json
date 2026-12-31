@@ -9589,7 +9589,7 @@
       "count": 2
     }
   },
-  "src/module/sw-product/page/sw-product-detail/sw-product-detail.analytics.spec.ts": {
+  "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/analytics.spec.ts": {
     "sw-test-rules/no-vm-access": {
       "count": 1
     }
@@ -9635,7 +9635,7 @@
       "count": 1
     }
   },
-  "src/module/sw-product/page/sw-product-list/sw-product-list.spec.js": {
+  "src/module/sw-product/page/sw-product-list/sw-product-list.spec/listing.spec.js": {
     "@eslint-community/eslint-comments/require-description": {
       "count": 2
     },

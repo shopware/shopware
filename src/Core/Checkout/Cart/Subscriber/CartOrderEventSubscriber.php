@@ -3,6 +3,7 @@
 namespace Shopware\Core\Checkout\Cart\Subscriber;
 
 use Shopware\Core\Checkout\Cart\Event\BeforeLineItemAddedEvent;
+use Shopware\Core\Checkout\Cart\Event\BeforeLineItemQuantityChangedEvent;
 use Shopware\Core\Checkout\Cart\Event\BeforeLineItemRemovedEvent;
 use Shopware\Core\Checkout\Cart\Event\CartDeletedEvent;
 use Shopware\Core\Checkout\Cart\Event\CheckoutOrderPlacedEvent;
@@ -32,6 +33,7 @@ readonly class CartOrderEventSubscriber implements EventSubscriberInterface
             CheckoutOrderPlacedEvent::class => ['handleContextAddress', 1],
             BeforeLineItemAddedEvent::class => 'resetBuilder',
             BeforeLineItemRemovedEvent::class => 'resetBuilder',
+            BeforeLineItemQuantityChangedEvent::class => 'resetBuilder',
         ];
     }
 
@@ -43,9 +45,9 @@ readonly class CartOrderEventSubscriber implements EventSubscriberInterface
         ]), $event->getSalesChannelContext());
     }
 
-    public function resetBuilder(BeforeLineItemAddedEvent|BeforeLineItemRemovedEvent $event): void
+    public function resetBuilder(BeforeLineItemAddedEvent|BeforeLineItemRemovedEvent|BeforeLineItemQuantityChangedEvent $event): void
     {
-        // We must reset the calculated results when an line item is added or removed.
+        // We must reset the calculated results when a line item is added, removed or its quantity changes.
         $this->lineItemGroupBuilder->reset();
     }
 }

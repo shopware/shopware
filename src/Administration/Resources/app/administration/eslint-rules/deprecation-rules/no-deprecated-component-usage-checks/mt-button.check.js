@@ -22,12 +22,15 @@ const handleMtButton = (context, node) => {
         }
     });
     const routerLinkAttribute = attributes.find((attr) => {
+        // The parser lowercases names, so ":routerLink" arrives as "routerlink"
+        const routerLinkNames = ['router-link', 'routerlink'];
+
         // Check for bind attribute
         if (isBindAttribute(attr)) {
-            return attr?.key?.argument?.name === 'router-link';
+            return routerLinkNames.includes(attr?.key?.argument?.name);
         }
 
-        return attr.key.name === 'router-link';
+        return routerLinkNames.includes(attr.key.name);
     });
 
     // Check if no variant is defined
@@ -457,6 +460,36 @@ const mtButtonInvalidChecks = [
         output: `
             <template>
                 <mt-button variant="secondary" @click="$router.push({ name: 'sw.example.link' })">Hello</mt-button>
+            </template>`,
+        errors: [{
+            message: '[mt-button] The "router-link" prop is deprecated without replacement.',
+        }]
+    },
+    {
+        name: '"mt-button" deprecated usage of "routerLink" prop [camelCase, bind usage]',
+        filename: 'test.html.twig',
+        code: `
+            <template>
+                <mt-button variant="secondary" :routerLink="{ name: 'sw.example.link' }">Hello</mt-button>
+            </template>`,
+        output: `
+            <template>
+                <mt-button variant="secondary" @click="$router.push({ name: 'sw.example.link' })">Hello</mt-button>
+            </template>`,
+        errors: [{
+            message: '[mt-button] The "router-link" prop is deprecated without replacement.',
+        }]
+    },
+    {
+        name: '"mt-button" deprecated usage of "routerLink" prop [camelCase, string usage]',
+        filename: 'test.html.twig',
+        code: `
+            <template>
+                <mt-button variant="secondary" routerLink="sw.example.link">Hello</mt-button>
+            </template>`,
+        output: `
+            <template>
+                <mt-button variant="secondary" @click="$router.push('sw.example.link')">Hello</mt-button>
             </template>`,
         errors: [{
             message: '[mt-button] The "router-link" prop is deprecated without replacement.',

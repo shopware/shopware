@@ -19,6 +19,7 @@ const { mtProgressBarValidTests, mtProgressBarInvalidTests } = require('./no-dep
 const { mtUrlFieldValidTests, mtUrlFieldInvalidTests } = require('./no-deprecated-component-usage-checks/mt-url-field.check');
 const { mtFloatingUiValidTests, mtFloatingUiInvalidTests } = require("./no-deprecated-component-usage-checks/mt-floating-ui.check");
 const { swEntityListingValidChecks, swEntityListingInvalidChecks } = require("./no-deprecated-component-usage-checks/sw-entity-listing.check");
+const { duplicateBindingValidTests, duplicateBindingInvalidTests } = require("./no-deprecated-component-usage-checks/duplicate-binding.check");
 
 const tester = new RuleTester({
     languageOptions: {
@@ -53,6 +54,7 @@ tester.run('no-deprecated-component-usage', rule, {
         ...mtUrlFieldValidTests,
         ...mtFloatingUiValidTests,
         ...swEntityListingValidChecks,
+        ...duplicateBindingValidTests,
     ],
     invalid: [
         ...mtButtonInvalidChecks,
@@ -74,5 +76,6 @@ tester.run('no-deprecated-component-usage', rule, {
         ...mtUrlFieldInvalidTests,
         ...mtFloatingUiInvalidTests,
         ...swEntityListingInvalidChecks,
+        ...duplicateBindingInvalidTests,
     ]
 })

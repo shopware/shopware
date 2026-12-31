@@ -57,6 +57,12 @@ const handleMtSwitch = (context, node) => {
             attr.key?.argument?.name === 'value';
     });
 
+    // Check if the mt-switch component has the event "update:value"
+    const updateValueEvent = node.startTag.attributes.find((attr) => {
+        return attr.key?.name?.name === 'on' &&
+            attr.key?.argument?.name === 'update:value';
+    });
+
     // Check if the mt-switch component has the attribute "ghostValue"
     const ghostValueAttribute = node.startTag.attributes.find((attr) => {
         return [
@@ -229,6 +235,18 @@ const handleMtSwitch = (context, node) => {
                 if (context.options.includes('disableFix')) return;
 
                 yield fixer.replaceText(valueAttributeExpression.key.argument, 'model-value');
+            }
+        });
+    }
+
+    if (updateValueEvent) {
+        context.report({
+            node: updateValueEvent,
+            message: `[${mtSwitchComponentName}] The "update:value" event is removed. Use "update:model-value" instead.`,
+            *fix(fixer) {
+                if (context.options.includes('disableFix')) return;
+
+                yield fixer.replaceText(updateValueEvent.key.argument, 'update:model-value');
             }
         });
     }
@@ -680,6 +698,33 @@ const mtSwitchInvalidChecks = [
             </template>`,
         errors: [{
             message: '[mt-switch] The "value" prop is removed. Use "model-value" instead.',
+        }],
+    },
+    {
+        name: '"mt-switch" wrong "update:value" event usage. Should be replaced with "update:model-value".',
+        filename: 'test.html.twig',
+        code: `
+            <template>
+                <mt-switch @update:value="onUpdate" />
+            </template>`,
+        output: `
+            <template>
+                <mt-switch @update:model-value="onUpdate" />
+            </template>`,
+        errors: [{
+            message: '[mt-switch] The "update:value" event is removed. Use "update:model-value" instead.',
+        }],
+    },
+    {
+        name: '"mt-switch" wrong "update:value" event usage. Should be replaced with "update:model-value". [disabledFix]',
+        filename: 'test.html.twig',
+        options: ['disableFix'],
+        code: `
+            <template>
+                <mt-switch @update:value="onUpdate" />
+            </template>`,
+        errors: [{
+            message: '[mt-switch] The "update:value" event is removed. Use "update:model-value" instead.',
         }],
     },
     {

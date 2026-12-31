@@ -20,6 +20,7 @@ const { handleMtUrlField } = require("./no-deprecated-component-usage-checks/mt-
 const { handleMtProgressBar } = require("./no-deprecated-component-usage-checks/mt-progress-bar.check");
 const { handleMtFloatingUi } = require("./no-deprecated-component-usage-checks/mt-floating-ui.check");
 const { handleSwEntityListing } = require("./no-deprecated-component-usage-checks/sw-entity-listing.check");
+const { handleDuplicateBinding } = require("./no-deprecated-component-usage-checks/duplicate-binding.check");
 
 /* eslint-disable max-len */
 
@@ -88,6 +89,8 @@ module.exports = {
                     handleMtFloatingUi(context, node);
                     // Handle sw-entity-listing
                     handleSwEntityListing(context, node);
+                    // Handle fields that bind the same value or listener twice
+                    handleDuplicateBinding(context, node);
                 },
             }
         )

@@ -1,44 +1,35 @@
-{% block component_review_rating %}
-    {% set full = points|round(0, 'floor') %}
-    {% set left = ((points - full) * 4)|round %}
-    {% set left = left / 4 %}
+{%- block component_review_rating -%}
+    {%- set full = points|round(0, 'floor') -%}
+    {%- set left = (((points - full) * 4)|round) / 4 -%}
+    {%- set half = left > 0 ? 1 : 0 -%}
+    {%- set blank = 5 - full - half -%}
 
-    {% if left > 0 %}
-        {% set half = 1 %}
-    {% endif %}
+    {%- if altText is not defined -%}
+        {%- set altText = 'detail.reviewAvgRatingAltText'|trans({ '%points%': points|round(2), '%maxPoints%': 5 }) -%}
+    {%- endif -%}
 
-    {% set blank = 5 - full - half %}
-
-    {% if altText is not defined %}
-        {% set altText = 'detail.reviewAvgRatingAltText'|trans({ '%points%': points|round(2), '%maxPoints%': 5 }) %}
-    {% endif %}
-
-    {% block component_review_rating_output %}
+    {%- block component_review_rating_output -%}
         <div class="product-review-rating">
-            {% if full > 0 %}
-                {% for star in range(1,full) %}
-                    {% sw_include '@Storefront/storefront/component/review/point.html.twig' with {
+            {%- if full > 0 -%}
+                {%- for star in range(1, full) -%}
+                    {%- sw_include '@Storefront/storefront/component/review/point.html.twig' with {
                         type: 'full'
-                    } %}
-                {% endfor %}
-            {% endif %}
-
-            {% if half %}
-                {% sw_include '@Storefront/storefront/component/review/point.html.twig' with {
+                    } -%}
+                {%- endfor -%}
+            {%- endif -%}
+            {%- if half -%}
+                {%- sw_include '@Storefront/storefront/component/review/point.html.twig' with {
                     type: 'half'
-                } %}
-            {% endif %}
-
-            {% if blank > 0 %}
-                {% for star in range(1,blank) %}
-                    {% sw_include '@Storefront/storefront/component/review/point.html.twig' with {
+                } -%}
+            {%- endif -%}
+            {%- if blank > 0 -%}
+                {%- for star in range(1, blank) -%}
+                    {%- sw_include '@Storefront/storefront/component/review/point.html.twig' with {
                         type: 'blank'
-                    } %}
-                {% endfor %}
-            {% endif %}
-            <p class="product-review-rating-alt-text visually-hidden">
-                {{ altText }}
-            </p>
+                    } -%}
+                {%- endfor -%}
+            {%- endif -%}
+            <p class="product-review-rating-alt-text visually-hidden">{{ altText }}</p>
         </div>
-    {% endblock %}
-{% endblock %}
+    {%- endblock -%}
+{%- endblock -%}

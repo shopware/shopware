@@ -1,39 +1,48 @@
 {% block component_review_item %}
     {% set reviewVerifcation = 0 %}
 
+    {% if isJsonLdActive is not defined %}
+        {% set isJsonLdActive = false %}
+        {% if feature('JSON_LD_DATA') %}
+            {% set isJsonLdActive = true %}
+        {% endif %}
+    {% endif %}
+
+    {% set reviewLangCode = review.language ? review.language.translationCode.code : null %}
+
     {# @deprecated tag:v6.8.0 - Review microdata replaced by JSON-LD in json-ld-product.html.twig. Will be removed. #}
     <div class="product-detail-review-item"
-         {% if not feature('JSON_LD_DATA') %}
+         {% if not isJsonLdActive %}
          itemprop="review"
          itemscope
          itemtype="https://schema.org/Review"
          {% endif %}>
         {% block component_review_item_meta_published %}
             {# @deprecated tag:v6.8.0 - Review datePublished microdata replaced by JSON-LD in json-ld-product.html.twig. Will be removed. #}
-            {% if not feature('JSON_LD_DATA') %}
+            {% if not isJsonLdActive %}
                 <meta itemprop="datePublished" content="{{ review.createdAt|date }}">
             {% endif %}
         {% endblock %}
 
         {% block component_review_item_meta_title %}
             {# @deprecated tag:v6.8.0 - Review name microdata replaced by JSON-LD in json-ld-product.html.twig. Will be removed. #}
-            {% if not feature('JSON_LD_DATA') %}
+            {% if not isJsonLdActive %}
                 <meta itemprop="name" content="{{ review.title }}">
             {% endif %}
         {% endblock %}
 
         {% block component_review_item_meta_lang %}
             {# @deprecated tag:v6.8.0 - Review inLanguage microdata replaced by JSON-LD in json-ld-product.html.twig. Will be removed. #}
-            {% if not feature('JSON_LD_DATA') and review.language %}
-                <meta itemprop="inLanguage" content="{{ review.language.translationCode.code }}">
+            {% if not isJsonLdActive and reviewLangCode %}
+                <meta itemprop="inLanguage" content="{{ reviewLangCode }}">
             {% endif %}
         {% endblock %}
 
         {% block component_review_item_meta_author %}
             {# @deprecated tag:v6.8.0 - Review author microdata replaced by JSON-LD in json-ld-product.html.twig. Will be removed. #}
-            {% if not feature('JSON_LD_DATA') %}
+            {% if not isJsonLdActive %}
                 <div itemprop="author" itemtype="https://schema.org/Person" itemscope>
-                    <meta itemprop="name" content="{{ review.externalUser ?: 'detail.reviewAnonymousAuthor'|trans|striptags }}">
+                    <meta itemprop="name" content="{{ review.externalUser ?: (reviewAnonymousAuthor ?? ('detail.reviewAnonymousAuthor'|trans|striptags)) }}">
                 </div>
             {% endif %}
         {% endblock %}
@@ -57,7 +66,7 @@
 
                 {% block component_review_item_title %}
                     <div class="col-md-auto product-detail-review-item-title">
-                        <p class="h5"{% if review.language %} lang="{{ review.language.translationCode.code }}"{% endif %}>
+                        <p class="h5"{% if reviewLangCode %} lang="{{ reviewLangCode }}"{% endif %}>
                             {{ review.title }}
                         </p>
                     </div>
@@ -83,10 +92,10 @@
         {% block component_review_item_content %}
             {# @deprecated tag:v6.8.0 - Review description microdata replaced by JSON-LD in json-ld-product.html.twig. Will be removed. #}
             <p class="product-detail-review-item-content"
-               {% if not feature('JSON_LD_DATA') %}
+               {% if not isJsonLdActive %}
                itemprop="description"
                {% endif %}
-               {% if review.language %} lang="{{ review.language.translationCode.code }}"{% endif %}>
+               {% if reviewLangCode %} lang="{{ reviewLangCode }}"{% endif %}>
                 {{ review.content|nl2br }}
             </p>
         {% endblock %}
@@ -96,7 +105,7 @@
                 <div class="product-detail-review-item-comment">
                     <blockquote class="blockquote">
                         <footer class="blockquote-footer">
-                            {{ 'detail.reviewCommentLabel'|trans|sw_sanitize }}{{ review.comment }}
+                            {% if reviewCommentLabel is defined and reviewCommentLabel is not null %}{{ reviewCommentLabel }}{% else %}{{ 'detail.reviewCommentLabel'|trans|sw_sanitize }}{% endif %}{{ review.comment }}
                         </footer>
                     </blockquote>
                 </div>

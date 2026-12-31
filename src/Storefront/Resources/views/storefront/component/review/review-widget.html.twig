@@ -1,4 +1,11 @@
 {% block component_review_widget %}
+    {% if isJsonLdActive is not defined %}
+        {% set isJsonLdActive = false %}
+        {% if feature('JSON_LD_DATA') %}
+            {% set isJsonLdActive = true %}
+        {% endif %}
+    {% endif %}
+
     <div class="sticky-top product-detail-review-widget">
         {% block component_review_info_container %}
             {% block component_review_info %}
@@ -12,12 +19,12 @@
                     {% block component_review_overview %}
                         {# @deprecated tag:v6.8.0 - AggregateRating microdata replaced by JSON-LD in json-ld-product.html.twig. Will be removed. #}
                         <div class="product-detail-review-rating"
-                            {% if not feature('JSON_LD_DATA') and totalReviewCount > 0 %}
+                            {% if not isJsonLdActive and totalReviewCount > 0 %}
                             itemprop="aggregateRating" itemscope itemtype="https://schema.org/AggregateRating"
                             {% endif %}>
 
                             {# @deprecated tag:v6.8.0 - AggregateRating microdata replaced by JSON-LD in json-ld-product.html.twig. Will be removed. #}
-                            {% if not feature('JSON_LD_DATA') and totalReviewCount > 0 %}
+                            {% if not isJsonLdActive and totalReviewCount > 0 %}
                                 <meta itemprop="bestRating" content="5">
                                 <meta itemprop="ratingCount" content="{{ totalReviewCount }}">
                                 <meta itemprop="ratingValue" content="{{ productAvgRating }}">
@@ -51,21 +58,25 @@
 
             {% block component_review_filter %}
                 {% if totalReviewCount > 0 %}
+                    {% set widgetRequestLanguage = requestLanguage is defined ? requestLanguage : app.request.get('language') %}
+                    {% set widgetRequestSort = requestSort is defined ? requestSort : app.request.get('sort') %}
+                    {% set widgetRequestPoints = requestPoints is defined ? requestPoints : app.request.get('points') %}
+
                     <div class="js-review-filter">
                         <form class="review-filter-form"
-                              action="{{ path('frontend.product.reviews', { productId: reviews.productId, parentId: reviews.parentId }) }}"
+                              action="{{ reviewsFormAction ?? path('frontend.product.reviews', { productId: reviews.productId, parentId: reviews.parentId }) }}"
                               method="post"
                               data-form-ajax-submit="true"
                               data-form-ajax-submit-options="{{ formAjaxSubmitOptions|json_encode }}">
 
                             <input type="hidden" name="redirectTo" value="{{ redirectTo }}">
 
-                            {% if app.request.get('language') %}
-                                <input type="hidden" name="language" value="{{ app.request.get('language') }}">
+                            {% if widgetRequestLanguage %}
+                                <input type="hidden" name="language" value="{{ widgetRequestLanguage }}">
                             {% endif %}
 
-                            {% if app.request.get('sort') %}
-                                <input type="hidden" name="sort" value="{{ app.request.get('sort') }}">
+                            {% if widgetRequestSort %}
+                                <input type="hidden" name="sort" value="{{ widgetRequestSort }}">
                             {% endif %}
 
                             {% for matrix in reviews.matrix.matrix %}
@@ -79,8 +90,8 @@
                                                                class="form-check-input"
                                                                id="reviewRating{{ matrix.points }}"
                                                                name="points[]"
-                                                            {% if app.request.get('points') %}
-                                                                {% for points in app.request.get('points') %}
+                                                            {% if widgetRequestPoints %}
+                                                                {% for points in widgetRequestPoints %}
                                                                     {% if points == matrix.points %}
                                                                         checked="checked"
                                                                     {% endif %}

@@ -88,6 +88,47 @@ class StockStorage extends AbstractStockStorage
     }
 
     /**
+     * Lock all ordered products in primary key order. Only closeout products restrict the quantity.
+     *
+     * @param list<string> $ids
+     *
+     * @return array<string, array{stock: int, isCloseout: bool}>
+     */
+    protected function lockProducts(array $ids, SalesChannelContext $context): array
+    {
+        if ($ids === [] || $context->getContext()->getVersionId() !== Defaults::LIVE_VERSION) {
+            return [];
+        }
+
+        $version = Uuid::fromHexToBytes(Defaults::LIVE_VERSION);
+
+        // Read inherited closeout flags without including parent rows in the locking query block.
+        $products = $this->connection->fetchAllAssociative(
+            <<<'SQL'
+                SELECT LOWER(HEX(product.id)) AS id, product.stock,
+                    COALESCE(product.is_closeout, (
+                        SELECT parent.is_closeout
+                        FROM product parent
+                        WHERE parent.id = product.parent_id AND parent.version_id = product.version_id
+                    ), 0) AS is_closeout
+                FROM product
+                WHERE product.id IN (:ids) AND product.version_id = :version
+                ORDER BY product.id
+                FOR UPDATE
+            SQL,
+            ['ids' => Uuid::fromHexToBytesList($ids), 'version' => $version],
+            ['ids' => ArrayParameterType::BINARY]
+        );
+
+        $locked = [];
+        foreach ($products as $product) {
+            $locked[$product['id']] = ['stock' => (int) $product['stock'], 'isCloseout' => (bool) $product['is_closeout']];
+        }
+
+        return $locked;
+    }
+
+    /**
      * @param list<string> $ids
      */
     private function updateAvailableFlag(array $ids, Context $context): void

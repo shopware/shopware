@@ -48,6 +48,12 @@ Sanitized HTML may contain escaped `&lt;` and `&gt;` again, so don't decode it b
 
 ## Core
 
+### Closeout stock is checked again at order placement
+
+If another checkout takes the last units, API clients should reload the cart on a `ProductOutOfStockError`.
+Stock decorators should return current stock from `load()`, which now also runs at order placement.
+Extensions that manage their own inventory can override `AbstractStockStorage::lockForOrder()` to reserve stock.
+
 ### MCP write results report the operation of every record
 
 The `shopware-entity-upsert` and `shopware-entity-delete` tools now list each written record with the operation the DAL reports for it: `insert`, `update` or `delete`.

@@ -13,8 +13,10 @@ use Shopware\Core\Checkout\Cart\LineItem\LineItem;
 use Shopware\Core\Checkout\Cart\Order\OrderConversionContext;
 use Shopware\Core\Checkout\Cart\Order\OrderConverter;
 use Shopware\Core\Checkout\Cart\Order\OrderPersister;
+use Shopware\Core\Checkout\CheckoutPermissions;
 use Shopware\Core\Checkout\Order\Exception\EmptyCartException;
 use Shopware\Core\Checkout\Order\OrderEntity;
+use Shopware\Core\Content\Product\Stock\AbstractStockStorage;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Test\Generator;
@@ -49,13 +51,36 @@ class OrderPersisterTest extends TestCase
         $repo = $this->createMock(EntityRepository::class);
         $repo
             ->expects($this->once())
-            ->method('create')
-            ->with([['id' => $order->getId()]], $context->getContext());
+            ->method('createWithDeferredEvents')
+            ->with([['id' => $order->getId()]], $context->getContext())
+            ->willReturn(static function (): void {});
 
-        $persister = new OrderPersister($repo, $orderConverter, static::createStub(CartSerializationCleaner::class));
+        $persister = new OrderPersister($repo, $orderConverter, static::createStub(CartSerializationCleaner::class), $this->createTransactionalConnection(), static::createStub(AbstractStockStorage::class));
         $id = $persister->persist($cart, $context);
 
         static::assertSame('test-id', $id);
+    }
+
+    public function testSkippingStockValidationStillLocksProducts(): void
+    {
+        $context = Generator::generateSalesChannelContext();
+        $context->setPermissions([CheckoutPermissions::SKIP_PRODUCT_STOCK_VALIDATION => true]);
+        $productId = 'a07b5464f9434b8cb75a6119d421f22b';
+        $cart = new Cart('token');
+        $cart->add(new LineItem($productId, LineItem::PRODUCT_LINE_ITEM_TYPE, $productId));
+
+        $storage = $this->createMock(AbstractStockStorage::class);
+        $storage->expects($this->once())->method('lockForOrder')
+            ->with([$productId => 1], $context)
+            ->willReturn([$productId]);
+
+        $converter = static::createStub(OrderConverter::class);
+        $converter->method('convertToOrder')->willReturn(['id' => 'order-id']);
+        $repo = $this->createMock(EntityRepository::class);
+        $repo->expects($this->once())->method('createWithDeferredEvents')->willReturn(static function (): void {});
+
+        $persister = new OrderPersister($repo, $converter, static::createStub(CartSerializationCleaner::class), $this->createTransactionalConnection(), $storage);
+        static::assertSame('order-id', $persister->persist($cart, $context));
     }
 
     public function testWithBlockingCart(): void
@@ -80,6 +105,8 @@ class OrderPersisterTest extends TestCase
             static::createStub(EntityRepository::class),
             static::createStub(OrderConverter::class),
             static::createStub(CartSerializationCleaner::class),
+            $this->createTransactionalConnection(),
+            static::createStub(AbstractStockStorage::class),
         );
 
         $this->expectException(CartException::class);
@@ -99,6 +126,8 @@ class OrderPersisterTest extends TestCase
             static::createStub(EntityRepository::class),
             static::createStub(OrderConverter::class),
             static::createStub(CartSerializationCleaner::class),
+            $this->createTransactionalConnection(),
+            static::createStub(AbstractStockStorage::class),
         );
 
         $this->expectExceptionObject(CartException::customerNotLoggedIn());
@@ -116,6 +145,8 @@ class OrderPersisterTest extends TestCase
             static::createStub(EntityRepository::class),
             static::createStub(OrderConverter::class),
             static::createStub(CartSerializationCleaner::class),
+            $this->createTransactionalConnection(),
+            static::createStub(AbstractStockStorage::class),
         );
 
         $this->expectExceptionObject(new EmptyCartException());
@@ -153,10 +184,14 @@ class OrderPersisterTest extends TestCase
             ->method('convertToOrder')
             ->willReturn(['id' => $order->getId()]);
 
+        $repo = static::createStub(EntityRepository::class);
+        $repo->method('createWithDeferredEvents')->willReturn(static function (): void {});
         $persister = new OrderPersister(
-            static::createStub(EntityRepository::class),
+            $repo,
             $orderConverter,
             $cartSerializationCleaner,
+            $this->createTransactionalConnection(),
+            static::createStub(AbstractStockStorage::class),
         );
 
         $persister->persist($cart, $context);
@@ -164,5 +199,13 @@ class OrderPersisterTest extends TestCase
         static::assertNotNull($cart->getLineItems()->first());
 
         static::assertSame($cart->getLineItems()->first()->getPayloadValue('customFields'), []);
+    }
+
+    private function createTransactionalConnection(): Connection
+    {
+        $connection = static::createStub(Connection::class);
+        $connection->method('transactional')->willReturnCallback(static fn (\Closure $closure) => $closure($connection));
+
+        return $connection;
     }
 }

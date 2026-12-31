@@ -21,7 +21,9 @@ class Applier
     {
         $applierIndexes = [];
 
-        if ($applierKey === self::APPLIER_ALL && $maxItems === self::UNLIMITED) {
+        // every item of several packages can be discounted,
+        // the maximum is counted over all packages when the items are collected
+        if ($applierKey === self::APPLIER_ALL && ($maxItems === self::UNLIMITED || $originalPackageCount > 1)) {
             return $applierIndexes;
         }
 

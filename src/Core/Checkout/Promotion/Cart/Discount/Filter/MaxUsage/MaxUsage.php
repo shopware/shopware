@@ -19,6 +19,11 @@ class MaxUsage
             return $maxItemUsages;
         }
 
+        // all items can be discounted, so it's not limited to 1 item per package
+        if ($applierKey === self::APPLIER_ALL) {
+            return (int) $maxUsageKey;
+        }
+
         // the applier key defines "what" item is being
         // used from a package.
         // thus our count is the number or original found packages

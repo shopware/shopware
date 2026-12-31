@@ -4,6 +4,7 @@ namespace Shopware\Tests\Unit\Core\Checkout\Cart\Promotion\Cart\Discount\Filter\
 
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Promotion\Cart\Discount\Filter\Applier\Applier;
 use Shopware\Core\Framework\Log\Package;
@@ -117,5 +118,15 @@ class ApplierTest extends TestCase
         ];
 
         static::assertSame($expected, $indexes);
+    }
+
+    #[Group('promotions')]
+    #[TestDox('All items of several packages are used, also when their number is limited')]
+    public function testUsesAllItemsOfSeveralPackages(): void
+    {
+        $applier = new Applier();
+
+        static::assertSame([], $applier->findIndexes('ALL', 2, 3, 3), 'vertical picker');
+        static::assertSame([], $applier->findIndexes('ALL', 2, 1, 3), 'horizontal picker');
     }
 }

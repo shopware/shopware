@@ -108,4 +108,22 @@ class MaxUsageTest extends TestCase
 
         static::assertSame(-1, $items);
     }
+
+    /**
+     * This test verifies that a limit for all items
+     * is not reduced to 1 item per package.
+     */
+    #[Group('promotions')]
+    public function testMultipleGroupsMax5(): void
+    {
+        $usage = new MaxUsage();
+
+        $items = $usage->getMaxItemCount(
+            'ALL',
+            '5',
+            3
+        );
+
+        static::assertSame(5, $items);
+    }
 }

@@ -11,12 +11,7 @@ const { mapPropertyErrors } = Shopware.Component.getComponentHelper();
 export default {
     template,
 
-    inject: [
-        'repositoryFactory',
-        'syncService',
-        'acl',
-        'feature',
-    ],
+    inject: ['repositoryFactory', 'syncService', 'acl', 'feature'],
 
     emits: ['close', 'finish'],
 

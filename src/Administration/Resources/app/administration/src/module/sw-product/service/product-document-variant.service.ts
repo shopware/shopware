@@ -91,14 +91,7 @@ export default class ProductDocumentVariantService {
         criteria.setTotalCountMode(0);
         criteria.addFields('productId', 'mediaId', 'title');
         criteria.addIncludes({
-            product_document: [
-                'id',
-                'versionId',
-                'productId',
-                'mediaId',
-                'title',
-                'translated',
-            ],
+            product_document: ['id', 'versionId', 'productId', 'mediaId', 'title', 'translated'],
         });
         criteria.addFilter(Criteria.equals('product.parentId', productId));
         criteria.addFilter(Criteria.equalsAny('mediaId', [...new Set(operations.map(({ mediaId }) => mediaId))]));

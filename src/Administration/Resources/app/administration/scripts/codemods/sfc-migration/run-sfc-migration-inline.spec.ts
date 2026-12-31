@@ -287,12 +287,7 @@ describe('scripts/codemods/sfc-migration/run-sfc-migration inline registrations'
 
         const cli = spawnSync(
             process.execPath,
-            [
-                '-r',
-                'ts-node/register/transpile-only',
-                path.join(__dirname, 'run-sfc-migration.ts'),
-                tmpDir,
-            ],
+            ['-r', 'ts-node/register/transpile-only', path.join(__dirname, 'run-sfc-migration.ts'), tmpDir],
             { cwd: process.cwd(), encoding: 'utf8' },
         );
 

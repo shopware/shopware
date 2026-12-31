@@ -180,10 +180,7 @@ interface SnippetDetails {
  *
  * The placeholders of a text with plural forms that vue-i18n fills from the plural count of `$t`.
  */
-export const PLURAL_COUNT_PLACEHOLDERS = [
-    'count',
-    'n',
-];
+export const PLURAL_COUNT_PLACEHOLDERS = ['count', 'n'];
 
 /**
  * What core registers into a registry of the Administration, by the name plugin code uses it with.
@@ -393,11 +390,7 @@ export const KINDS = Object.keys(MEMBER_KINDS) as MemberKind[];
  *
  * The kinds that plugin code calls, with parameters and a return value.
  */
-export const CALLABLE_KINDS = [
-    'method',
-    'action',
-    'filter',
-] as const satisfies readonly MemberKind[];
+export const CALLABLE_KINDS = ['method', 'action', 'filter'] as const satisfies readonly MemberKind[];
 
 /** @private */
 export type CallableKind = (typeof CALLABLE_KINDS)[number];
@@ -600,10 +593,7 @@ export function positionKind(host: string): PositionKind {
  * the positions it renders from it.
  */
 export function rendersAtIdentifier(host: string): boolean {
-    return ![
-        'card',
-        'attribute',
-    ].includes(positionKind(host));
+    return !['card', 'attribute'].includes(positionKind(host));
 }
 
 /**

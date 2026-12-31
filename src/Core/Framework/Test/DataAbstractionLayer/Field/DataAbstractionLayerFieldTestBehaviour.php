@@ -86,9 +86,7 @@ trait DataAbstractionLayerFieldTestBehaviour
 
             $container->get(DefinitionInstanceRegistry::class)->register($definition);
 
-            if ($ret === null) {
-                $ret = $definition;
-            }
+            $ret ??= $definition;
         }
 
         if (!$ret) {

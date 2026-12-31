@@ -366,12 +366,7 @@ describe('scripts/generate-public-api/read/globals/global-units', () => {
                 "import { build, Kind } from 'src/core/factory/example.factory';",
             );
 
-            expect(sections(tree, 'Shopware.Example')).toEqual([
-                'properties',
-                '  Kind: any',
-                'methods',
-                '  build(): any',
-            ]);
+            expect(sections(tree, 'Shopware.Example')).toEqual(['properties', '  Kind: any', 'methods', '  build(): any']);
         });
 
         it('shows a marker once that the member and the object it holds both carry', () => {

@@ -43,12 +43,7 @@ export default {
     },
 
     computed: {
-        ...mapPropertyErrors('deliveryTime', [
-            'name',
-            'min',
-            'max',
-            'unit',
-        ]),
+        ...mapPropertyErrors('deliveryTime', ['name', 'min', 'max', 'unit']),
 
         deliveryTimeRepository() {
             return this.repositoryFactory.create('delivery_time');
@@ -135,6 +130,12 @@ export default {
 
         showCustomFields() {
             return this.deliveryTime && this.customFieldSets && this.customFieldSets.length > 0;
+        },
+    },
+
+    watch: {
+        '$route.params.id'() {
+            this.createdComponent();
         },
     },
 

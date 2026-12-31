@@ -74,14 +74,7 @@ async function createWrapper(options = {}) {
                                 <slot name="pagination"></slot>
                             </div>
                         `,
-                        props: [
-                            'dataSource',
-                            'columns',
-                            'showSelection',
-                            'showActions',
-                            'plainAppearance',
-                            'isLoading',
-                        ],
+                        props: ['dataSource', 'columns', 'showSelection', 'showActions', 'plainAppearance', 'isLoading'],
                     },
                     'sw-label': {
                         template:
@@ -91,14 +84,7 @@ async function createWrapper(options = {}) {
                     'sw-pagination': {
                         template:
                             '<button class="sw-pagination" @click="$emit(\'page-change\', { page: 2, limit })"><slot></slot></button>',
-                        props: [
-                            'page',
-                            'limit',
-                            'steps',
-                            'total',
-                            'totalVisible',
-                            'autoHide',
-                        ],
+                        props: ['page', 'limit', 'steps', 'total', 'totalVisible', 'autoHide'],
                     },
                     'mt-icon': {
                         template: '<span class="mt-icon" :data-name="name"><slot></slot></span>',

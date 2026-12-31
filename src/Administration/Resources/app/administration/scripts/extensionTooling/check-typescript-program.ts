@@ -25,12 +25,7 @@ import type { TargetProgramGroup } from './check-pipeline';
 import type { Limiter, ToolRunResult, ToolStatus } from './check-types';
 
 export function buildVueTscArguments(vueTscPath: string, tsconfigPath: string): string[] {
-    return [
-        vueTscPath,
-        '--noEmit',
-        '--project',
-        tsconfigPath,
-    ];
+    return [vueTscPath, '--noEmit', '--project', tsconfigPath];
 }
 
 /**
@@ -118,12 +113,7 @@ async function verifyVueTscCoverage(
     projectRoot: string,
     expectedFiles: (target: AdministrationTarget) => string[],
 ): Promise<{ error?: string; command: string }> {
-    const args = [
-        vueTscPath,
-        '--showConfig',
-        '--project',
-        group.configPath,
-    ];
+    const args = [vueTscPath, '--showConfig', '--project', group.configPath];
     const command = formatCommand(projectRoot, args);
     const resolved = await runCommand(process.execPath, args, projectRoot);
 

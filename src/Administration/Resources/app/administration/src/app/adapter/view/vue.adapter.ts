@@ -876,12 +876,7 @@ export default class VueAdapter extends ViewAdapter {
             const moduleTitle = this.$route.meta.$module?.title as string;
             const pageTitle = this.$root.$t(moduleTitle);
 
-            const params = [
-                baseTitle,
-                pageTitle,
-                identifier,
-                ...additionalParams,
-            ].filter((item) => {
+            const params = [baseTitle, pageTitle, identifier, ...additionalParams].filter((item) => {
                 return item !== null && item.trim() !== '';
             });
 

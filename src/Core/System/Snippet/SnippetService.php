@@ -407,18 +407,16 @@ class SnippetService
                 }
 
                 foreach ($fileSnippets[$setId]['snippets'] as $index => $_snippet) {
-                    if (!isset($fileSnippets[$currentSetId]['snippets'][$index])) {
-                        $fileSnippets[$currentSetId]['snippets'][$index] = [
-                            'value' => '',
-                            'translationKey' => $index,
-                            'author' => '',
-                            'origin' => '',
-                            'resetTo' => '',
-                            'setId' => $currentSetId,
-                            'id' => null,
-                            'hasFileValue' => false,
-                        ];
-                    }
+                    $fileSnippets[$currentSetId]['snippets'][$index] ??= [
+                        'value' => '',
+                        'translationKey' => $index,
+                        'author' => '',
+                        'origin' => '',
+                        'resetTo' => '',
+                        'setId' => $currentSetId,
+                        'id' => null,
+                        'hasFileValue' => false,
+                    ];
                 }
 
                 ksort($fileSnippets[$currentSetId]['snippets']);

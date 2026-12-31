@@ -17,6 +17,21 @@ use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 #[Package('discovery')]
 class UnusedMediaSubscriber implements EventSubscriberInterface
 {
+    /**
+     * Fields of the CMS elements containing a media id, elements of extensions using the same fields are covered as well
+     */
+    private const MEDIA_FIELDS = ['media', 'previewMedia'];
+
+    /**
+     * Columns containing the layout overrides, by their table
+     */
+    private const OVERRIDE_COLUMNS = [
+        'category_translation' => 'slot_config',
+        'product_translation' => 'slot_config',
+        'landing_page_translation' => 'slot_config',
+        'sales_channel_translation' => 'home_slot_config',
+    ];
+
     public function __construct(
         private readonly Connection $connection
     ) {
@@ -36,29 +51,35 @@ class UnusedMediaSubscriber implements EventSubscriberInterface
         }
 
         $event->markAsUsed($this->findMediaIdsInImageGalleries($event));
-        $event->markAsUsed($this->findMediaIdsInImages($event));
 
-        foreach (['category_translation', 'product_translation'] as $table) {
-            $event->markAsUsed($this->findMediaIdsInImageGalleriesInOverridesTable($table, $event));
-            $event->markAsUsed($this->findMediaIdsInImagesInOverridesTable($table, $event));
+        foreach (self::MEDIA_FIELDS as $field) {
+            $event->markAsUsed($this->findMediaIdsInField($field, $event));
+        }
+
+        foreach (self::OVERRIDE_COLUMNS as $table => $column) {
+            $event->markAsUsed($this->findMediaIdsInImageGalleriesInOverridesTable($table, $column, $event));
+
+            foreach (self::MEDIA_FIELDS as $field) {
+                $event->markAsUsed($this->findMediaIdsInFieldInOverridesTable($table, $column, $field, $event));
+            }
         }
     }
 
     /**
      * @return array<string>
      */
-    private function findMediaIdsInImageGalleriesInOverridesTable(string $table, UnusedMediaSearchEvent $event): array
+    private function findMediaIdsInImageGalleriesInOverridesTable(string $table, string $column, UnusedMediaSearchEvent $event): array
     {
         $sql = <<<'SQL'
-        SELECT JSON_EXTRACT(slot_config, "$.*.sliderItems.value[*].mediaId") as mediaId
+        SELECT JSON_EXTRACT($column, "$.*.sliderItems.value[*].mediaId") as mediaId
         FROM `$table`
         WHERE JSON_OVERLAPS(
-            JSON_EXTRACT(slot_config, "$.*.sliderItems.value[*].mediaId"),
+            JSON_EXTRACT($column, "$.*.sliderItems.value[*].mediaId"),
             JSON_ARRAY(%s)
         );
         SQL;
 
-        $sql = str_replace('$table', $table, $sql);
+        $sql = str_replace(['$table', '$column'], [$table, $column], $sql);
 
         return $this->executeQueryWithIds($sql, $event);
     }
@@ -66,18 +87,18 @@ class UnusedMediaSubscriber implements EventSubscriberInterface
     /**
      * @return array<string>
      */
-    private function findMediaIdsInImagesInOverridesTable(string $table, UnusedMediaSearchEvent $event): array
+    private function findMediaIdsInFieldInOverridesTable(string $table, string $column, string $field, UnusedMediaSearchEvent $event): array
     {
         $sql = <<<'SQL'
-        SELECT JSON_EXTRACT(slot_config, "$.*.media.value") as mediaId
+        SELECT JSON_EXTRACT($column, "$.*.$field.value", "$.*.$field.value[*]") as mediaId
         FROM `$table`
         WHERE JSON_OVERLAPS(
-            JSON_EXTRACT(slot_config, "$.*.media.value"),
+            JSON_EXTRACT($column, "$.*.$field.value", "$.*.$field.value[*]"),
             JSON_ARRAY(%s)
         );
         SQL;
 
-        $sql = str_replace('$table', $table, $sql);
+        $sql = str_replace(['$table', '$column', '$field'], [$table, $column, $field], $sql);
 
         return $this->executeQueryWithIds($sql, $event);
     }
@@ -90,9 +111,7 @@ class UnusedMediaSubscriber implements EventSubscriberInterface
         $sql = <<<'SQL'
         SELECT JSON_EXTRACT(config, "$.sliderItems.value[*].mediaId") as mediaId
         FROM cms_slot_translation
-        INNER JOIN cms_slot ON (cms_slot_translation.cms_slot_id = cms_slot.id)
-        WHERE (cms_slot.type = 'image-slider' OR cms_slot.type = 'image-gallery')
-        AND JSON_OVERLAPS(
+        WHERE JSON_OVERLAPS(
             JSON_EXTRACT(config, "$.sliderItems.value[*].mediaId"),
             JSON_ARRAY(%s)
         );
@@ -104,18 +123,18 @@ class UnusedMediaSubscriber implements EventSubscriberInterface
     /**
      * @return array<string>
      */
-    private function findMediaIdsInImages(UnusedMediaSearchEvent $event): array
+    private function findMediaIdsInField(string $field, UnusedMediaSearchEvent $event): array
     {
         $sql = <<<'SQL'
-        SELECT JSON_ARRAY(JSON_EXTRACT(config, "$.media.value")) as mediaId
+        SELECT JSON_ARRAY(JSON_EXTRACT(config, "$.$field.value")) as mediaId
         FROM cms_slot_translation
-        INNER JOIN cms_slot ON (cms_slot_translation.cms_slot_id = cms_slot.id)
-        WHERE cms_slot.type = 'image'
-        AND JSON_OVERLAPS(
-            JSON_EXTRACT(config, "$.media.value"),
+        WHERE JSON_OVERLAPS(
+            JSON_EXTRACT(config, "$.$field.value"),
             JSON_ARRAY(%s)
         );
         SQL;
+
+        $sql = str_replace('$field', $field, $sql);
 
         return $this->executeQueryWithIds($sql, $event);
     }
@@ -129,9 +148,18 @@ class UnusedMediaSubscriber implements EventSubscriberInterface
             \sprintf($sql, implode(',', array_map(static fn (string $id): string => \sprintf('"%s"', $id), $event->getUnusedIds())))
         );
 
-        // json_decode each row and flatten the result to an array of ids
-        return array_merge(
-            ...array_map(static fn (string $ids): mixed => json_decode($ids, true, flags: \JSON_THROW_ON_ERROR), $result)
-        );
+        $mediaIds = [];
+        foreach ($result as $row) {
+            $values = json_decode($row, true, flags: \JSON_THROW_ON_ERROR);
+
+            // extensions may store a list of ids in a field, so the depth of the values differs
+            array_walk_recursive($values, static function (mixed $value) use (&$mediaIds): void {
+                if (\is_string($value)) {
+                    $mediaIds[] = $value;
+                }
+            });
+        }
+
+        return $mediaIds;
     }
 }

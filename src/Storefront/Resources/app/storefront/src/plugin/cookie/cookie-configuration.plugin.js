@@ -23,7 +23,7 @@
  * Event handlers:
  * Applies its "openOffCanvas"-eventHandler to:
  * 1) '.js-cookie-configuration-button button'
- * 2) `[href="${window.router['frontend.cookie.offcanvas']}"]`
+ * 2) `[href="${window.router['frontend.cookie.offcanvas']}"], [href="/cookie/offcanvas"]`
  * Can be opened manually using the public method "openOffCanvas"
  *
  * Events:
@@ -64,7 +64,7 @@ export default class CookieConfiguration extends Plugin {
         globalButtonAcceptAllSelector: '.js-cookie-accept-all-button',
         globalButtonPermissionSelector: '.js-cookie-permission-button',
         parentInputSelector: '.offcanvas-cookie-parent-input',
-        customLinkSelector: `[href="${window.router['frontend.cookie.offcanvas']}"]`,
+        customLinkSelector: `[href="${window.router['frontend.cookie.offcanvas']}"], [href="/cookie/offcanvas"]`,
         entriesActiveClass: 'offcanvas-cookie-entries--active',
         entriesClass: 'offcanvas-cookie-entries',
         groupClass: 'offcanvas-cookie-group',

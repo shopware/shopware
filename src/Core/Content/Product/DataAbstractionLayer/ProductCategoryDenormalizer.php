@@ -267,7 +267,7 @@ class ProductCategoryDenormalizer
         foreach ($inserts as $insert) {
             $queue->addInsert('product_category_tree', $insert);
         }
-        $queue->execute();
+        $queue->executeWithinTransaction();
     }
 
     /**

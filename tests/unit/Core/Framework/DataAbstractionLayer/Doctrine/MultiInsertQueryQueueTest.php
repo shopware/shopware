@@ -54,6 +54,19 @@ class MultiInsertQueryQueueTest extends TestCase
         }
     }
 
+    public function testExecuteWithinTransactionOpensNoTransaction(): void
+    {
+        $connection = $this->createMock(Connection::class);
+        $connection->expects($this->never())->method('transactional');
+        $connection->expects($this->never())->method('beginTransaction');
+        $connection->expects($this->once())->method('executeStatement');
+
+        $queue = new MultiInsertQueryQueue($connection);
+        $queue->addInsert('table1', ['id' => 1]);
+        $queue->executeWithinTransaction();
+        $queue->executeWithinTransaction();
+    }
+
     /**
      * @return iterable<string, array{
      *     inserts: Inserts,

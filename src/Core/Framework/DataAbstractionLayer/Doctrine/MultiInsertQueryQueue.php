@@ -70,13 +70,22 @@ class MultiInsertQueryQueue
             return;
         }
 
-        $queries = $this->prepareQueries();
-        RetryableTransaction::retryable($this->connection, function () use ($queries): void {
-            foreach ($queries as $query) {
-                $this->connection->executeStatement($query['query'], $query['values'], $query['types']);
-            }
-        });
-        unset($queries);
+        // Empty the queue only after the commit, because a retry needs the inserts again
+        RetryableTransaction::retryable($this->connection, $this->executeQueries(...));
+
+        $this->inserts = [];
+    }
+
+    /**
+     * @internal
+     *
+     * Executes the inserts without a transaction of their own, which would only add a savepoint per call. The caller must
+     * have opened a transaction and must roll it back if this method throws.
+     * The queue is empty afterwards, so fill it inside of the closure if the transaction is retried.
+     */
+    public function executeWithinTransaction(): void
+    {
+        $this->executeQueries();
 
         $this->inserts = [];
     }
@@ -87,6 +96,13 @@ class MultiInsertQueryQueue
     public function addUpdateFieldOnDuplicateKey(string $table, string $updateField): void
     {
         $this->updateFieldsOnDuplicateKey[$table][] = $updateField;
+    }
+
+    private function executeQueries(): void
+    {
+        foreach ($this->prepareQueries() as $query) {
+            $this->connection->executeStatement($query['query'], $query['values'], $query['types']);
+        }
     }
 
     /**

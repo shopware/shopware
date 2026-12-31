@@ -99,7 +99,7 @@ abstract class AbstractMediaUsageIndexer extends EntityIndexer
             foreach ($rows as $row) {
                 $queue->addInsert($this->getTableName(), $row);
             }
-            $queue->execute();
+            $queue->executeWithinTransaction();
         });
     }
 

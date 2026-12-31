@@ -169,8 +169,8 @@ class EntityWriteGateway implements EntityWriteGatewayInterface
         $inserts = new MultiInsertQueryQueue($this->connection, $this->batchSize);
 
         $executeInserts = static function () use ($mappings, $inserts): void {
-            $mappings->execute();
-            $inserts->execute();
+            $mappings->executeWithinTransaction();
+            $inserts->executeWithinTransaction();
         };
 
         try {
@@ -248,8 +248,8 @@ class EntityWriteGateway implements EntityWriteGatewayInterface
                 }
             }
 
-            $mappings->execute();
-            $inserts->execute();
+            $mappings->executeWithinTransaction();
+            $inserts->executeWithinTransaction();
             if ($entityDeleteEvent->filled()) {
                 RetryableWriteTransaction::preventRetries($this->connection);
             }

@@ -13,6 +13,8 @@ use Symfony\Component\Serializer\Normalizer\NormalizerInterface;
 #[Package('framework')]
 class StructNormalizer implements DenormalizerInterface, NormalizerInterface
 {
+    private const MAX_DEPTH = 64;
+
     /**
      * Internal cache property which contains created reflection classes
      *
@@ -49,27 +51,7 @@ class StructNormalizer implements DenormalizerInterface, NormalizerInterface
      */
     public function denormalize(mixed $data, ?string $type = null, ?string $format = null, array $context = []): mixed
     {
-        if (\is_string($data) && $date = $this->createDate($data)) {
-            return $date;
-        }
-
-        if (!\is_array($data)) {
-            return $data;
-        }
-
-        if (!$this->isObject($data)) {
-            return array_map($this->denormalize(...), $data);
-        }
-
-        /** @var class-string<object> $class */
-        $class = $data['_class'];
-        unset($data['_class']);
-
-        // iterate arguments to resolve other serialized objects
-        $arguments = array_map(fn ($argument): mixed => $this->denormalize($argument), $data);
-
-        // create object instance
-        return $this->createInstance($class, $arguments);
+        return $this->denormalizeValue($data, $type, 0);
     }
 
     /**
@@ -79,7 +61,16 @@ class StructNormalizer implements DenormalizerInterface, NormalizerInterface
      */
     public function supportsDenormalization(mixed $data, string $type, ?string $format = null, array $context = []): bool
     {
-        return \is_array($data) && \array_key_exists('_class', $data);
+        if (!\is_array($data) || !\array_key_exists('_class', $data) || !\is_string($data['_class'])) {
+            return false;
+        }
+
+        $class = $data['_class'];
+        if (!is_subclass_of($class, Struct::class) || ($type !== 'array' && !is_a($class, $type, true))) {
+            return false;
+        }
+
+        return !$this->getReflectionClass($class)->isAbstract();
     }
 
     /**
@@ -88,8 +79,46 @@ class StructNormalizer implements DenormalizerInterface, NormalizerInterface
     public function getSupportedTypes(?string $format): array
     {
         return [
-            '*' => false,
+            // covers interfaces implemented by structs, supportsDenormalization() verifies the actual class
+            'object' => false,
+            'array' => false,
         ];
+    }
+
+    private function denormalizeValue(mixed $data, ?string $type, int $depth): mixed
+    {
+        if ($depth > self::MAX_DEPTH) {
+            // @phpstan-ignore shopware.domainException (Symfony's DenormalizerInterface declares this exception for unsupported input.)
+            throw new InvalidArgumentException('Maximum denormalization depth exceeded.');
+        }
+
+        if (\is_string($data) && $date = $this->createDate($data)) {
+            return $date;
+        }
+
+        if (!\is_array($data)) {
+            return $data;
+        }
+
+        if (!$this->isObject($data)) {
+            return array_map(fn (mixed $item): mixed => $this->denormalizeValue($item, null, $depth + 1), $data);
+        }
+
+        $class = $data['_class'];
+        if (!\is_string($class)) {
+            // @phpstan-ignore shopware.domainException (Symfony's DenormalizerInterface declares this exception for unsupported input.)
+            throw new InvalidArgumentException('The "_class" property must be a string.');
+        }
+        unset($data['_class']);
+
+        /** @var class-string<object> $class */
+        $reflectionClass = $this->resolveStructReflection($class, $type);
+
+        // iterate arguments to resolve other serialized objects
+        $arguments = array_map(fn (mixed $argument): mixed => $this->denormalizeValue($argument, null, $depth + 1), $data);
+
+        // create object instance
+        return $this->createInstance($reflectionClass, $arguments);
     }
 
     /**
@@ -102,9 +131,10 @@ class StructNormalizer implements DenormalizerInterface, NormalizerInterface
 
     /**
      * @param class-string<object> $class
-     * @param array<string, mixed> $arguments
+     *
+     * @return \ReflectionClass<Struct>
      */
-    private function createInstance(string $class, array $arguments): Struct
+    private function resolveStructReflection(string $class, ?string $type): \ReflectionClass
     {
         try {
             $reflectionClass = $this->getReflectionClass($class);
@@ -113,11 +143,32 @@ class StructNormalizer implements DenormalizerInterface, NormalizerInterface
             throw new InvalidArgumentException($exception->getMessage());
         }
 
-        $struct = $reflectionClass->newInstanceWithoutConstructor();
-        if (!$struct instanceof Struct) {
+        if (!$reflectionClass->isSubclassOf(Struct::class)) {
             // @phpstan-ignore shopware.domainException (Symfony's DenormalizerInterface declares this exception for unsupported input.)
             throw new InvalidArgumentException(\sprintf('Unable to unserialize a non-struct class: %s', $reflectionClass->getName()));
         }
+
+        if ($reflectionClass->isAbstract()) {
+            // @phpstan-ignore shopware.domainException (Symfony's DenormalizerInterface declares this exception for unsupported input.)
+            throw new InvalidArgumentException(\sprintf('Unable to unserialize an abstract class: %s', $reflectionClass->getName()));
+        }
+
+        if ($type !== null && $type !== 'array' && !is_a($reflectionClass->getName(), $type, true)) {
+            // @phpstan-ignore shopware.domainException (Symfony's DenormalizerInterface declares this exception for unsupported input.)
+            throw new InvalidArgumentException(\sprintf('Unable to unserialize class "%s" into expected type "%s".', $reflectionClass->getName(), $type));
+        }
+
+        /** @var \ReflectionClass<Struct> $reflectionClass */
+        return $reflectionClass;
+    }
+
+    /**
+     * @param \ReflectionClass<Struct> $reflectionClass
+     * @param array<string, mixed> $arguments
+     */
+    private function createInstance(\ReflectionClass $reflectionClass, array $arguments): Struct
+    {
+        $struct = $reflectionClass->newInstanceWithoutConstructor();
 
         if (!$reflectionClass->getConstructor()) {
             $struct->assign($arguments);
@@ -156,7 +207,6 @@ class StructNormalizer implements DenormalizerInterface, NormalizerInterface
         }
 
         $struct = $reflectionClass->newInstanceArgs($params);
-        \assert($struct instanceof Struct, 'Ensured by the instanceof check above');
         $struct->assign($arguments);
 
         return $struct;

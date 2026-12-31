@@ -102,6 +102,7 @@ class StockStorageTest extends TestCase
                 SalesChannelContextService::CUSTOMER_ID => $this->createCustomer(),
             ]
         );
+        $this->context->getContext()->addState(Context::SKIP_TRIGGER_FLOW);
     }
 
     public function testAvailableOnInsert(): void
@@ -1022,8 +1023,14 @@ class StockStorageTest extends TestCase
         $initialUpdatedAt = $product->getUpdatedAt();
         static::assertNotNull($initialUpdatedAt);
 
-        // Wait to ensure timestamp difference
-        sleep(1);
+        $pastUpdatedAt = (new \DateTimeImmutable())->setTimestamp($initialUpdatedAt->getTimestamp() - 2);
+        static::getContainer()->get(Connection::class)->executeStatement(
+            'UPDATE product SET updated_at = :updatedAt WHERE id = :id',
+            [
+                'updatedAt' => $pastUpdatedAt->format(Defaults::STORAGE_DATE_TIME_FORMAT),
+                'id' => Uuid::fromHexToBytes($productId),
+            ]
+        );
 
         $this->orderProduct($productId, 1);
 
@@ -1034,7 +1041,7 @@ class StockStorageTest extends TestCase
         static::assertNotNull($updatedAtAfterOrder);
 
         static::assertGreaterThan(
-            $initialUpdatedAt->getTimestamp(),
+            $pastUpdatedAt->getTimestamp(),
             $updatedAtAfterOrder->getTimestamp(),
             'Product updated_at should be updated when clearance sale stock is altered'
         );
@@ -1062,7 +1069,7 @@ class StockStorageTest extends TestCase
             'lastName' => 'Mustermann',
             'customerNumber' => '1337',
             'email' => Uuid::randomHex() . '@example.com',
-            'password' => 'shopware',
+            'password' => TestDefaults::HASHED_PASSWORD,
             'groupId' => TestDefaults::FALLBACK_CUSTOMER_GROUP,
             'salesChannelId' => TestDefaults::SALES_CHANNEL,
             'defaultBillingAddressId' => $addressId,
@@ -1082,9 +1089,12 @@ class StockStorageTest extends TestCase
             ],
         ];
 
+        $context = Context::createDefaultContext();
+        $context->addState(Context::SKIP_TRIGGER_FLOW);
+
         static::getContainer()
             ->get('customer.repository')
-            ->upsert([$customer], Context::createDefaultContext());
+            ->upsert([$customer], $context);
 
         return $customerId;
     }
@@ -1142,8 +1152,10 @@ class StockStorageTest extends TestCase
     {
         $registry = static::getContainer()->get(StateMachineRegistry::class);
         $transitionObject = new Transition('order', $orderId, $transition, 'stateId');
+        $context = Context::createDefaultContext();
+        $context->addState(Context::SKIP_TRIGGER_FLOW);
 
-        $registry->transition($transitionObject, Context::createDefaultContext());
+        $registry->transition($transitionObject, $context);
     }
 
     private function collectAvailabilityEvents(): void

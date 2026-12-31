@@ -58,7 +58,6 @@ export default function registerLazyJestDomMatchers(
                 function lazyJestDomMatcher(this: jest.MatcherContext, ...args: unknown[]) {
                     if (loaded === null) {
                         loaded = loadMatchers();
-                        extend(loaded);
                     }
 
                     return loaded[name].apply(this, args as [unknown, ...unknown[]]);

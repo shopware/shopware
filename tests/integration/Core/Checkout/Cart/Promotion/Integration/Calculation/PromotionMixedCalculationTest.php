@@ -5,13 +5,17 @@ namespace Shopware\Tests\Integration\Core\Checkout\Cart\Promotion\Integration\Ca
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
+use Shopware\Core\Checkout\Cart\Cart;
 use Shopware\Core\Checkout\Cart\CartException;
+use Shopware\Core\Checkout\Cart\LineItemFactoryHandler\ProductLineItemFactory;
 use Shopware\Core\Checkout\Cart\Price\Struct\CalculatedPrice;
 use Shopware\Core\Checkout\Cart\SalesChannel\CartService;
 use Shopware\Core\Checkout\Cart\Tax\Struct\CalculatedTax;
 use Shopware\Core\Checkout\Promotion\Aggregate\PromotionDiscount\PromotionDiscountEntity;
 use Shopware\Core\Checkout\Promotion\PromotionCollection;
+use Shopware\Core\Content\Product\Aggregate\ProductVisibility\ProductVisibilityDefinition;
 use Shopware\Core\Content\Product\ProductCollection;
+use Shopware\Core\Defaults;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
@@ -198,10 +202,12 @@ class PromotionMixedCalculationTest extends TestCase
         $code = 'BF' . Random::getAlphanumericString(5);
 
         // add 4 test products
-        $this->createTestFixtureProduct($set1ProductId1, 10, 10, static::getContainer(), $this->context);
-        $this->createTestFixtureProduct($set1ProductId2, 20, 10, static::getContainer(), $this->context);
-        $this->createTestFixtureProduct($set2ProductId1, 30, 10, static::getContainer(), $this->context);
-        $this->createTestFixtureProduct($set2ProductId2, 40, 10, static::getContainer(), $this->context);
+        $this->createTestFixtureProducts([
+            [$set1ProductId1, 10.0, 10.0],
+            [$set1ProductId2, 20.0, 10.0],
+            [$set2ProductId1, 30.0, 10.0],
+            [$set2ProductId2, 40.0, 10.0],
+        ]);
 
         // add 2 test rules
         $ruleId1 = $this->createRule('Group1Rule', [$set1ProductId1, $set1ProductId2], static::getContainer());
@@ -219,11 +225,12 @@ class PromotionMixedCalculationTest extends TestCase
 
         $cart = $this->cartService->getCart($this->context->getToken(), $this->context);
 
-        // create first product and add to cart
-        $cart = $this->addProduct($set1ProductId1, 2, $cart, $this->cartService, $this->context);
-        $cart = $this->addProduct($set1ProductId2, 2, $cart, $this->cartService, $this->context);
-        $cart = $this->addProduct($set2ProductId1, 4, $cart, $this->cartService, $this->context);
-        $cart = $this->addProduct($set2ProductId2, 4, $cart, $this->cartService, $this->context);
+        $cart = $this->addProductsToCart($cart, [
+            [$set1ProductId1, 2],
+            [$set1ProductId2, 2],
+            [$set2ProductId1, 4],
+            [$set2ProductId2, 4],
+        ]);
 
         // create promotion and add to cart
         $cart = $this->addPromotionCode($code, $cart, $this->cartService, $this->context);
@@ -270,9 +277,11 @@ class PromotionMixedCalculationTest extends TestCase
         $code = 'BF' . Random::getAlphanumericString(5);
 
         // add 3 test products
-        $this->createTestFixtureProduct($setProductId1, 10, 10, static::getContainer(), $this->context);
-        $this->createTestFixtureProduct($setProductId2, 20, 10, static::getContainer(), $this->context);
-        $this->createTestFixtureProduct($fooProductId, 50, 10, static::getContainer(), $this->context);
+        $this->createTestFixtureProducts([
+            [$setProductId1, 10.0, 10.0],
+            [$setProductId2, 20.0, 10.0],
+            [$fooProductId, 50.0, 10.0],
+        ]);
 
         // add test rules
         $ruleId = $this->createRule('Group1Rule', [$setProductId1, $setProductId2], static::getContainer());
@@ -296,10 +305,11 @@ class PromotionMixedCalculationTest extends TestCase
 
         $cart = $this->cartService->getCart($this->context->getToken(), $this->context);
 
-        // create first product and add to cart
-        $cart = $this->addProduct($setProductId1, 10, $cart, $this->cartService, $this->context);
-        $cart = $this->addProduct($setProductId2, 10, $cart, $this->cartService, $this->context);
-        $cart = $this->addProduct($fooProductId, 10, $cart, $this->cartService, $this->context);
+        $cart = $this->addProductsToCart($cart, [
+            [$setProductId1, 10],
+            [$setProductId2, 10],
+            [$fooProductId, 10],
+        ]);
 
         // create promotion and add to cart
         $cart = $this->addPromotionCode($code, $cart, $this->cartService, $this->context);
@@ -424,16 +434,17 @@ class PromotionMixedCalculationTest extends TestCase
         $promotionId = Uuid::randomHex();
         $code = 'BF' . Random::getAlphanumericString(5);
 
-        // add 4 test products
-        $this->createTestFixtureProduct($tshirt1, 5, 10, static::getContainer(), $this->context);
-        $this->createTestFixtureProduct($tshirt2, 10, 10, static::getContainer(), $this->context);
-        $this->createTestFixtureProduct($tshirt3, 15, 10, static::getContainer(), $this->context);
-        $this->createTestFixtureProduct($tshirt4, 20, 10, static::getContainer(), $this->context);
-        $this->createTestFixtureProduct($tshirt5, 25, 10, static::getContainer(), $this->context);
-        $this->createTestFixtureProduct($tshirt6, 30, 10, static::getContainer(), $this->context);
-        $this->createTestFixtureProduct($tshirt7, 35, 10, static::getContainer(), $this->context);
-        $this->createTestFixtureProduct($tshirt8, 40, 10, static::getContainer(), $this->context);
-        $this->createTestFixtureProduct($tshirt9, 45, 10, static::getContainer(), $this->context);
+        $this->createTestFixtureProducts([
+            [$tshirt1, 5.0, 10.0],
+            [$tshirt2, 10.0, 10.0],
+            [$tshirt3, 15.0, 10.0],
+            [$tshirt4, 20.0, 10.0],
+            [$tshirt5, 25.0, 10.0],
+            [$tshirt6, 30.0, 10.0],
+            [$tshirt7, 35.0, 10.0],
+            [$tshirt8, 40.0, 10.0],
+            [$tshirt9, 45.0, 10.0],
+        ]);
 
         // add test rules
         $ruleId = $this->createRule('Group1Rule', [$tshirt1, $tshirt2, $tshirt3, $tshirt4, $tshirt5, $tshirt6, $tshirt7, $tshirt8, $tshirt9], static::getContainer());
@@ -456,16 +467,17 @@ class PromotionMixedCalculationTest extends TestCase
 
         $cart = $this->cartService->getCart($this->context->getToken(), $this->context);
 
-        // create first product and add to cart
-        $cart = $this->addProduct($tshirt1, 1, $cart, $this->cartService, $this->context);
-        $cart = $this->addProduct($tshirt2, 1, $cart, $this->cartService, $this->context);
-        $cart = $this->addProduct($tshirt3, 1, $cart, $this->cartService, $this->context);
-        $cart = $this->addProduct($tshirt4, 1, $cart, $this->cartService, $this->context);
-        $cart = $this->addProduct($tshirt5, 1, $cart, $this->cartService, $this->context);
-        $cart = $this->addProduct($tshirt6, 1, $cart, $this->cartService, $this->context);
-        $cart = $this->addProduct($tshirt7, 1, $cart, $this->cartService, $this->context);
-        $cart = $this->addProduct($tshirt8, 1, $cart, $this->cartService, $this->context);
-        $cart = $this->addProduct($tshirt9, 1, $cart, $this->cartService, $this->context);
+        $cart = $this->addProductsToCart($cart, [
+            [$tshirt1, 1],
+            [$tshirt2, 1],
+            [$tshirt3, 1],
+            [$tshirt4, 1],
+            [$tshirt5, 1],
+            [$tshirt6, 1],
+            [$tshirt7, 1],
+            [$tshirt8, 1],
+            [$tshirt9, 1],
+        ]);
 
         // create promotion and add to cart
         $cart = $this->addPromotionCode($code, $cart, $this->cartService, $this->context);
@@ -508,16 +520,17 @@ class PromotionMixedCalculationTest extends TestCase
         $promotionId = Uuid::randomHex();
         $code = 'BF' . Random::getAlphanumericString(5);
 
-        // add 4 test products
-        $this->createTestFixtureProduct($tshirt1, 5, 10, static::getContainer(), $this->context);
-        $this->createTestFixtureProduct($tshirt2, 10, 10, static::getContainer(), $this->context);
-        $this->createTestFixtureProduct($tshirt3, 15, 10, static::getContainer(), $this->context);
-        $this->createTestFixtureProduct($tshirt4, 20, 10, static::getContainer(), $this->context);
-        $this->createTestFixtureProduct($tshirt5, 25, 10, static::getContainer(), $this->context);
-        $this->createTestFixtureProduct($tshirt6, 30, 10, static::getContainer(), $this->context);
-        $this->createTestFixtureProduct($tshirt7, 35, 10, static::getContainer(), $this->context);
-        $this->createTestFixtureProduct($tshirt8, 40, 10, static::getContainer(), $this->context);
-        $this->createTestFixtureProduct($tshirt9, 45, 10, static::getContainer(), $this->context);
+        $this->createTestFixtureProducts([
+            [$tshirt1, 5.0, 10.0],
+            [$tshirt2, 10.0, 10.0],
+            [$tshirt3, 15.0, 10.0],
+            [$tshirt4, 20.0, 10.0],
+            [$tshirt5, 25.0, 10.0],
+            [$tshirt6, 30.0, 10.0],
+            [$tshirt7, 35.0, 10.0],
+            [$tshirt8, 40.0, 10.0],
+            [$tshirt9, 45.0, 10.0],
+        ]);
 
         // add test rules
         $ruleId = $this->createRule('Group1Rule', [$tshirt1, $tshirt2, $tshirt3, $tshirt4, $tshirt5, $tshirt6, $tshirt7, $tshirt8, $tshirt9], static::getContainer());
@@ -540,16 +553,17 @@ class PromotionMixedCalculationTest extends TestCase
 
         $cart = $this->cartService->getCart($this->context->getToken(), $this->context);
 
-        // create first product and add to cart
-        $cart = $this->addProduct($tshirt1, 1, $cart, $this->cartService, $this->context);
-        $cart = $this->addProduct($tshirt2, 1, $cart, $this->cartService, $this->context);
-        $cart = $this->addProduct($tshirt3, 1, $cart, $this->cartService, $this->context);
-        $cart = $this->addProduct($tshirt4, 1, $cart, $this->cartService, $this->context);
-        $cart = $this->addProduct($tshirt5, 1, $cart, $this->cartService, $this->context);
-        $cart = $this->addProduct($tshirt6, 1, $cart, $this->cartService, $this->context);
-        $cart = $this->addProduct($tshirt7, 1, $cart, $this->cartService, $this->context);
-        $cart = $this->addProduct($tshirt8, 1, $cart, $this->cartService, $this->context);
-        $cart = $this->addProduct($tshirt9, 1, $cart, $this->cartService, $this->context);
+        $cart = $this->addProductsToCart($cart, [
+            [$tshirt1, 1],
+            [$tshirt2, 1],
+            [$tshirt3, 1],
+            [$tshirt4, 1],
+            [$tshirt5, 1],
+            [$tshirt6, 1],
+            [$tshirt7, 1],
+            [$tshirt8, 1],
+            [$tshirt9, 1],
+        ]);
 
         // create promotion and add to cart
         $cart = $this->addPromotionCode($code, $cart, $this->cartService, $this->context);
@@ -570,5 +584,79 @@ class PromotionMixedCalculationTest extends TestCase
             'Buy 3 t-shirts, get one free, horizontal picking' => [-(10.0 + 25.0 + 40.0), 'HORIZONTAL'],
             'Buy 3 t-shirts, get one free, vertical picking' => [-(20.0 + 25.0 + 30.0), 'VERTICAL'],
         ];
+    }
+
+    /**
+     * @param list<array{string, float, float}> $products
+     */
+    private function createTestFixtureProducts(array $products): void
+    {
+        $manufacturerId = Uuid::randomHex();
+        $categoryId = Uuid::randomHex();
+        $taxesByRate = [];
+        $payload = [];
+
+        foreach ($products as $index => [$productId, $grossPrice, $taxRate]) {
+            $taxKey = (string) $taxRate;
+            $isNewTax = !isset($taxesByRate[$taxKey]);
+            if ($isNewTax) {
+                $taxesByRate[$taxKey] = ['id' => Uuid::randomHex(), 'taxRate' => $taxRate, 'name' => 'with id'];
+            }
+
+            $productData = [
+                'id' => $productId,
+                'productNumber' => $productId,
+                'stock' => 1,
+                'name' => 'Test',
+                'active' => true,
+                'price' => [
+                    [
+                        'currencyId' => Defaults::CURRENCY,
+                        'gross' => $grossPrice,
+                        'net' => 9,
+                        'linked' => false,
+                    ],
+                ],
+                'visibilities' => [
+                    ['salesChannelId' => $this->context->getSalesChannelId(), 'visibility' => ProductVisibilityDefinition::VISIBILITY_ALL],
+                ],
+            ];
+
+            if ($index === 0) {
+                $productData['manufacturer'] = ['id' => $manufacturerId, 'name' => 'test'];
+                $productData['categories'] = [['id' => $categoryId, 'name' => 'Clothing']];
+            } else {
+                $productData['manufacturerId'] = $manufacturerId;
+                $productData['categories'] = [['id' => $categoryId]];
+            }
+
+            if ($isNewTax) {
+                $productData['tax'] = $taxesByRate[$taxKey];
+            } else {
+                $productData['taxId'] = $taxesByRate[$taxKey]['id'];
+            }
+
+            $payload[] = $productData;
+        }
+
+        $this->productRepository->create($payload, $this->context->getContext());
+
+        foreach ($taxesByRate as $tax) {
+            $this->addTaxDataToSalesChannel($this->context, $tax);
+        }
+    }
+
+    /**
+     * @param list<array{string, int}> $items
+     */
+    private function addProductsToCart(Cart $cart, array $items): Cart
+    {
+        $factory = static::getContainer()->get(ProductLineItemFactory::class);
+        $lineItems = array_map(
+            fn (array $item) => $factory->create(['id' => $item[0], 'referencedId' => $item[0], 'quantity' => $item[1]], $this->context),
+            $items
+        );
+
+        return $this->cartService->add($cart, $lineItems, $this->context);
     }
 }

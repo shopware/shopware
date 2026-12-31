@@ -6,11 +6,10 @@ use Shopware\Core\Checkout\Cart\Rule\LineItemRule;
 use Shopware\Core\Checkout\Promotion\Aggregate\PromotionSetGroup\PromotionSetGroupEntity;
 use Shopware\Core\Content\Rule\RuleCollection;
 use Shopware\Core\Content\Rule\RuleEntity;
+use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Rule\Rule;
 use Shopware\Core\Framework\Uuid\Uuid;
-use Shopware\Core\System\SalesChannel\Context\SalesChannelContextFactory;
-use Shopware\Core\Test\TestDefaults;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
@@ -37,8 +36,6 @@ trait PromotionSetGroupTestFixtureBehaviour
 
     private function createSetGroupWithRuleFixture(string $groupId, string $packagerKey, float $value, string $sorterKey, string $promotionId, string $ruleId, ContainerInterface $container): string
     {
-        $context = $container->get(SalesChannelContextFactory::class)->create(Uuid::randomHex(), TestDefaults::SALES_CHANNEL);
-
         $repository = $container->get('promotion_setgroup.repository');
 
         $data = [
@@ -47,18 +44,12 @@ trait PromotionSetGroupTestFixtureBehaviour
             'packagerKey' => $packagerKey,
             'sorterKey' => $sorterKey,
             'value' => $value,
+            'setGroupRules' => [
+                ['id' => $ruleId],
+            ],
         ];
 
-        $repository->create([$data], $context->getContext());
-
-        $ruleRepository = $container->get('promotion_setgroup_rule.repository');
-
-        $dataAssoc = [
-            'setgroupId' => $groupId,
-            'ruleId' => $ruleId,
-        ];
-
-        $ruleRepository->create([$dataAssoc], $context->getContext());
+        $repository->create([$data], Context::createDefaultContext());
 
         return $groupId;
     }
@@ -68,28 +59,25 @@ trait PromotionSetGroupTestFixtureBehaviour
      */
     private function createRule(string $name, array $lineItemIds, ContainerInterface $container): string
     {
-        $context = $container->get(SalesChannelContextFactory::class)->create(Uuid::randomHex(), TestDefaults::SALES_CHANNEL);
         $ruleRepository = $container->get('rule.repository');
-        $conditionRepository = $container->get('rule_condition.repository');
 
         $ruleId = Uuid::randomHex();
         $ruleRepository->create(
-            [['id' => $ruleId, 'name' => $name, 'priority' => 1]],
-            $context->getContext()
+            [[
+                'id' => $ruleId,
+                'name' => $name,
+                'priority' => 1,
+                'conditions' => [[
+                    'id' => Uuid::randomHex(),
+                    'type' => (new LineItemRule())->getName(),
+                    'value' => [
+                        'identifiers' => $lineItemIds,
+                        'operator' => Rule::OPERATOR_EQ,
+                    ],
+                ]],
+            ]],
+            Context::createDefaultContext()
         );
-
-        $id = Uuid::randomHex();
-        $conditionRepository->create([
-            [
-                'id' => $id,
-                'type' => (new LineItemRule())->getName(),
-                'ruleId' => $ruleId,
-                'value' => [
-                    'identifiers' => $lineItemIds,
-                    'operator' => Rule::OPERATOR_EQ,
-                ],
-            ],
-        ], $context->getContext());
 
         return $ruleId;
     }

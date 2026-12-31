@@ -13,7 +13,6 @@ use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEve
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\TaxAddToSalesChannelTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
-use Shopware\Core\System\SalesChannel\Context\SalesChannelContextFactory;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Shopware\Core\Test\TestDefaults;
 use Symfony\Component\DependencyInjection\ContainerInterface;
@@ -30,8 +29,6 @@ trait PromotionTestFixtureBehaviour
 
     public function createSetGroupFixture(string $packagerKey, int $value, string $sorterKey, string $promotionId, ContainerInterface $container): string
     {
-        $context = $container->get(SalesChannelContextFactory::class)->create(Uuid::randomHex(), TestDefaults::SALES_CHANNEL);
-
         $repository = $container->get('promotion_setgroup.repository');
 
         $groupId = Uuid::randomHex();
@@ -44,7 +41,7 @@ trait PromotionTestFixtureBehaviour
             'value' => $value,
         ];
 
-        $repository->create([$data], $context->getContext());
+        $repository->create([$data], Context::createDefaultContext());
 
         return $groupId;
     }
@@ -99,7 +96,7 @@ trait PromotionTestFixtureBehaviour
         /** @var EntityRepository<PromotionCollection> */
         $promotionRepository = $container->get('promotion.repository');
 
-        $context = $container->get(SalesChannelContextFactory::class)->create(Uuid::randomHex(), TestDefaults::SALES_CHANNEL);
+        $context = Context::createDefaultContext();
 
         $this->createPromotion(
             $promotionId,
@@ -119,7 +116,7 @@ trait PromotionTestFixtureBehaviour
         /** @var EntityRepository<PromotionCollection> */
         $promotionRepository = $container->get('promotion.repository');
 
-        $context = $container->get(SalesChannelContextFactory::class)->create(Uuid::randomHex(), TestDefaults::SALES_CHANNEL);
+        $context = Context::createDefaultContext();
 
         $this->createPromotion(
             $promotionId,
@@ -139,13 +136,11 @@ trait PromotionTestFixtureBehaviour
         /** @var EntityRepository<PromotionCollection> */
         $promotionRepository = $container->get('promotion.repository');
 
-        $context = $container->get(SalesChannelContextFactory::class)->create(Uuid::randomHex(), TestDefaults::SALES_CHANNEL);
-
         $this->createSetGroupPromotion(
             $promotionId,
             $code,
             $promotionRepository,
-            $context
+            Context::createDefaultContext()
         );
     }
 
@@ -162,8 +157,6 @@ trait PromotionTestFixtureBehaviour
         string $pickerKey = 'VERTICAL'
     ): string {
         $scope = PromotionDiscountEntity::SCOPE_SETGROUP . '-' . $groupIndex;
-
-        $context = $container->get(SalesChannelContextFactory::class)->create(Uuid::randomHex(), TestDefaults::SALES_CHANNEL);
 
         $discountRepository = $container->get('promotion_discount.repository');
 
@@ -186,7 +179,7 @@ trait PromotionTestFixtureBehaviour
             $data['maxValue'] = $maxValue;
         }
 
-        $discountRepository->create([$data], $context->getContext());
+        $discountRepository->create([$data], Context::createDefaultContext());
 
         return $discountId;
     }
@@ -198,8 +191,6 @@ trait PromotionTestFixtureBehaviour
     {
         $pricesRepository = $container->get('promotion_discount_prices.repository');
 
-        $context = $container->get(SalesChannelContextFactory::class)->create(Uuid::randomHex(), TestDefaults::SALES_CHANNEL);
-
         $pricesRepository->create(
             [
                 [
@@ -208,7 +199,7 @@ trait PromotionTestFixtureBehaviour
                     'price' => $price,
                 ],
             ],
-            $context->getContext()
+            Context::createDefaultContext()
         );
     }
 
@@ -222,7 +213,7 @@ trait PromotionTestFixtureBehaviour
         float $value,
         ?float $maxValue,
         ContainerInterface $container,
-        SalesChannelContext $context,
+        SalesChannelContext|Context $context,
         bool $considerAdvancedRules = false
     ): string {
         $discountRepository = $container->get('promotion_discount.repository');
@@ -242,7 +233,8 @@ trait PromotionTestFixtureBehaviour
             $data['maxValue'] = $maxValue;
         }
 
-        $discountRepository->create([$data], $context->getContext());
+        $dalContext = $context instanceof SalesChannelContext ? $context->getContext() : $context;
+        $discountRepository->create([$data], $dalContext);
 
         return $discountId;
     }
@@ -250,7 +242,7 @@ trait PromotionTestFixtureBehaviour
     /**
      * @param EntityRepository<PromotionCollection> $promotionRepository
      */
-    private function createPromotion(string $promotionId, ?string $code, EntityRepository $promotionRepository, SalesChannelContext $context): EntityWrittenContainerEvent
+    private function createPromotion(string $promotionId, ?string $code, EntityRepository $promotionRepository, SalesChannelContext|Context $context): EntityWrittenContainerEvent
     {
         $data = [
             'id' => $promotionId,
@@ -268,8 +260,11 @@ trait PromotionTestFixtureBehaviour
      * @param array<string, mixed> $data
      * @param EntityRepository<PromotionCollection> $promotionRepository
      */
-    private function createPromotionWithCustomData(array $data, EntityRepository $promotionRepository, SalesChannelContext $context): EntityWrittenContainerEvent
+    private function createPromotionWithCustomData(array $data, EntityRepository $promotionRepository, SalesChannelContext|Context $context): EntityWrittenContainerEvent
     {
+        $salesChannelId = $context instanceof SalesChannelContext ? $context->getSalesChannelId() : TestDefaults::SALES_CHANNEL;
+        $dalContext = $context instanceof SalesChannelContext ? $context->getContext() : $context;
+
         $data = array_merge([
             'id' => Uuid::randomHex(),
             'name' => 'Black Friday',
@@ -277,11 +272,11 @@ trait PromotionTestFixtureBehaviour
             'useCodes' => false,
             'useSetGroups' => false,
             'salesChannels' => [
-                ['salesChannelId' => $context->getSalesChannelId(), 'priority' => 1],
+                ['salesChannelId' => $salesChannelId, 'priority' => 1],
             ],
         ], $data);
 
-        return $promotionRepository->create([$data], $context->getContext());
+        return $promotionRepository->create([$data], $dalContext);
     }
 
     /**
@@ -301,8 +296,11 @@ trait PromotionTestFixtureBehaviour
     /**
      * @param EntityRepository<PromotionCollection> $promotionRepository
      */
-    private function createSetGroupPromotion(string $promotionId, ?string $code, EntityRepository $promotionRepository, SalesChannelContext $context): void
+    private function createSetGroupPromotion(string $promotionId, ?string $code, EntityRepository $promotionRepository, SalesChannelContext|Context $context): void
     {
+        $salesChannelId = $context instanceof SalesChannelContext ? $context->getSalesChannelId() : TestDefaults::SALES_CHANNEL;
+        $dalContext = $context instanceof SalesChannelContext ? $context->getContext() : $context;
+
         $data = [
             'id' => $promotionId,
             'name' => 'Black Friday',
@@ -310,7 +308,7 @@ trait PromotionTestFixtureBehaviour
             'useCodes' => false,
             'useSetGroups' => true,
             'salesChannels' => [
-                ['salesChannelId' => $context->getSalesChannelId(), 'priority' => 1],
+                ['salesChannelId' => $salesChannelId, 'priority' => 1],
             ],
         ];
 
@@ -319,7 +317,7 @@ trait PromotionTestFixtureBehaviour
             $data['useCodes'] = true;
         }
 
-        $promotionRepository->create([$data], $context->getContext());
+        $promotionRepository->create([$data], $dalContext);
     }
 
     /**

@@ -20,7 +20,6 @@ props
 
 methods
   downloadDocument(): Promise<void>  [private]
-  triggerDownload(url: string, fileName?: string): void  [private]
 
 blocks
   sw_product_document_download  [private]

@@ -2,10 +2,10 @@
  * @sw-package inventory
  */
 
+import useMediaDownload from 'src/app/composables/use-media-download';
 import template from './sw-product-download-form.html.twig';
 import './sw-product-download-form.scss';
 
-const { Mixin } = Shopware;
 const { format } = Shopware.Utils;
 
 /**
@@ -17,8 +17,6 @@ export default {
     inject: ['repositoryFactory', 'acl', 'configService', 'mediaService'],
 
     emits: ['media-open'],
-
-    mixins: [Mixin.getByName('notification')],
 
     props: {
         disabled: {
@@ -195,41 +193,7 @@ export default {
         },
 
         downloadMedia(download) {
-            this.mediaService
-                .prepareDownloadMedia(download.media.id)
-                .then((downloadConfig) => {
-                    if (downloadConfig.type === 'external') {
-                        this.triggerDownload(downloadConfig.url);
-
-                        return;
-                    }
-
-                    return this.mediaService.downloadMedia(download.media.id).then((data) => {
-                        const url = window.URL.createObjectURL(data);
-                        this.triggerDownload(url, this.getFileName(download));
-                        URL.revokeObjectURL(url);
-                    });
-                })
-                .catch(() => {
-                    this.createNotificationError({
-                        message: this.$t('global.sw-media-media-item.notification.downloadError.message'),
-                    });
-                });
-        },
-
-        triggerDownload(url, fileName = null) {
-            const link = document.createElement('a');
-            link.href = url;
-
-            if (fileName) {
-                link.download = fileName;
-            } else {
-                link.target = '_blank';
-                link.rel = 'noopener noreferrer';
-            }
-
-            link.dispatchEvent(new MouseEvent('click'));
-            link.remove();
+            return useMediaDownload(this.mediaService).downloadMedia(download.media);
         },
     },
 };

@@ -11,9 +11,6 @@ component sw-product-download-form  private  js  [private]
   template src/module/sw-product/component/sw-product-download-form/sw-product-download-form.html.twig  [private]
   visibility-source export  [private]
 
-mixins
-  notification  [private]
-
 inject
   acl  [private]
   configService  [private]
@@ -56,7 +53,6 @@ methods
   onUploadFailed(uploadTask: any): any  [private]
   removeFile(productMedia: any): any  [private]
   successfulUpload(arg0: any): Promise<any>  [private]
-  triggerDownload(url: any, fileName?: any = null): any  [private]
   updateMediaItemPositions(): any  [private]
 
 blocks

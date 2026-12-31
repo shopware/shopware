@@ -601,6 +601,31 @@ class CacheInvalidationSubscriberTest extends TestCase
         $subscriber->invalidateSearchConfig($this->createWrittenEvent(SalesChannelDefinition::ENTITY_NAME));
     }
 
+    public function testInvalidateStreamsBeforeIndexingInvalidatesStreamsOfWrittenProducts(): void
+    {
+        $streamId = Uuid::randomHex();
+
+        $this->connection->expects($this->once())
+            ->method('fetchFirstColumn')
+            ->willReturn([$streamId]);
+
+        $this->cacheInvalidator->expects($this->once())
+            ->method('invalidate')
+            ->with([EntityCacheKeyGenerator::buildStreamTag($streamId)]);
+
+        $subscriber = $this->createSubscriber();
+        $subscriber->invalidateStreamsBeforeIndexing($this->createWrittenEvent('product'));
+    }
+
+    public function testInvalidateStreamsBeforeIndexingSkipsWhenProductStreamIndexerIsDisabled(): void
+    {
+        $this->connection->expects($this->never())->method('fetchFirstColumn');
+        $this->cacheInvalidator->expects($this->never())->method('invalidate');
+
+        $subscriber = $this->createSubscriber(false);
+        $subscriber->invalidateStreamsBeforeIndexing($this->createWrittenEvent('product'));
+    }
+
     public function testInvalidateStreamIdsWithProductStreamFilterWrites(): void
     {
         $streamId = Uuid::randomHex();
@@ -905,12 +930,12 @@ class CacheInvalidationSubscriberTest extends TestCase
         );
     }
 
-    private function createSubscriber(): CacheInvalidationSubscriber
+    private function createSubscriber(bool $productStreamIndexerEnabled = true): CacheInvalidationSubscriber
     {
         return new CacheInvalidationSubscriber(
             $this->cacheInvalidator,
             $this->connection,
-            true,
+            $productStreamIndexerEnabled,
         );
     }
 }

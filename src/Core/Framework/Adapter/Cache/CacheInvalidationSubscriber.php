@@ -478,7 +478,7 @@ class CacheInvalidationSubscriber
         // invalidates all stream based pages and routes before the product indexer changes product_stream_mapping
         $ids = $event->getPrimaryKeys(ProductDefinition::ENTITY_NAME);
 
-        if ($ids === []) {
+        if ($ids === [] || !$this->productStreamIndexerEnabled) {
             return;
         }
 

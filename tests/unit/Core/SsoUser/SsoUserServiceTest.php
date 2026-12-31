@@ -30,6 +30,23 @@ class SsoUserServiceTest extends TestCase
         static::assertCount(1, $userRepository->creates);
     }
 
+    public function testInviteUserCreatesInactivePlaceholderUser(): void
+    {
+        $userRepository = StaticEntityRepository::of(UserCollection::class, [[]]);
+        $localeId = Uuid::randomHex();
+
+        $ssoUserService = new SsoUserService($userRepository);
+
+        $ssoUserService->inviteUser('test@example.com', $localeId, Context::createDefaultContext());
+
+        $createdUser = $userRepository->creates[0][0];
+        static::assertFalse($createdUser['active'], 'An invited user must stay inactive until the first SSO login accepts the invite');
+        static::assertSame('test@example.com', $createdUser['username']);
+        static::assertSame('test@example.com', $createdUser['firstName']);
+        static::assertSame('test@example.com', $createdUser['lastName']);
+        static::assertSame($localeId, $createdUser['localeId']);
+    }
+
     public function testInviteUserWillNotCreateNewUser(): void
     {
         $userRepository = StaticEntityRepository::of(UserCollection::class, [[Uuid::randomHex()]]);

@@ -6,8 +6,10 @@ use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Sso\SsoException;
+use Shopware\Core\Framework\Sso\SsoUser\SsoUserService;
 use Shopware\Core\Framework\Sso\TokenService\TokenResult;
 use Shopware\Core\Framework\Sso\UserService\ExternalAuthUser;
 use Shopware\Core\Framework\Sso\UserService\Token;
@@ -16,10 +18,12 @@ use Shopware\Core\Framework\Test\TestCaseBase\DatabaseTransactionBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\User\UserEntity;
+use Shopware\Core\Test\Assert\WriteViolations;
 use Shopware\Tests\Integration\Core\Framework\Sso\Helper\FakeTokenGenerator;
 use Shopware\Tests\Integration\Core\Framework\Sso\Helper\FakeUserInstaller;
 use Shopware\Tests\Integration\Core\Framework\Sso\Helper\ValidUserServiceCreator;
 use Shopware\Tests\Unit\Core\Framework\Sso\TokenService\_fixtures\JwksIds;
+use Symfony\Component\Validator\Constraints\Length;
 
 /**
  * @internal
@@ -95,6 +99,59 @@ class UserServiceTest extends TestCase
         static::assertSame('given_name', $user->getFirstName());
         static::assertSame('family_name', $user->getLastName());
         static::assertSame('preferred_username', $user->getUsername());
+    }
+
+    public function testFirstSsoLoginAcceptsInviteAndTakesNamesFromIdToken(): void
+    {
+        $email = 'invited@email.com';
+        $this->inviteUser($email);
+
+        $invitedUser = $this->getUserByEmail($email);
+        static::assertFalse($invitedUser->getActive(), 'The invited user must stay inactive until the invite is accepted');
+
+        $this->userService->getAndUpdateUserByExternalToken(
+            $this->createTokenResult((new FakeTokenGenerator())->setEmail($email)->setSubject(Uuid::randomHex())),
+        );
+
+        $acceptedUser = $this->getUserByEmail($email);
+        static::assertTrue($acceptedUser->getActive());
+        static::assertSame('given_name', $acceptedUser->getFirstName(), 'The first name must come from the id token, not the invite placeholder');
+        static::assertSame('family_name', $acceptedUser->getLastName(), 'The last name must come from the id token, not the invite placeholder');
+        static::assertSame('preferred_username', $acceptedUser->getUsername());
+    }
+
+    public function testAcceptingInviteKeepsEmailAsUsernameWhenPreferredUsernameIsTaken(): void
+    {
+        $email = 'invited@email.com';
+        (new FakeUserInstaller($this->connection))->installBaseUserData(Uuid::randomHex(), 'taken');
+        $this->inviteUser($email);
+
+        $this->userService->getAndUpdateUserByExternalToken(
+            $this->createTokenResult((new FakeTokenGenerator())->setEmail($email)->setSubject(Uuid::randomHex())->setPreferredUsername('taken')),
+        );
+
+        $acceptedUser = $this->getUserByEmail($email);
+        static::assertTrue($acceptedUser->getActive(), 'A taken preferred username must not block accepting the invite');
+        static::assertSame('given_name', $acceptedUser->getFirstName());
+        static::assertSame($email, $acceptedUser->getUsername(), 'The username must fall back to the email when the preferred username is taken');
+    }
+
+    public function testFailedInviteActivationDoesNotLinkTheSsoAccount(): void
+    {
+        $email = 'invited@email.com';
+        $subject = Uuid::randomHex();
+        $this->inviteUser($email);
+
+        $tooLongGivenName = str_repeat('a', 256);
+        $tokenResult = $this->createTokenResult((new FakeTokenGenerator())->setEmail($email)->setSubject($subject)->setGivenName($tooLongGivenName));
+
+        WriteViolations::assertRejectedAt(
+            ['/0/firstName' => Length::TOO_LONG_ERROR],
+            fn (): ExternalAuthUser => $this->userService->getAndUpdateUserByExternalToken($tokenResult),
+        );
+
+        static::assertNull($this->getTokenUserData($subject), 'Without the oauth_user row the next login retries accepting the invite');
+        static::assertFalse($this->getUserByEmail($email)->getActive());
     }
 
     public function testGetAndUpdateUserByExternalTokenWithTokenUser(): void
@@ -354,5 +411,34 @@ class UserServiceTest extends TestCase
             'token' => Token::fromArray(\json_decode($dbResult['token'], true, flags: \JSON_THROW_ON_ERROR)),
             'expiry' => $dbResult['expiry'],
         ];
+    }
+
+    private function getUserByEmail(string $email): UserEntity
+    {
+        $criteria = (new Criteria())->addFilter(new EqualsFilter('email', $email));
+        $user = static::getContainer()->get('user.repository')->search($criteria, Context::createDefaultContext())->getEntities()->first();
+        static::assertInstanceOf(UserEntity::class, $user);
+
+        return $user;
+    }
+
+    private function inviteUser(string $email): void
+    {
+        $localeId = $this->connection->fetchOne('SELECT LOWER(HEX(`id`)) FROM `locale` WHERE `code` = :code', ['code' => 'en-GB']);
+        static::assertIsString($localeId);
+
+        static::getContainer()->get(SsoUserService::class)->inviteUser($email, $localeId, Context::createDefaultContext());
+    }
+
+    private function createTokenResult(FakeTokenGenerator $tokenGenerator): TokenResult
+    {
+        return TokenResult::createFromResponse(\json_encode([
+            'id_token' => $tokenGenerator->generate(JwksIds::KEY_ID_ONE),
+            'access_token' => Uuid::randomHex(),
+            'refresh_token' => Uuid::randomHex(),
+            'expires_in' => 3600,
+            'token_type' => 'Bearer',
+            'scope' => 'any',
+        ], \JSON_THROW_ON_ERROR));
     }
 }

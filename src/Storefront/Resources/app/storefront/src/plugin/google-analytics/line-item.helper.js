@@ -64,22 +64,41 @@ export default class LineItemHelper
                 return;
             }
 
-            const itemData = {
-                item_id: itemEl.getAttribute('data-sku') ?? itemEl.getAttribute('data-id'),
-                item_name: itemEl.getAttribute('data-name'),
-                quantity: itemEl.getAttribute('data-quantity'),
-                price: itemEl.getAttribute('data-price'),
-                item_brand: itemEl.getAttribute('data-brand'),
-                item_variant: itemEl.getAttribute('data-variant') || undefined,
-            };
-
-            lineItems.push({
-                ...itemData,
-                ...LineItemHelper.getLineItemCategories(itemEl),
-            });
+            lineItems.push(LineItemHelper.getLineItem(itemEl));
         });
 
         return lineItems;
+    }
+
+    /**
+     * @param {HTMLElement} itemEl a hidden line item
+     * @returns {Object}
+     */
+    static getLineItem(itemEl) {
+        return {
+            item_id: itemEl.getAttribute('data-sku') ?? itemEl.getAttribute('data-id'),
+            item_name: itemEl.getAttribute('data-name'),
+            quantity: itemEl.getAttribute('data-quantity'),
+            price: itemEl.getAttribute('data-price'),
+            item_brand: itemEl.getAttribute('data-brand'),
+            item_variant: itemEl.getAttribute('data-variant') || undefined,
+            ...LineItemHelper.getLineItemCategories(itemEl),
+        };
+    }
+
+    /**
+     * Only products are rendered as hidden line items, so a discount has no match. A theme that renders
+     * no line item id is matched by the product id.
+     *
+     * @param {string} lineItemId
+     * @param {Document|HTMLElement} root
+     * @returns {HTMLElement|undefined}
+     */
+    static findLineItemElement(lineItemId, root = document) {
+        // compared instead of selected, as a line item id from an API client can contain any character
+        return [...root.querySelectorAll('.hidden-line-item')].find(element => {
+            return (element.getAttribute('data-line-item-id') ?? element.getAttribute('data-id')) === lineItemId;
+        });
     }
 
     /**

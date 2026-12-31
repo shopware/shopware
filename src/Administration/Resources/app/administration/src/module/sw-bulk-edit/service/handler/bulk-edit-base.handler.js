@@ -166,12 +166,13 @@ class BulkEditBaseHandler {
      * change =[{ type: 'overwrite', field: 'categories', value: [{id: 'category_1'}, {id: 'category_2'}]];
      */
     async _handleAssociationChange(fieldDefinition, change, isOneToOne = false) {
-        // Variant visibility add/remove is computed per variant: an overriding variant
-        // keeps its own set, an inheriting variant falls back to the parent's set, and the
-        // removed channels are dropped / the added ones merged in. This cannot be expressed
-        // as a single uniform change, so it is handled separately.
-        if (change.inheritedVisibilities) {
-            await this._handleInheritedVisibilityChange(fieldDefinition, change);
+        // Variant add/remove of inherited associations (visibilities, properties, categories, tags) is
+        // computed per variant: an overriding variant keeps its own set, an inheriting variant falls back
+        // to the parent's set, and the removed entries are dropped / the added ones merged in.
+        // This cannot be expressed as a single uniform change, so it is handled separately.
+        const inheritedVariantField = this._getInheritedVariantField(fieldDefinition, change);
+        if (inheritedVariantField) {
+            await this._handleInheritedVariantChange(inheritedVariantField, change);
 
             return;
         }
@@ -233,80 +234,106 @@ class BulkEditBaseHandler {
     /**
      * @private
      *
-     * Build the add/remove payload for variant visibilities, computed per variant.
-     *
-     * Variants inherit the parent's visibilities all-or-nothing unless they own
-     * `product_visibility` rows. For each variant we take its effective set (its own rows
-     * when it overrides, otherwise the inherited parent set in `change.inheritedVisibilities`),
-     * drop `change.removedSalesChannelIds`, merge in `change.addedVisibilities`, and persist
-     * the result as the variant's own rows. Overriding variants keep their unrelated
-     * overrides; inheriting variants get the inherited set materialized with the add/remove
-     * applied (so an ADD no longer collapses the variant to just the added channel). When the
-     * resulting set is empty the variant keeps no own rows and inherits the parent again.
-     *
      * @param {Object} fieldDefinition
      * @param {Object} change
+     * @return {Object|null}
      */
-    async _handleInheritedVisibilityChange(fieldDefinition, change) {
-        const { entity: referenceEntity, referenceField: referenceKey } = fieldDefinition;
-        const { mappingReferenceField } = change;
-        const removedSalesChannelIds = change.removedSalesChannelIds ?? [];
-        const addedVisibilities = change.addedVisibilities ?? [];
-        const inheritedVisibilities = change.inheritedVisibilities ?? [];
+    _getInheritedVariantField(fieldDefinition, change) {
+        if (!change.parentId) {
+            return null;
+        }
+
+        if (change.field === 'visibilities') {
+            const { entity, referenceField } = fieldDefinition;
+
+            return {
+                referenceEntity: entity,
+                entityIdKey: referenceField,
+                itemKey: change.mappingReferenceField,
+                valueKey: 'visibility',
+                fetchRows: (entityIds) => this._fetchOneToManyRows(fieldDefinition, entityIds),
+                deletePayload: (row) => ({ id: row.id }),
+            };
+        }
+
+        if (fieldDefinition.mapping) {
+            const { mapping, local, reference } = fieldDefinition;
+
+            return {
+                referenceEntity: mapping,
+                entityIdKey: local,
+                itemKey: reference,
+                valueKey: null,
+                fetchRows: (entityIds) => this._fetchMappingRows(fieldDefinition, entityIds),
+                deletePayload: (row) => ({ [local]: row[local], [reference]: row[reference] }),
+            };
+        }
+
+        return null;
+    }
+
+    /**
+     * @private
+     *
+     * @param {Object} field - see `_getInheritedVariantField`
+     * @param {Object} change
+     */
+    async _handleInheritedVariantChange(field, change) {
+        const { referenceEntity, entityIdKey, itemKey, valueKey } = field;
+        const { parentId, removedKeys } = change;
+        const added = new Map(change.added);
 
         this.groupedPayload.delete[referenceEntity] = {};
         this.groupedPayload.upsert[referenceEntity] = {};
 
-        // Nothing selected (e.g. the field stayed inherited) — leave every variant
-        // untouched instead of materializing the inherited set.
-        if (removedSalesChannelIds.length === 0 && addedVisibilities.length === 0) {
+        // Nothing selected (e.g. the field stayed inherited) — leave every variant untouched.
+        if (removedKeys.length === 0 && added.size === 0) {
             return;
         }
 
-        const ownAssociations = await this._fetchOwnAssociations(fieldDefinition);
+        // The parent's rows are read when saving, so a change to the parent after the page loaded is kept.
+        const rows = await field.fetchRows([...this.entityIds, parentId]);
+        const rowsByEntity = {};
+        rows.forEach((row) => {
+            (rowsByEntity[row[entityIdKey]] ??= new Map()).set(row[itemKey], row);
+        });
+
+        const toItems = (entityRows) => {
+            return new Map([...entityRows].map(([key, row]) => [key, valueKey ? row[valueKey] : undefined]));
+        };
+        const inherited = toItems(rowsByEntity[parentId] ?? new Map());
 
         this.entityIds.forEach((entityId) => {
-            const ownRows = ownAssociations[entityId] ?? [];
-            const ownSalesChannelIds = ownRows.map((row) => row[mappingReferenceField]);
+            const ownRows = rowsByEntity[entityId] ?? new Map();
+            const own = toItems(ownRows);
 
-            const effective =
-                ownRows.length > 0
-                    ? ownRows.map((row) => ({
-                          [mappingReferenceField]: row[mappingReferenceField],
-                          visibility: row.visibility,
-                      }))
-                    : inheritedVisibilities;
+            const final = new Map([...(own.size > 0 ? own : inherited)].filter(([key]) => !removedKeys.includes(key)));
+            added.forEach((value, key) => final.set(key, value));
 
-            // Build the final set keyed by sales channel: start from the effective set
-            // minus the removed channels, then merge in the added channels (which win on
-            // their visibility value).
-            const finalByChannel = new Map();
-            effective.forEach((item) => {
-                if (!removedSalesChannelIds.includes(item[mappingReferenceField])) {
-                    finalByChannel.set(item[mappingReferenceField], item.visibility);
-                }
-            });
-            addedVisibilities.forEach((item) => {
-                finalByChannel.set(item[mappingReferenceField], item.visibility);
-            });
+            const keepsInheriting =
+                own.size === 0 &&
+                final.size === inherited.size &&
+                [...inherited].every(([key, value]) => final.has(key) && final.get(key) === value);
 
-            // Drop own rows that are no longer part of the final set.
-            ownRows.forEach((row) => {
-                if (!finalByChannel.has(row[mappingReferenceField])) {
-                    const key = `${row[mappingReferenceField]}.${entityId}`;
-                    this.groupedPayload.delete[referenceEntity][key] = [{ id: row.id }];
+            if (keepsInheriting) {
+                return;
+            }
+
+            own.forEach((_, key) => {
+                if (!final.has(key)) {
+                    this.groupedPayload.delete[referenceEntity][`${key}.${entityId}`] = [
+                        field.deletePayload(ownRows.get(key)),
+                    ];
                 }
             });
 
-            // Materialize the channels the variant does not already own.
-            finalByChannel.forEach((visibility, salesChannelId) => {
-                if (!ownSalesChannelIds.includes(salesChannelId)) {
-                    const key = `${salesChannelId}.${entityId}`;
-                    this.groupedPayload.upsert[referenceEntity][key] = [
+            final.forEach((value, key) => {
+                if (!own.has(key)) {
+                    this.groupedPayload.upsert[referenceEntity][`${key}.${entityId}`] = [
                         {
-                            [referenceKey]: entityId,
-                            [mappingReferenceField]: salesChannelId,
-                            visibility,
+                            [entityIdKey]: entityId,
+                            [itemKey]: key,
+                            ...(valueKey ? { [valueKey]: value } : {}),
                         },
                     ];
                 }
@@ -316,33 +343,40 @@ class BulkEditBaseHandler {
 
     /**
      * @private
-     *
-     * Fetch every own OneToMany association row for the edited entities, grouped by the
-     * local entity id (e.g. all `product_visibility` rows per variant), regardless of
-     * the change value.
      */
-    async _fetchOwnAssociations(fieldDefinition, page = 1, mappedAssociations = {}) {
+    async _fetchOneToManyRows(fieldDefinition, entityIds, page = 1, rows = []) {
         const { entity, referenceField } = fieldDefinition;
 
         const criteria = new Criteria(page, 500);
-        criteria.addFilter(Criteria.equalsAny(referenceField, this.entityIds));
+        criteria.addFilter(Criteria.equalsAny(referenceField, entityIds));
 
-        const referenceRepository = this.repositoryFactory.create(entity);
-        const ownAssociations = await referenceRepository.search(criteria);
+        const associations = await this.repositoryFactory.create(entity).search(criteria);
+        rows.push(...associations);
 
-        ownAssociations.forEach((association) => {
-            const entityId = association[referenceField];
-
-            (mappedAssociations[entityId] ??= []).push(association);
-        });
-
-        const mappedLength = Object.keys(mappedAssociations).reduce((acc, key) => acc + mappedAssociations[key].length, 0);
-
-        if (ownAssociations.total > mappedLength) {
-            return this._fetchOwnAssociations(fieldDefinition, page + 1, mappedAssociations);
+        if (associations.length > 0 && associations.total > rows.length) {
+            return this._fetchOneToManyRows(fieldDefinition, entityIds, page + 1, rows);
         }
 
-        return mappedAssociations;
+        return rows;
+    }
+
+    /**
+     * @private
+     */
+    async _fetchMappingRows(fieldDefinition, localIds, page = 1, rows = []) {
+        const { mapping, local } = fieldDefinition;
+
+        const criteria = new Criteria(page, 500);
+        criteria.addFilter(Criteria.equalsAny(local, localIds));
+
+        const mappingIds = await this.repositoryFactory.create(mapping).searchIds(criteria);
+        rows.push(...mappingIds.data);
+
+        if (mappingIds.data.length > 0 && mappingIds.total > rows.length) {
+            return this._fetchMappingRows(fieldDefinition, localIds, page + 1, rows);
+        }
+
+        return rows;
     }
 
     /**

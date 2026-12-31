@@ -233,7 +233,7 @@ final class StornoRenderer extends AbstractDocumentRenderer
             $currentOrderCartPrice->getCalculatedTaxes(),
             $currentOrderCartPrice->getTaxRules(),
             $currentOrderCartPrice->getTaxStatus(),
-            $currentOrderCartPrice->getRawTotal(),
+            $currentOrderCartPrice->getRawTotal() / -1,
         );
         $order->setPrice($CartPrice);
 

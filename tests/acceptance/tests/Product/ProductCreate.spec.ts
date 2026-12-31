@@ -62,9 +62,7 @@ test(
 
             await ShopAdmin.expects(AdminProductDetail.productHeadline).toHaveText(productData.name);
             await ShopAdmin.expects(AdminProductDetail.priceGrossInput).toHaveValue(productData.grossPrice);
-            if (productData.stock !== undefined) {
-                await ShopAdmin.expects(AdminProductDetail.stockInput).toHaveValue(productData.stock);
-            }
+            await ShopAdmin.expects(AdminProductDetail.stockInput).toHaveValue(productData.stock!);
         });
 
         await test.step('Validate that the new product is listed', async () => {

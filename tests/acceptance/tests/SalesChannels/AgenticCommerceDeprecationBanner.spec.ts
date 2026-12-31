@@ -1,4 +1,4 @@
-import { test } from '@fixtures/AcceptanceTest';
+import { test, expect } from '@fixtures/AcceptanceTest';
 
 const AGENTIC_COMMERCE_TYPE_ID = '5e29f9890c4d4d519a1c7f9d5c24b7c1';
 interface ShopwareBundleConfig {
@@ -56,10 +56,10 @@ test(
                 shippingMethods: [{ id: sc.shippingMethodId }],
             },
         });
-        if (!response.ok()) {
-            const body = await response.text();
-            throw new Error(`Failed to create Agentic Commerce sales channel (${response.status()}): ${body}`);
-        }
+        expect(
+            response.ok(),
+            `Failed to create Agentic Commerce sales channel (${response.status()}): ${await response.text()}`,
+        ).toBeTruthy();
         const responseData = await response.json();
         const salesChannelId = (responseData.data as { id: string }).id;
 
@@ -74,6 +74,7 @@ test(
 
         const deprecationBanner = page.locator('.sw-sales-channel-detail__agentic-commerce-deprecation-banner');
 
+        // eslint-disable-next-line playwright/no-conditional-in-test -- the banner is only shown without the plugin
         if (!pluginInstalled) {
             await test.step('deprecation banner is visible', async () => {
                 await ShopAdmin.expects(deprecationBanner).toBeVisible();
@@ -93,12 +94,8 @@ test(
                 });
 
                 await deprecationBanner.getByRole('button', { name: 'Install extension', exact: true }).click();
-                await page.waitForTimeout(500);
 
-                if (pageErrors.length > 0) {
-                    throw new Error(`Unexpected JS errors after button click:\n${pageErrors.join('\n')}`);
-                }
-
+                // eslint-disable-next-line playwright/no-conditional-in-test -- the target depends on the installed extensions
                 if (extensionStoreDetailExists) {
                     // SwagExtensionStore installed: should navigate to the plugin's detail page
                     await ShopAdmin.expects(page).toHaveURL(/sw\/extension\/store\/detail\/21761/);
@@ -106,6 +103,8 @@ test(
                     // SwagExtensionStore not installed: should navigate to the landing page to install it first
                     await ShopAdmin.expects(page).toHaveURL(/sw\/extension\/store/);
                 }
+
+                ShopAdmin.expects(pageErrors, 'Unexpected JS errors after button click').toEqual([]);
             });
         } else {
             await test.step('banner is hidden when plugin is installed', async () => {

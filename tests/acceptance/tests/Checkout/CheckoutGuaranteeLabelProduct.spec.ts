@@ -1,5 +1,19 @@
 import { test, expect, getLanguageCode, getLocale, type Product } from '@fixtures/AcceptanceTest';
 
+const languagePrefix = (): string => getLanguageCode(getLocale()).split('-')[0]?.toLowerCase() ?? 'en';
+
+const expectedLegalGuaranteeNoticeUrl = (): string => {
+    const slug = languagePrefix() === 'de' ? 'garantien' : 'guarantees';
+
+    return `https://europa.eu/youreurope/${slug}`;
+};
+
+const expectedGaranLabelInfoUrl = (): string => {
+    const language = languagePrefix() === 'de' ? 'de' : 'en';
+
+    return `https://europa.eu/youreurope/citizens/consumers/shopping/commercial-guarantee-durability/index_${language}.htm`;
+};
+
 const testLegalGuaranteeNotice = (showTosCheckbox: boolean) =>
     test(
         `Customer sees GARAN label with showTosCheckbox=${showTosCheckbox}.`,
@@ -37,14 +51,7 @@ const testLegalGuaranteeNotice = (showTosCheckbox: boolean) =>
             const guaranteeMonths = 36;
             const expectedGuaranteeDuration = '3';
 
-            const expectedLegalGuaranteeNoticeUrl = (locale = getLocale()): string => {
-                const languagePrefix = getLanguageCode(locale).split('-')[0]?.toLowerCase() ?? 'en';
-                const slug = languagePrefix === 'de' ? 'garantien' : 'guarantees';
-
-                return `https://europa.eu/youreurope/${slug}`;
-            };
-            const garanLabelInfoLanguage = getLanguageCode(getLocale()).split('-')[0]?.toLowerCase() === 'de' ? 'de' : 'en';
-            const garanLabelInfoUrl = `https://europa.eu/youreurope/citizens/consumers/shopping/commercial-guarantee-durability/index_${garanLabelInfoLanguage}.htm`;
+            const garanLabelInfoUrl = expectedGaranLabelInfoUrl();
             const garanLabelModal = StorefrontProductDetail.page.locator('.js-pseudo-modal .modal');
             const product = await TestDataService.createBasicProduct({
                 name: 'GARAN-Label-Checkout-Product',
@@ -115,6 +122,7 @@ const testLegalGuaranteeNotice = (showTosCheckbox: boolean) =>
             });
 
             await test.step('Legal guarantee notice follows the active terms layout.', async () => {
+                // eslint-disable-next-line playwright/no-conditional-in-test -- the layout depends on the feature flag and the checkbox setting
                 if (InstanceMeta.features['V6_8_0_0'] && !showTosCheckbox) {
                     await ShopCustomer.expects(StorefrontCheckoutConfirm.termsAndConditionsCheckbox).not.toBeVisible();
                     await ShopCustomer.expects(
@@ -231,6 +239,7 @@ test(
             await ShopCustomer.expects(StorefrontCheckoutConfirm.lineItemGaranLabel).not.toBeVisible();
             await ShopCustomer.expects(StorefrontCheckoutConfirm.legalGuaranteeNoticeLink).not.toBeVisible();
             await ShopCustomer.expects(StorefrontCheckoutConfirm.page.locator('.legal-guarantee-notice')).not.toBeVisible();
+            // eslint-disable-next-line playwright/no-conditional-in-test -- the layout depends on the feature flag
             if (InstanceMeta.features['V6_8_0_0']) {
                 await ShopCustomer.expects(StorefrontCheckoutConfirm.termsAndConditionsCheckbox).not.toBeVisible();
                 await ShopCustomer.expects(StorefrontCheckoutConfirm.termsAutoConfirmedText).toBeVisible();

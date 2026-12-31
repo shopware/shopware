@@ -22,24 +22,9 @@ export async function verifyRecaptchaScriptNotLoaded(
 /**
  * Waits for reCAPTCHA script to be properly loaded after cookie consent
  * @param page - The Playwright page object
- * @param retries - Number of retry attempts (default: 3)
  */
-export async function waitForRecaptchaScriptLoaded(page: Page, retries = 3): Promise<void> {
-    // Retry mechanism for script loading
-    let remainingRetries = retries;
-    while (remainingRetries > 0) {
-        try {
-            await page.waitForSelector('script[src*="recaptcha"]', {
-                state: 'attached',
-                timeout: 5000,
-            });
-            break;
-        } catch (error) {
-            remainingRetries--;
-            if (remainingRetries === 0) throw error;
-            await page.waitForTimeout(1000);
-        }
-    }
+export async function waitForRecaptchaScriptLoaded(page: Page): Promise<void> {
+    await expect(page.locator('script[src*="recaptcha"]').first()).toBeAttached({ timeout: 15000 });
 }
 
 /**

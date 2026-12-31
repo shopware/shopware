@@ -209,11 +209,31 @@ describe('src/core/feature', () => {
             expect(Feature.isSilenced('V7_0_0_0')).toBe(false);
         });
 
-        it('throws for an asynchronous callback, as the silencing ends before it resumes', () => {
-            expect(() => Feature.silence('V7_0_0_0', () => Promise.resolve())).toThrow(
-                "Feature.silence('V7_0_0_0') silences only synchronous code: await outside of the callback.",
-            );
+        it('returns the promise of an async callback and silences only what runs before its first await', async () => {
+            const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+
+            const loading = Feature.silence('V7_0_0_0', async () => {
+                Feature.triggerDeprecationOrThrow('V7_0_0_0', 'asyncMethodGuard() is deprecated.');
+                await Promise.resolve();
+                Feature.triggerDeprecationOrThrow('V7_0_0_0', 'afterAwaitMethod() is deprecated.');
+
+                return 'legacy';
+            });
+
             expect(Feature.isSilenced('V7_0_0_0')).toBe(false);
+            await expect(loading).resolves.toBe('legacy');
+            expect(warn.mock.calls).toEqual([['[Deprecation]', 'afterAwaitMethod() is deprecated.']]);
+        });
+
+        it('passes on the rejection of an async callback, with the silencing already over', async () => {
+            const loading = Feature.silence('V7_0_0_0', async () => {
+                await Promise.resolve();
+
+                throw new Error('legacy path failed');
+            });
+
+            expect(Feature.isSilenced('V7_0_0_0')).toBe(false);
+            await expect(loading).rejects.toThrow('legacy path failed');
         });
 
         it('silences nothing and logs an error for an unknown flag', () => {

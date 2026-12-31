@@ -201,10 +201,17 @@ reports. The
 wrapper renders no element of its own, so attributes on it go nowhere.
 
 Both silence nothing once the major is active, so a use outside of its branch still throws, and an unknown flag
-silences nothing and logs an error. `Feature.silence()` only covers synchronous code: the silencing ends when the
-callback returns, so a returned promise throws. The component does not reach the bindings the template evaluates
+silences nothing and logs an error. The component does not reach the bindings the template evaluates
 itself, like `:value="deprecatedComputed"`, nor event handlers, watchers that are not `immediate`, and code after an
 `await`, which run while Vue knows no running component. Wrap those in `Feature.silence()`.
+
+`Feature.silence()` stops silencing when the callback returns. An async old path returns its promise, and the
+silence covers what runs before its first `await`, like the guard of a deprecated async method. Deprecated calls
+after it still report, so they need a `Feature.silence()` of their own:
+
+```typescript
+const schema = await Shopware.Feature.silence('V6_8_0_0', () => this.getSchemaForDomain());
+```
 
 Components and props carry a `deprecated` option instead, which `src/app/plugin/deprecation.plugin.ts`
 checks in a global `beforeCreate()` hook: a deprecated component on every creation, a deprecated prop

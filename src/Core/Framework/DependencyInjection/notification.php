@@ -2,10 +2,15 @@
 
 namespace Shopware\Core\Framework\DependencyInjection;
 
+use Doctrine\DBAL\Connection;
+use Psr\Clock\ClockInterface;
 use Shopware\Core\Framework\Notification\Api\NotificationController;
 use Shopware\Core\Framework\Notification\NotificationBulkEntityExtension;
 use Shopware\Core\Framework\Notification\NotificationDefinition;
 use Shopware\Core\Framework\Notification\NotificationService;
+use Shopware\Core\Framework\Notification\ScheduledTask\CleanupNotificationTask;
+use Shopware\Core\Framework\Notification\ScheduledTask\CleanupNotificationTaskHandler;
+use Shopware\Core\System\SystemConfig\SystemConfigService;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
 
 use function Symfony\Component\DependencyInjection\Loader\Configurator\service;
@@ -32,4 +37,17 @@ return static function (ContainerConfigurator $containerConfigurator): void {
 
     $services->set(NotificationDefinition::class)
         ->tag('shopware.entity.definition');
+
+    $services->set(CleanupNotificationTask::class)
+        ->tag('shopware.scheduled.task');
+
+    $services->set(CleanupNotificationTaskHandler::class)
+        ->args([
+            service('scheduled_task.repository'),
+            service('logger'),
+            service(SystemConfigService::class),
+            service(Connection::class),
+            service(ClockInterface::class),
+        ])
+        ->tag('messenger.message_handler');
 };

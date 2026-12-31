@@ -3,16 +3,9 @@
  *
  * @module core/service/utils
  */
-import throttle from 'lodash-es/throttle';
-import flow from 'lodash-es/flow';
+import { chunk, flattenDeep, flow, intersectionBy, remove, slice, throttle, uniqBy } from 'lodash-es';
 import debounce from 'lodash-es/debounce';
-import flattenDeep from 'lodash-es/flattenDeep';
 import { uuidv7 } from 'uuidv7';
-import remove from 'lodash-es/remove';
-import slice from 'lodash-es/slice';
-import uniqBy from 'lodash-es/uniqBy';
-import chunk from 'lodash-es/chunk';
-import intersectionBy from 'lodash-es/intersectionBy';
 
 import {
     deepCopyObject,

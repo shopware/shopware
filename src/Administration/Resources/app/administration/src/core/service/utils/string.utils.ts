@@ -3,11 +3,7 @@
  *
  * @module core/service/utils/string
  */
-import capitalizeString from 'lodash-es/capitalize';
-import camelCase from 'lodash-es/camelCase';
-import kebabCase from 'lodash-es/kebabCase';
-import snakeCase from 'lodash-es/snakeCase';
-import upperFirst from 'lodash-es/upperFirst';
+import { camelCase, capitalize as capitalizeString, kebabCase, snakeCase, upperFirst } from 'lodash-es';
 
 // eslint-disable-next-line sw-deprecation-rules/private-feature-declarations
 export default {

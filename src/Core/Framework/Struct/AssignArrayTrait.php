@@ -2,13 +2,14 @@
 
 namespace Shopware\Core\Framework\Struct;
 
+use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 
 #[Package('framework')]
 trait AssignArrayTrait
 {
     /**
-     * @param array<array-key, mixed> $options
+     * @param array<string, mixed> $options
      *
      * @return $this
      */
@@ -21,12 +22,7 @@ trait AssignArrayTrait
                 continue;
             }
 
-            try {
-                // @phpstan-ignore property.dynamicName (We allow dynamic assignment of all properties)
-                $this->$key = $value;
-            } catch (\Error|\Exception) {
-                // nth
-            }
+            $this->assignPropertyDirectly($key, $value);
         }
 
         return $this;
@@ -48,11 +44,45 @@ trait AssignArrayTrait
 
                         continue;
                     }
-                } catch (\Throwable $e) {
-                    // Ignore every error that occurs while trying to create objects, except property not exists
-                    if (!preg_match('/Property .* does not exist/', $e->getMessage())) {
+                } catch (\TypeError $error) {
+                    if (Feature::has('v6.9.0.0') && Feature::isActive('v6.9.0.0')) {
+                        /** @phpstan-ignore shopware.domainException (If trait is used directly, PHPStan complains about the wrong domain) */
+                        throw StructException::assignTypeError($error);
+                    }
+
+                    Feature::triggerDeprecationOrThrow(
+                        'v6.9.0.0',
+                        'assignRecursive() will fail in Shopware 6.9: ' . $error->getMessage(),
+                        '6.7.18.0',
+                        silentUntil: 'v6.8.0.0',
+                    );
+                } catch (\ReflectionException $exception) {
+                    // Allow dynamic property creation
+                    if (!preg_match('/Property .* does not exist/', $exception->getMessage())) {
+                        if (Feature::has('v6.9.0.0') && Feature::isActive('v6.9.0.0')) {
+                            throw $exception;
+                        }
+
+                        Feature::triggerDeprecationOrThrow(
+                            'v6.9.0.0',
+                            'assignRecursive() will fail in Shopware 6.9: ' . $exception->getMessage(),
+                            '6.7.18.0',
+                            silentUntil: 'v6.8.0.0',
+                        );
                         continue;
                     }
+                } catch (\Throwable $e) {
+                    /** @deprecated tag:v6.9.0 - Remove this catch branch. */
+                    if (Feature::has('v6.9.0.0') && Feature::isActive('v6.9.0.0')) {
+                        throw $e;
+                    }
+
+                    Feature::triggerDeprecationOrThrow(
+                        'v6.9.0.0',
+                        'assignRecursive() will fail in Shopware 6.9: ' . $e->getMessage(),
+                        '6.7.18.0',
+                        silentUntil: 'v6.8.0.0',
+                    );
                 }
             }
 
@@ -73,10 +103,7 @@ trait AssignArrayTrait
             return $value;
         }
 
-        $struct = (new \ReflectionClass($className))
-            ->newInstanceWithoutConstructor();
-
-        return $struct->assignRecursive($value);
+        return (new \ReflectionClass($className))->newInstanceWithoutConstructor()->assignRecursive($value);
     }
 
     private function assignValue(string $propertyName, mixed $value): void
@@ -84,16 +111,45 @@ trait AssignArrayTrait
         try {
             $setterMethod = 'set' . \ucfirst($propertyName);
             // @phpstan-ignore method.dynamicName (We allow dynamic setter call of all properties)
-            $this->{$setterMethod}($value);
+            $this->$setterMethod($value);
 
             return;
         } catch (\Throwable) {
+            // Direct property assignment will be tried and will fail if type is still incorrect
         }
 
+        $this->assignPropertyDirectly($propertyName, $value);
+    }
+
+    private function assignPropertyDirectly(string $propertyName, mixed $value): void
+    {
         try {
-            // @phpstan-ignore property.dynamicName (We allow dynamic property assignment)
-            $this->{$propertyName} = $value;
-        } catch (\Throwable) {
+            // @phpstan-ignore property.dynamicName (We allow dynamic assignment of all properties)
+            $this->$propertyName = $value;
+        } catch (\TypeError $error) {
+            if (Feature::has('v6.9.0.0') && Feature::isActive('v6.9.0.0')) {
+                /** @phpstan-ignore shopware.domainException (If trait is used directly, PHPStan complains about the wrong domain) */
+                throw StructException::assignTypeError($error);
+            }
+
+            Feature::triggerDeprecationOrThrow(
+                'v6.9.0.0',
+                'assign() and assignRecursive() will fail in Shopware 6.9: ' . $error->getMessage(),
+                '6.7.18.0',
+                silentUntil: 'v6.8.0.0',
+            );
+        } catch (\Throwable $e) {
+            /** @deprecated tag:v6.9.0 - Remove this catch branch. */
+            if (Feature::has('v6.9.0.0') && Feature::isActive('v6.9.0.0')) {
+                throw $e;
+            }
+
+            Feature::triggerDeprecationOrThrow(
+                'v6.9.0.0',
+                'assign() or assignRecursive() will fail in Shopware 6.9: ' . $e->getMessage(),
+                '6.7.18.0',
+                silentUntil: 'v6.8.0.0',
+            );
         }
     }
 

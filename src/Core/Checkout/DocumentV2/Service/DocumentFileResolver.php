@@ -36,9 +36,14 @@ final class DocumentFileResolver
                 continue;
             }
 
+            $media = $documentFile->getMedia();
+            if ($media === null) {
+                continue;
+            }
+
             return $this->createResolvedFile(
                 $document,
-                $documentFile->getMedia(),
+                $media,
                 $format,
                 ResolvedDocumentFile::SOURCE_V2,
             );

@@ -22,6 +22,8 @@ Keep general Administration structure, tech stack, docs links, and scripts in `s
 - For Admin UI that reads or persists DAL entities or associations, update matching ACL privilege mapping and migrations for existing roles when needed.
 - After adding, renaming, moving or removing a block, a position identifier or a data set, registering a component, or changing a prop, a method, a service, a store, a member of the `Shopware` object, a route or navigation entry of a module, a key of an English snippet file, its placeholders, its plural forms or whether it is a list, a filter, a directive, or an ACL privilege, run `composer admin:generate-public-api` and commit the updated files in `src/Administration/Resources/app/administration/public-api/`.
   `scripts/generate-public-api/snapshot/committed-snapshot.spec.ts` fails with "The snapshot in public-api/ is stale" otherwise, and Jest runs limited to the changed module do not catch it.
+- After adding, removing or updating a package in `src/Administration/Resources/app/administration/package.json`, run `composer admin:generate-commonjs-dependencies` and commit the updated `eslint-rules/deprecation-rules/no-vite-8-pitfalls.packages.json`.
+  `scripts/extensionTooling/generate-commonjs-dependencies.spec.ts` fails with "no-vite-8-pitfalls.packages.json is stale" otherwise.
 - To remove, rename or change a public element, follow its change pattern in `coding-guidelines/administration/feature-flags-and-deprecations.md` ("Change patterns").
   `composer admin:check-public-api -- <base> <head>` names the pattern of every break in its `Fix:` line and prints the marker to copy.
 

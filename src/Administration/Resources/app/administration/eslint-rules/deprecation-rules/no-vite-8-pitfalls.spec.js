@@ -6,6 +6,10 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { RuleTester } = require('eslint');
+
+// The checked-in list of the Administration's CommonJS-only dependencies. `esm-type` is installed below as an ESM package.
+jest.mock('./no-vite-8-pitfalls.packages.json', () => ({ commonJsOnly: ['acme-listed', '@acme/listed', 'esm-type'] }));
+
 const rule = require('./no-vite-8-pitfalls');
 const data = require('./no-vite-8-pitfalls.data');
 
@@ -48,6 +52,8 @@ describe('no-vite-8-pitfalls', () => {
             { name: 'ignores ESM packages of the Administration', filename: source, code: "import { defineStore } from 'pinia';\nimport mitt from 'mitt';" },
             { name: 'ignores named and namespace imports of CommonJS packages', filename: source, code: "import { get } from 'cjs-lib';\nimport * as lib from 'cjs-lib';" },
             { name: 'ignores packages that are not installed', filename: source, code: "import lib from 'acme-not-installed';" },
+            { name: 'trusts an installed package over the list', filename: source, code: "import lib, { named } from 'esm-type';" },
+            { name: 'ignores named imports of listed packages', filename: source, code: "import { get } from 'acme-listed';" },
             {
                 name: 'ignores relative, aliased, virtual and asset imports',
                 filename: source,
@@ -92,6 +98,13 @@ describe('no-vite-8-pitfalls', () => {
                 code: "import debounce from 'lodash/debounce';",
                 output: [todo(CJS), "import debounce from 'lodash/debounce';"].join('\n'),
                 errors: [{ message: CJS }],
+            },
+            {
+                name: 'judges a dependency of the Administration that is not installed by the list',
+                filename: source,
+                code: ["import lib from 'acme-listed';", "import part from '@acme/listed/part';"].join('\n'),
+                output: [todo(CJS), "import lib from 'acme-listed';", todo(CJS), "import part from '@acme/listed/part';"].join('\n'),
+                errors: [{ message: CJS }, { message: CJS }],
             },
             {
                 name: 'marks the own Vite config at its top',

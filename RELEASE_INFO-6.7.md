@@ -48,6 +48,14 @@ Sanitized HTML may contain escaped `&lt;` and `&gt;` again, so don't decode it b
 
 ## Core
 
+### Order recalculation keeps the tax status of the order
+
+Recalculating an order keeps its gross or net tax status, also when its customer has moved to a customer group with the other price display.
+Before, such an order took the display of the new group, and its total changed by the taxes.
+Tax-free is still detected.
+
+Extensions that recalculate orders with `CartRuleLoader::loadByCart()` can pass the new cart permission `CheckoutPermissions::KEEP_ORDER_TAX_STATE` to keep the tax state of the context.
+
 ### MCP write results report the operation of every record
 
 The `shopware-entity-upsert` and `shopware-entity-delete` tools now list each written record with the operation the DAL reports for it: `insert`, `update` or `delete`.

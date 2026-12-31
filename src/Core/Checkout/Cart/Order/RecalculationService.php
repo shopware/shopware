@@ -482,6 +482,7 @@ class RecalculationService
             $permissions = [
                 ...$live->getPermissions(),
                 CheckoutPermissions::KEEP_ORDER_TRANSACTION => $keepOrderTransaction,
+                CheckoutPermissions::KEEP_ORDER_TAX_STATE => true,
             ];
 
             /** @deprecated tag:v6.8.0 - `$isRecalculation` will be removed */

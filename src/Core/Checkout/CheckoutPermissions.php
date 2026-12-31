@@ -76,6 +76,12 @@ final class CheckoutPermissions
      */
     final public const KEEP_ORDER_TRANSACTION = 'keepOrderTransaction';
 
+    /**
+     * Keeps the gross or net tax state the context has when the cart is loaded,
+     * instead of taking it from the customer group. Tax-free is still detected.
+     */
+    final public const KEEP_ORDER_TAX_STATE = 'keepOrderTaxState';
+
     private function __construct()
     {
     }

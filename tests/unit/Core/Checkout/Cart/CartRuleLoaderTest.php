@@ -22,6 +22,7 @@ use Shopware\Core\Checkout\Cart\Rule\AlwaysValidRule;
 use Shopware\Core\Checkout\Cart\Rule\CartTaxDisplayRule;
 use Shopware\Core\Checkout\Cart\RuleLoader;
 use Shopware\Core\Checkout\Cart\Tax\TaxDetector;
+use Shopware\Core\Checkout\CheckoutPermissions;
 use Shopware\Core\Checkout\Customer\Aggregate\CustomerAddress\CustomerAddressEntity;
 use Shopware\Core\Checkout\Customer\CustomerEntity;
 use Shopware\Core\Checkout\Shipping\Cart\Error\ShippingMethodBlockedError;
@@ -436,6 +437,79 @@ class CartRuleLoaderTest extends TestCase
         yield 'a private customer billed in a country with only Tax-free (B2B)' => [CustomerEntity::ACCOUNT_TYPE_PRIVATE, false, true, CartPrice::TAX_STATE_NET];
         yield 'a business customer exempt in the billing country' => [CustomerEntity::ACCOUNT_TYPE_BUSINESS, false, true, CartPrice::TAX_STATE_FREE];
         yield 'a business customer not exempt in the billing country, also with Tax-free (B2C)' => [CustomerEntity::ACCOUNT_TYPE_BUSINESS, true, false, CartPrice::TAX_STATE_NET];
+    }
+
+    /**
+     * @param array<string, bool> $permissions
+     */
+    #[DataProvider('keptTaxStateProvider')]
+    public function testTheTaxStateOfAnOrderIsKept(array $permissions, string $orderTaxState, bool $groupIsGross, bool $shippingTaxFree, bool $billingTaxFree, string $productType, string $expectedTaxState): void
+    {
+        $context = $this->createContextWithBillingTaxes();
+        $context->setTaxState($orderTaxState);
+        $context->getShippingLocation()->getCountry()->setCustomerTax(new TaxFreeConfig($shippingTaxFree));
+        $context->getCustomer()?->getActiveBillingAddress()?->getCountry()?->setCustomerTax(new TaxFreeConfig($billingTaxFree, amount: $billingTaxFree ? 1000.0 : 0.0));
+        $taxDetector = static::createStub(TaxDetector::class);
+        $taxDetector->method('useGross')->willReturn($groupIsGross);
+        $cart = new Cart('test');
+        $cart->add(self::createProduct('product', $productType));
+
+        $taxStates = [];
+        $processor = static::createStub(Processor::class);
+        $processor->method('process')->willReturnCallback(static function (Cart $cart, SalesChannelContext $context) use (&$taxStates): Cart {
+            $taxStates[] = $context->getTaxState();
+
+            return $cart;
+        });
+
+        $this->createCartRuleLoader($processor, taxDetector: $taxDetector)->loadByCart($context, $cart, new CartBehavior($permissions));
+
+        static::assertSame($expectedTaxState, array_last($taxStates));
+    }
+
+    /**
+     * @return iterable<string, array{array<string, bool>, string, bool, bool, bool, string, string}>
+     */
+    public static function keptTaxStateProvider(): iterable
+    {
+        $keep = [CheckoutPermissions::KEEP_ORDER_TAX_STATE => true];
+        $physical = ProductDefinition::TYPE_PHYSICAL;
+        $digital = ProductDefinition::TYPE_DIGITAL;
+
+        yield 'a gross order of a customer in a net group stays gross' => [$keep, CartPrice::TAX_STATE_GROSS, false, false, false, $physical, CartPrice::TAX_STATE_GROSS];
+        yield 'a net order of a customer in a gross group stays net' => [$keep, CartPrice::TAX_STATE_NET, true, false, false, $physical, CartPrice::TAX_STATE_NET];
+        yield 'a digital gross order of a customer in a net group stays gross' => [$keep, CartPrice::TAX_STATE_GROSS, false, false, false, $digital, CartPrice::TAX_STATE_GROSS];
+        yield 'a digital net order of a customer in a gross group stays net' => [$keep, CartPrice::TAX_STATE_NET, true, false, false, $digital, CartPrice::TAX_STATE_NET];
+        yield 'a digital gross order below the tax-free amount of the billing country stays gross' => [$keep, CartPrice::TAX_STATE_GROSS, false, false, true, $digital, CartPrice::TAX_STATE_GROSS];
+        yield 'tax-free is still detected' => [$keep, CartPrice::TAX_STATE_GROSS, false, true, false, $physical, CartPrice::TAX_STATE_FREE];
+        yield 'an order that is no longer tax-free takes the group' => [$keep, CartPrice::TAX_STATE_FREE, true, false, false, $physical, CartPrice::TAX_STATE_GROSS];
+        yield 'a cart without the permission takes the group' => [[], CartPrice::TAX_STATE_GROSS, false, false, false, $physical, CartPrice::TAX_STATE_NET];
+        yield 'a digital cart without the permission takes the group' => [[], CartPrice::TAX_STATE_GROSS, false, false, false, $digital, CartPrice::TAX_STATE_NET];
+    }
+
+    #[DataProvider('storedAndNewDigitalProductProvider')]
+    public function testADigitalOrderIsOnlyCalculatedWithItsOwnTaxState(LineItem $product, ?string $loadedProductType): void
+    {
+        $context = $this->createContextWithBillingTaxes();
+        $context->setTaxState(CartPrice::TAX_STATE_GROSS);
+        $cart = new Cart('test');
+        $cart->add($product);
+
+        $taxStates = [];
+        $processor = static::createStub(Processor::class);
+        $processor->method('process')->willReturnCallback(static function (Cart $cart, SalesChannelContext $context) use (&$taxStates, $loadedProductType): Cart {
+            $taxStates[] = $context->getTaxState();
+            if ($loadedProductType !== null) {
+                $cart->get('e-book')?->setPayloadValue(LineItem::PAYLOAD_PRODUCT_TYPE, $loadedProductType);
+            }
+
+            return $cart;
+        });
+
+        // the stubbed tax detector takes the customer group as net
+        $this->createCartRuleLoader($processor)->loadByCart($context, $cart, new CartBehavior([CheckoutPermissions::KEEP_ORDER_TAX_STATE => true]));
+
+        static::assertSame([CartPrice::TAX_STATE_GROSS], array_values(array_unique($taxStates)));
     }
 
     public function testFailedCalculationRestoresTheShippingTaxes(): void

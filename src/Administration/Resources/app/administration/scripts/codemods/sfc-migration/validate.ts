@@ -15,6 +15,7 @@
 import { transformShopwareSetupSfc } from '../../../build/vue-setup-transform/index.ts';
 import { parse, compileScript, compileTemplate } from '@vue/compiler-sfc';
 import { camelize, capitalize } from 'vue';
+import type { Plugin } from 'prettier';
 // The standalone API with explicitly imported plugins is required: prettier's main entry loads its
 // implementation through dynamic import(), which Jest's CJS sandbox rejects.
 import { format } from 'prettier/standalone';
@@ -37,7 +38,8 @@ const PRETTIER_OPTIONS: Parameters<typeof format>[1] = {
     plugins: [
         prettierPluginHtml,
         prettierPluginBabel,
-        prettierPluginEstree,
+        // The typings of this plugin declare no exports, so it does not match `Plugin` by itself
+        prettierPluginEstree as Plugin,
         prettierPluginTypescript,
         prettierPluginPostcss,
     ],

@@ -4,6 +4,8 @@
   // below is a deliberate host divergence from that baseline.
   "extends": "./extension-tooling/tsconfig.base.json",
   "compilerOptions": {
+    // This config serves ESLint, Jest, ts-node and the editor, which run on TypeScript 5.
+    // The type check runs on TypeScript 7 with `build/typescript-7/tsconfig.json`.
     // No ESNext/Bundler migration yet: jest and ts-node consume this config.
     // "node" resolution must be set explicitly — the inherited "Bundler" is
     // invalid together with commonjs (TS5095).
@@ -17,12 +19,19 @@
     // index access. Iterator-only values such as the ref returned by
     // `const [model, modifiers] = defineModel()` then destructure to undefined.
     "downlevelIteration": true,
-    "baseUrl": "./",
-    // "paths" replaces the base's wholesale by design — the admin resolves
-    // vue/src from node_modules and baseUrl, not through the preset mappings.
+    // "paths" replaces the base's wholesale by design. It is the single list of the
+    // Administration: `build/typescript-7/tsconfig.json`, which `npm run lint:types`
+    // checks with, inherits it, so do not repeat it there. Every target is relative
+    // to this file, because TypeScript 7 has no "baseUrl".
     "paths": {
-      "src": ["src"],
-      "src/*": ["src/*"],
+      "src": ["./src"],
+      "src/*": ["./src/*"],
+      "test/*": ["./test/*"],
+      // These packages ship types that their exports map hides from the "Bundler"
+      // resolution of the TypeScript 7 program.
+      "vuex": ["./node_modules/vuex/types/index.d.ts"],
+      "@shopware-ag/meteor-admin-sdk/es/*": ["./node_modules/@shopware-ag/meteor-admin-sdk/es/*"],
+      "@shopware-ag/meteor-component-library/dist/*": ["./node_modules/@shopware-ag/meteor-component-library/dist/*"],
       "@shopware-ag/dive/quickview": ["./node_modules/@shopware-ag/dive/build/plugins/quickview/index.d.ts"],
       "@shopware-ag/dive/toolbox": ["./node_modules/@shopware-ag/dive/build/plugins/toolbox/index.d.ts"],
       "@shopware-ag/dive/orbitcontroller": ["./node_modules/@shopware-ag/dive/build/plugins/orbitcontroller/index.d.ts"],

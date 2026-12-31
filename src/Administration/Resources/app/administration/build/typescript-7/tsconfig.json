@@ -1,0 +1,24 @@
+{
+  // The program of `npm run lint:types`. It lives next to TypeScript 7 and the content mapper, because both the
+  // compiler and the mapper resolve their packages from the folder of this file.
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    // TypeScript 7 has neither the "node" resolution nor "downlevelIteration", which Jest and ts-node still need.
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "downlevelIteration": null
+  },
+  "contentMappers": [
+    {
+      "package": "@vue/content-mapper",
+      // Only own components. The declarations of a library beside its `.vue` files win otherwise.
+      "include": ["../../src/**/*", "../../build/**/*", "../../scripts/**/*"],
+      "options": {
+        "macros": {
+          // `swDefinePublic()` becomes the `defineExpose()` call of the component at build time
+          "defineExpose": ["defineExpose", "swDefinePublic"]
+        }
+      }
+    }
+  ]
+}

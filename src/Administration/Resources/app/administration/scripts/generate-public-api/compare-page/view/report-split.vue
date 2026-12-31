@@ -143,7 +143,7 @@ const selected = computed((): { cluster: Cluster; line: ClusterLine } | null => 
 
 const detailPane = ref<HTMLElement | null>(null);
 
-function showTab(tab: string): void {
+function showTab(tab: string | undefined): void {
     if (picked.value !== null) {
         picked.value = { ...picked.value, tab };
     }

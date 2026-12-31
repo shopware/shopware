@@ -317,9 +317,10 @@ function sorted(baseline) {
     );
 }
 
-module.exports = DeprecationBaselineReporter;
-module.exports.findStale = findStale;
-module.exports.countListed = countListed;
-module.exports.staleMessage = staleMessage;
-module.exports.shardBaseline = shardBaseline;
-module.exports.shardUsedEntriesFileName = shardUsedEntriesFileName;
+module.exports = Object.assign(DeprecationBaselineReporter, {
+    findStale,
+    countListed,
+    staleMessage,
+    shardBaseline,
+    shardUsedEntriesFileName,
+});

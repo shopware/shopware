@@ -126,27 +126,5 @@ export default Shopware.Component.wrapComponentConfig({
         _reloadPage() {
             window.location.reload();
         },
-
-        getHumanReadableFingerprintName(identifier: string) {
-            const k = `sw-app.component.sw-app-shop-id-change-modal.fingerprints.${identifier}.label`;
-            const t = this.$t(k);
-
-            if (k === t) {
-                return identifier;
-            }
-
-            return t;
-        },
-
-        getFingerprintDescription(identifier: string) {
-            const k = `sw-app.component.sw-app-shop-id-change-modal.fingerprints.${identifier}.description`;
-            const t = this.$t(k);
-
-            if (k === t) {
-                return null;
-            }
-
-            return t;
-        },
     },
 });

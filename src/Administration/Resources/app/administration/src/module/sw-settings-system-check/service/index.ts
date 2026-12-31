@@ -41,3 +41,4 @@ registry.register('LocalesReadiness', {
     component: 'sw-settings-system-check-locales',
     resolveRoute: 'sw.settings.language.index',
 });
+registry.register('ShopId', { component: 'sw-settings-system-check-shop-id' });

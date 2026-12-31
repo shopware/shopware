@@ -496,8 +496,8 @@ class MailDataSimulator
                     Random::getInteger(100, 1000000) / 100,
                     new CalculatedTaxCollection([new CalculatedTax(
                         Random::getInteger(100, 100000) / 100,
-                        Random::getInteger(100, 1000000) / 100,
                         19.0,
+                        Random::getInteger(100, 1000000) / 100,
                     )]),
                     new TaxRuleCollection([new TaxRule(
                         19.0,
@@ -511,8 +511,8 @@ class MailDataSimulator
                     Random::getInteger(100, 1000000) / 100,
                     new CalculatedTaxCollection([new CalculatedTax(
                         Random::getInteger(100, 100000) / 100,
-                        Random::getInteger(100, 1000000) / 100,
                         19.0,
+                        Random::getInteger(100, 1000000) / 100,
                     )]),
                     new TaxRuleCollection([new TaxRule(
                         19.0,

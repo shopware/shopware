@@ -13,12 +13,7 @@ const {
 export default {
     template,
 
-    inject: [
-        'integrationService',
-        'repositoryFactory',
-        'acl',
-        'feature',
-    ],
+    inject: ['integrationService', 'repositoryFactory', 'acl', 'feature'],
 
     mixins: [Mixin.getByName('notification')],
 

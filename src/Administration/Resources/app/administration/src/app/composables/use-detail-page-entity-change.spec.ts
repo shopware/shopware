@@ -35,7 +35,7 @@ function controlledReload() {
     return { reload, finish: () => finishers.shift()?.() };
 }
 
-async function openDetailPage(reload = jest.fn(() => Promise.resolve())) {
+async function openDetailPage(reload = jest.fn(() => Promise.resolve()), onDeleted?: () => void) {
     const page = reactive({ id: 'product-1', isSaving: false, hasUnsavedChanges: false, keepsOpen: false });
     const router = createRouter({
         history: createMemoryHistory(),
@@ -53,6 +53,7 @@ async function openDetailPage(reload = jest.fn(() => Promise.resolve())) {
                             reload,
                             hasUnsavedChanges: () => page.hasUnsavedChanges,
                             isSaving: () => page.isSaving,
+                            onDeleted,
                             listingRoute: { name: 'sw.product.index' },
                         });
                     },
@@ -130,6 +131,29 @@ describe('src/app/composables/use-detail-page-entity-change', () => {
     });
 
     /** @characterization */
+    it.each([
+        ['without unsaved edits', false],
+        ['with unsaved edits', true],
+    ])(
+        'should leave the next record %s alone when a change of the previous one waited for a save',
+        async (_, hasUnsavedChanges) => {
+            const { page, reload } = await openDetailPage();
+            page.isSaving = true;
+            await publish([upsert]);
+
+            page.id = 'product-2';
+            page.hasUnsavedChanges = hasUnsavedChanges;
+            page.isSaving = false;
+            await flushPromises();
+
+            expect({ reloaded: reload.mock.calls.length > 0, notifications: growlNotifications() }).toEqual({
+                reloaded: false,
+                notifications: [],
+            });
+        },
+    );
+
+    /** @characterization */
     it('should offer a reload in one notification instead of reloading when the merchant has unsaved edits', async () => {
         const { page, reload } = await openDetailPage();
         page.hasUnsavedChanges = true;
@@ -151,6 +175,19 @@ describe('src/app/composables/use-detail-page-entity-change', () => {
         await flushPromises();
 
         expect(reload).toHaveBeenCalled();
+    });
+
+    /** @characterization */
+    it('should ignore the Reload action of its notification once the page shows another record', async () => {
+        const { page, reload } = await openDetailPage();
+        page.hasUnsavedChanges = true;
+        await publish([upsert]);
+
+        page.id = 'product-2';
+        growlNotifications()[0].actions?.[0].method?.();
+        await flushPromises();
+
+        expect(reload).not.toHaveBeenCalled();
     });
 
     /** @characterization */
@@ -210,6 +247,21 @@ describe('src/app/composables/use-detail-page-entity-change', () => {
 
         expect(router.currentRoute.value.name).toBe('sw.product.index');
         expect(growlNotifications()).toEqual([expect.objectContaining({ title: 'Deleted by Copilot' })]);
+    });
+
+    /** @characterization */
+    it('should let the page give up its unsaved edits before it opens the listing of a deleted record', async () => {
+        const onDeleted = jest.fn();
+        const { page, router } = await openDetailPage(undefined, onDeleted);
+        // Like a page whose leave guard keeps unsaved edits until it learns that the record is gone
+        page.keepsOpen = true;
+        onDeleted.mockImplementation(() => {
+            page.keepsOpen = false;
+        });
+
+        await publish([{ ...upsert, operation: 'delete' }]);
+
+        expect(router.currentRoute.value.name).toBe('sw.product.index');
     });
 
     /** @characterization */

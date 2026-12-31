@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <mcp xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
     <mcp-tools>
-        <mcp-tool name="sync-orders" url="https://app.example.com/mcp/sync-orders">
+        <mcp-tool name="sync-orders" url="https://app.example.com/mcp/sync-orders" destructive="true">
             <label>Sync Orders</label>
             <label lang="de-DE">Bestellungen synchronisieren</label>
             <description>Imports new orders from the ERP</description>
@@ -16,7 +16,7 @@
                 <privilege>order:update</privilege>
             </required-privileges>
         </mcp-tool>
-        <mcp-tool name="stock-check" url="https://app.example.com/mcp/stock-check">
+        <mcp-tool name="stock-check" url="https://app.example.com/mcp/stock-check" read-only="true">
             <label>Stock Check</label>
         </mcp-tool>
     </mcp-tools>

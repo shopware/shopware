@@ -11,6 +11,8 @@ name: Public API report
 # come from trunk, and its commits are only fetched as git objects. Never install, build or run anything of a fork
 # here, the checker only parses its files. Each event skips the pull requests of the other one. The R2 credentials are
 # only in the steps that upload.
+#
+# Dependabot runs are skipped: they get no repository secrets, and a version bump changes no Administration source.
 on:
   pull_request:
     branches: [trunk]
@@ -52,7 +54,7 @@ env:
 jobs:
   report:
     if: >-
-      (github.event_name == 'pull_request') == (github.event.pull_request.head.repo.full_name == github.repository)
+      github.actor != 'dependabot[bot]' && (github.event_name == 'pull_request') == (github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-24.04
     # The compare page counts a report that is building for longer than BUILDING_AT_MOST in compare-request.ts as failed.
     timeout-minutes: 15

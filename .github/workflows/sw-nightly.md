@@ -11,28 +11,23 @@ on:
   workflow_dispatch:
     inputs:
       issue_number:
-        # (github.event.issue.number); only a manual workflow_dispatch fills this input.
-        description: "Nightly tracking issue number to triage (manual dispatch only)"
+        # filled by a manual workflow_dispatch and by sw-command-dispatch.yml for a comment command;
+        # the label trigger uses github.event.issue.number.
+        description: "Nightly tracking issue number to triage"
         required: false
         type: number
-  slash_command:
-    name: sw-nightly
-    events: [issue_comment]
   label_command:
     name: qi/sw-nightly
     events: [issues]
     remove_label: false
+  # sw-command-dispatch.yml starts the run for a comment command with the Actions token, after checking the author
+  bots: ["github-actions[bot]"]
   status-comment:
     issues: true
     pull-requests: false
 
 if: >-
   github.event_name == 'workflow_dispatch' ||
-  (
-    github.event_name == 'issue_comment' &&
-    github.event.issue.pull_request == null &&
-    startsWith(github.event.comment.body, '/sw-nightly')
-  ) ||
   (
     github.event_name == 'issues' &&
     github.event.action == 'labeled' &&

@@ -227,9 +227,7 @@ trait SalesChannelApiTestBehaviour
         $customerId = Uuid::randomHex();
         $addressId = Uuid::randomHex();
 
-        if ($email === null) {
-            $email = Uuid::randomHex() . '@example.com';
-        }
+        $email ??= Uuid::randomHex() . '@example.com';
 
         $customer = array_replace_recursive([
             'id' => $customerId,

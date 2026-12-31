@@ -2,7 +2,7 @@
  * @sw-package framework
  */
 import type { Extension } from 'src/app/store/extensions.store';
-import EntityChangeService from './entity-change.service';
+import EntityChangeService, { deletedIds } from './entity-change.service';
 
 const extension: Extension = { name: 'Copilot', baseUrl: 'https://app.example', permissions: {}, type: 'app' };
 
@@ -69,5 +69,16 @@ describe('src/app/service/entity-change.service.ts', () => {
 
         expect(listener).toHaveBeenCalled();
         expect(logError).toHaveBeenCalledWith(expect.any(String), new Error('refetch failed'));
+    });
+
+    /** @characterization */
+    it('should list the IDs that changes report as deleted', () => {
+        const changes = [
+            { entity: 'category', ids: ['a', 'b'], operation: 'delete' as const },
+            { entity: 'category', ids: ['c'], operation: 'upsert' as const },
+            { entity: 'category', ids: ['d'], operation: 'delete' as const },
+        ];
+
+        expect(deletedIds(changes)).toEqual(['a', 'b', 'd']);
     });
 });

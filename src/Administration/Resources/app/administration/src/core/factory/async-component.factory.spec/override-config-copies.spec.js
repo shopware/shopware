@@ -117,10 +117,7 @@ describe('core/factory/async-component.factory.ts - override configs shared betw
             await ComponentFactory.build('test-component');
             await ComponentFactory.build('test-component');
 
-            expect(Object.keys(innerOverride.methods)).toEqual([
-                'load',
-                'innerHelper',
-            ]);
+            expect(Object.keys(innerOverride.methods)).toEqual(['load', 'innerHelper']);
             expect(Object.keys(innerOverride.props)).toEqual(['innerFlag']);
             expect(innerOverride).not.toHaveProperty('extends');
             expect(middleOverride).not.toHaveProperty('methods');

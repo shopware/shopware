@@ -438,4 +438,12 @@ class SalesChannelException extends HttpException
     {
         return McpException::toolResultNotFound($id);
     }
+
+    /**
+     * The Store API MCP server reports a missing OpenAPI entity schema like the Admin API server does.
+     */
+    public static function mcpOpenApiEntityNotFound(string $entity): ResourceNotFoundException
+    {
+        return McpException::openApiEntityNotFound($entity);
+    }
 }

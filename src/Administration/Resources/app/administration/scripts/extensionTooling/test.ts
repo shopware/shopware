@@ -30,20 +30,22 @@ import {
     pluginsConfigPath,
     relativePosix,
     resolveApiTarget,
+    resolveToolingCommands,
 } from './shared';
 import type { ExtensionToolingProject } from './shared';
 
 /** The config file names Jest itself looks for, in its own order of preference. */
-export const JEST_CONFIG_FILE_NAMES = [
-    'jest.config.js',
-    'jest.config.ts',
-    'jest.config.mjs',
-    'jest.config.cjs',
-];
+export const JEST_CONFIG_FILE_NAMES = ['jest.config.js', 'jest.config.ts', 'jest.config.mjs', 'jest.config.cjs'];
 
 const COMPONENT_IMPORTS_FILE = 'test/_helper_/componentWrapper/component-imports.js';
 
 const RESULTS_PROCESSOR = path.join(__dirname, 'jest-results-processor.js');
+
+/** Names the extension of a Jest run, for the `--only` hints of the harness in `extension-tooling/jest.mjs`. */
+const EXTENSION_NAME_VARIABLE = 'SHOPWARE_ADMIN_EXTENSION_NAME';
+
+/** Names the command of the install layout that runs the specs, for the same hints. */
+const TEST_COMMAND_VARIABLE = 'SHOPWARE_ADMIN_EXTENSION_TEST_COMMAND';
 
 /** Matches a Jest config that builds on the Administration's test harness: the bridge, the factory, or a call of it. */
 const HARNESS_IMPORT = /shopwareAdminJest|\.shopware\/jest\.mjs|extension-tooling\/jest\.mjs/;
@@ -433,10 +435,7 @@ function withPassWithNoTests(jestArgs: string[], configCount: number): string[] 
         return jestArgs;
     }
 
-    return [
-        ...jestArgs,
-        '--passWithNoTests',
-    ];
+    return [...jestArgs, '--passWithNoTests'];
 }
 
 /**
@@ -687,13 +686,18 @@ export async function testExtensions(options: TestExtensionsOptions): Promise<Te
 
     const runs: JestRun[] = [];
     const runJestArgs = withPassWithNoTests(jestArgs, plan.configCount);
+    const testCommand = resolveToolingCommands(projectRoot, administrationRoot).test;
 
     for (const { project, configs } of plan.configsByExtension) {
         for (const config of configs) {
             const relativeConfig = relativePosix(projectRoot, config);
             const ownJestBin = plan.ownJestBins.get(config);
             options.onJestRun?.(project.name, relativeConfig, ownJestBin !== undefined);
-            const { exitCode, testCount } = await runJest(config, runJestArgs, ownJestBin, jestEnvironment);
+            const { exitCode, testCount } = await runJest(config, runJestArgs, ownJestBin, {
+                ...jestEnvironment,
+                [EXTENSION_NAME_VARIABLE]: project.name,
+                [TEST_COMMAND_VARIABLE]: testCommand,
+            });
 
             runs.push({
                 extension: project.name,

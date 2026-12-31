@@ -34,6 +34,7 @@ use Shopware\Core\Framework\Mcp\Tool\EntitySyncTool;
 use Shopware\Core\Framework\Mcp\Tool\EntityUpsertTool;
 use Shopware\Core\Framework\Mcp\Tool\MediaUploadTool;
 use Shopware\Core\Framework\Mcp\Tool\OrderStateTool;
+use Shopware\Core\Framework\Mcp\Tool\StateTransitionTool;
 use Shopware\Core\Framework\Mcp\Tool\SystemConfigReadTool;
 use Shopware\Core\Framework\Mcp\Tool\SystemConfigWriteTool;
 use Shopware\Core\Framework\Mcp\Tool\ToolsetEnableTool;
@@ -127,6 +128,7 @@ class McpServiceConfigTest extends TestCase
         yield SystemConfigReadTool::class => [SystemConfigReadTool::class];
         yield SystemConfigWriteTool::class => [SystemConfigWriteTool::class];
         yield OrderStateTool::class => [OrderStateTool::class];
+        yield StateTransitionTool::class => [StateTransitionTool::class];
         yield MediaUploadTool::class => [MediaUploadTool::class];
         yield StoreApiContextTool::class => [StoreApiContextTool::class];
         yield ToolsetsListTool::class => [ToolsetsListTool::class];
@@ -162,6 +164,7 @@ class McpServiceConfigTest extends TestCase
         yield SystemConfigReadTool::class => [SystemConfigReadTool::class];
         yield SystemConfigWriteTool::class => [SystemConfigWriteTool::class];
         yield OrderStateTool::class => [OrderStateTool::class];
+        yield StateTransitionTool::class => [StateTransitionTool::class];
         yield MediaUploadTool::class => [MediaUploadTool::class];
         yield ToolsetsListTool::class => [ToolsetsListTool::class];
         yield ToolsetEnableTool::class => [ToolsetEnableTool::class];

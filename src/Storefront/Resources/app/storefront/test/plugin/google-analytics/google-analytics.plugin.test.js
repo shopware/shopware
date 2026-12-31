@@ -1,3 +1,4 @@
+import CookieStorageHelper from 'src/helper/storage/cookie-storage.helper';
 import { COOKIE_CONFIGURATION_UPDATE } from 'src/plugin/cookie/cookie-configuration.plugin';
 import AddPaymentInfoEvent from 'src/plugin/google-analytics/events/add-payment-info.event';
 import AddShippingInfoEvent from 'src/plugin/google-analytics/events/add-shipping-info.event';
@@ -46,6 +47,8 @@ describe('plugin/google-analytics/google-analytics.plugin', () => {
         }
 
         document.head.innerHTML = '';
+        window.localStorage.clear();
+        window.history.replaceState({}, '', '/');
 
         jest.clearAllMocks();
         window.gtag.mockRestore();
@@ -193,6 +196,62 @@ describe('plugin/google-analytics/google-analytics.plugin', () => {
         expect(plugin.events.every(event => event.active)).toBe(true);
     });
 
+    test.each([
+        ['google-ads-enabled', 'google-analytics-enabled'],
+        ['google-analytics-enabled', 'google-ads-enabled'],
+    ])('keeps the events active when only %s is revoked and %s is still accepted', (revoked, accepted) => {
+        Object.defineProperty(document, 'cookie', {
+            writable: true,
+            value: `${accepted}=1`,
+        });
+
+        const plugin = new GoogleAnalyticsPlugin(document);
+
+        // the update only contains the cookies that changed
+        document.$emitter.publish(COOKIE_CONFIGURATION_UPDATE, { [revoked]: false });
+
+        expect(plugin.events.every(event => event.active)).toBe(true);
+    });
+
+    test('removes the Google Analytics cookies when only analytics is revoked and ads is still accepted', () => {
+        Object.defineProperty(document, 'cookie', {
+            writable: true,
+            value: 'google-ads-enabled=1; _swag_ga_ga=GA1.1.1',
+        });
+        const removeItemSpy = jest.spyOn(CookieStorageHelper, 'removeItem');
+
+        new GoogleAnalyticsPlugin(document);
+        document.$emitter.publish(COOKIE_CONFIGURATION_UPDATE, { 'google-analytics-enabled': false });
+
+        expect(removeItemSpy).toHaveBeenCalledWith('_swag_ga_ga');
+    });
+
+    test('removes the Google Analytics cookies when the last consent is revoked', () => {
+        Object.defineProperty(document, 'cookie', {
+            writable: true,
+            value: '_swag_ga_ga=GA1.1.1',
+        });
+        const removeItemSpy = jest.spyOn(CookieStorageHelper, 'removeItem');
+
+        new GoogleAnalyticsPlugin(document);
+        document.$emitter.publish(COOKIE_CONFIGURATION_UPDATE, { 'google-ads-enabled': false });
+
+        expect(removeItemSpy).toHaveBeenCalledWith('_swag_ga_ga');
+    });
+
+    test('keeps the Google Analytics cookies when the update does not revoke analytics', () => {
+        Object.defineProperty(document, 'cookie', {
+            writable: true,
+            value: '_swag_ga_ga=GA1.1.1',
+        });
+        const removeItemSpy = jest.spyOn(CookieStorageHelper, 'removeItem');
+
+        new GoogleAnalyticsPlugin(document);
+        document.$emitter.publish(COOKIE_CONFIGURATION_UPDATE, { 'google-ads-enabled': true });
+
+        expect(removeItemSpy).not.toHaveBeenCalled();
+    });
+
     test('starts Google Analytics via cookie update event when only the Google Ads cookie is accepted', () => {
         new GoogleAnalyticsPlugin(document);
 
@@ -257,5 +316,55 @@ describe('plugin/google-analytics/google-analytics.plugin', () => {
             'ad_storage': 'granted',
             'analytics_storage': 'granted',
         });
+    });
+
+    test('does not store gclid and clears stale gclid before consent is granted', () => {
+        window.salesChannelId = 'sc-123';
+        window.localStorage.setItem('google-analytics-sc-123-gclid', 'stale-gclid');
+        window.history.replaceState({}, '', '/?gclid=test-gclid-123');
+
+        new GoogleAnalyticsPlugin(document);
+
+        expect(window.localStorage.getItem('google-analytics-sc-123-gclid')).toBeNull();
+        expect(window.gtagConfig.page_location).toBeUndefined();
+    });
+
+    test('stores gclid and sets page_location when consent is granted via cookie update', () => {
+        window.salesChannelId = 'sc-123';
+        window.history.replaceState({}, '', '/?gclid=test-gclid-123');
+
+        new GoogleAnalyticsPlugin(document);
+
+        document.$emitter.publish(COOKIE_CONFIGURATION_UPDATE, {
+            'google-analytics-enabled': true,
+        });
+
+        expect(window.localStorage.getItem('google-analytics-sc-123-gclid')).toBe('test-gclid-123');
+        expect(window.gtagConfig.page_location).toBe('http://localhost/?gclid=test-gclid-123');
+        expect(window.gtag).toHaveBeenCalledWith('config', window.gtagTrackingId, expect.objectContaining({
+            page_location: 'http://localhost/?gclid=test-gclid-123',
+        }));
+    });
+
+    test('removes stored gclid and page_location when consent is revoked', () => {
+        window.salesChannelId = 'sc-123';
+        window.history.replaceState({}, '', '/?gclid=test-gclid-123');
+        Object.defineProperty(document, 'cookie', {
+            writable: true,
+            value: 'google-analytics-enabled=1',
+        });
+
+        new GoogleAnalyticsPlugin(document);
+
+        expect(window.localStorage.getItem('google-analytics-sc-123-gclid')).toBe('test-gclid-123');
+        expect(window.gtagConfig.page_location).toBe('http://localhost/?gclid=test-gclid-123');
+
+        document.$emitter.publish(COOKIE_CONFIGURATION_UPDATE, {
+            'google-analytics-enabled': false,
+            'google-ads-enabled': false,
+        });
+
+        expect(window.localStorage.getItem('google-analytics-sc-123-gclid')).toBeNull();
+        expect(window.gtagConfig.page_location).toBeUndefined();
     });
 });

@@ -14,7 +14,7 @@ class ScheduledTaskEntity extends Entity
     protected string $name;
 
     /**
-     * @var class-string<ScheduledTask>
+     * @var class-string
      */
     protected string $scheduledTaskClass;
 
@@ -39,7 +39,7 @@ class ScheduledTaskEntity extends Entity
     }
 
     /**
-     * @return class-string<ScheduledTask>
+     * @return class-string the ScheduledTask class, or the class of the service with the #[AsScheduledTask] attribute
      */
     public function getScheduledTaskClass(): string
     {
@@ -47,7 +47,7 @@ class ScheduledTaskEntity extends Entity
     }
 
     /**
-     * @param class-string<ScheduledTask> $scheduledTaskClass
+     * @param class-string $scheduledTaskClass the ScheduledTask class, or the class of the service with the #[AsScheduledTask] attribute
      */
     public function setScheduledTaskClass(string $scheduledTaskClass): void
     {

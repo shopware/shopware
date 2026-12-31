@@ -15,6 +15,7 @@ use Shopware\Core\Framework\Adapter\Cache\Message\RefreshHttpCacheMessage;
 use Shopware\Core\Framework\App\Message\RotateAppSecretMessage;
 use Shopware\Core\Framework\DataAbstractionLayer\Indexing\MessageQueue\IterateEntityIndexerMessage;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\MessageQueue\ScheduledTask\Attribute\AttributeScheduledTask;
 use Shopware\Core\Framework\MessageQueue\ScheduledTask\RegisterScheduledTaskMessage;
 use Shopware\Core\Framework\MessageQueue\Telemetry\MessageGroupResolver;
 use Shopware\Core\Framework\Telemetry\Metrics\Config\LabelMappingRegistry;
@@ -53,6 +54,7 @@ class MessageGroupResolverTest extends TestCase
         // scheduled tasks — resolved via the ScheduledTask base class, so plugin tasks group too
         yield 'scheduled task' => [CleanupCartTask::class, 'scheduled-task'];
         // a task living under Framework\Webhook must stay a scheduled-task, not fall to the webhook fragment
+        yield 'task registered with the AsScheduledTask attribute' => [AttributeScheduledTask::class, 'scheduled-task'];
         yield 'webhook cleanup task is scheduled-task, not webhook' => [CleanupWebhookEventLogTask::class, 'scheduled-task'];
 
         // indexer — EntityIndexingMessage subclasses + indexer control messages

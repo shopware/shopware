@@ -9,9 +9,11 @@ use Shopware\Core\Content\Product\ProductDefinition;
 use Shopware\Core\Framework\Api\Cors\CorsHeaderProviderInterface;
 use Shopware\Core\Framework\Api\Cors\CorsHeaders;
 use Shopware\Core\Framework\DataAbstractionLayer\Attribute\Entity;
+use Shopware\Core\Framework\DependencyInjection\CompilerPass\AsScheduledTaskCompilerPass;
 use Shopware\Core\Framework\DependencyInjection\CompilerPass\AutoconfigureCompilerPass;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Webhook\Hookable\HookableEntityInterface;
+use Shopware\Tests\Unit\Core\Framework\MessageQueue\ScheduledTask\Attribute\_fixtures\InvokableTask;
 use Symfony\Component\DependencyInjection\Compiler\PassConfig;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Definition;
@@ -48,6 +50,18 @@ class AutoconfigureCompilerPassTest extends TestCase
 
         static::assertTrue($container->hasDefinition('hookable_entity'));
         static::assertTrue($container->getDefinition('hookable_entity')->hasTag('shopware.entity.hookable'));
+    }
+
+    public function testAsScheduledTaskAttributeAutoConfigure(): void
+    {
+        $container = new ContainerBuilder();
+
+        $container->addCompilerPass(new AutoconfigureCompilerPass(), PassConfig::TYPE_BEFORE_OPTIMIZATION, 1000);
+        $container->setDefinition('scheduled_task', (new Definition(InvokableTask::class))->setPublic(true)->setAutoconfigured(true));
+
+        $container->compile(true);
+
+        static::assertTrue($container->getDefinition('scheduled_task')->hasTag(AsScheduledTaskCompilerPass::TAG));
     }
 
     public function testAliasing(): void

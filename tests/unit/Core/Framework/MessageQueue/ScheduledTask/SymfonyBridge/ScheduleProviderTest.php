@@ -6,11 +6,18 @@ use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\MessageQueue\ScheduledTask\Attribute\AttributeScheduledTask;
+use Shopware\Core\Framework\MessageQueue\ScheduledTask\Attribute\AttributeScheduledTaskRegistry;
 use Shopware\Core\Framework\MessageQueue\ScheduledTask\ScheduledTask;
 use Shopware\Core\Framework\MessageQueue\ScheduledTask\ScheduledTaskDefinition;
 use Shopware\Core\Framework\MessageQueue\ScheduledTask\SymfonyBridge\ScheduleProvider;
+use Shopware\Tests\Unit\Core\Framework\MessageQueue\ScheduledTask\Attribute\_fixtures\AttributeTasks;
+use Shopware\Tests\Unit\Core\Framework\MessageQueue\ScheduledTask\Attribute\_fixtures\ConditionalTask;
+use Shopware\Tests\Unit\Core\Framework\MessageQueue\ScheduledTask\Attribute\_fixtures\InvokableTask;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Clock\MockClock;
+use Symfony\Component\DependencyInjection\Container;
+use Symfony\Component\DependencyInjection\ParameterBag\ParameterBag;
 use Symfony\Component\Lock\LockFactory;
 use Symfony\Component\Lock\Store\InMemoryStore;
 use Symfony\Component\Scheduler\Generator\MessageGenerator;
@@ -34,6 +41,7 @@ class ScheduleProviderTest extends TestCase
             static::createStub(Connection::class),
             new ArrayAdapter(),
             new LockFactory(new InMemoryStore()),
+            new AttributeScheduledTaskRegistry([], new Container(), new ParameterBag()),
         );
 
         $mockClock = new MockClock();
@@ -55,6 +63,36 @@ class ScheduleProviderTest extends TestCase
 
         static::assertInstanceOf(ScheduledTask::class, $messages[2]);
         static::assertSame('test_task_2', $messages[2]->getTaskName());
+    }
+
+    public function testScheduleContainsAttributeTasks(): void
+    {
+        $scheduleProvider = new ScheduleProvider(
+            [],
+            static::createStub(Connection::class),
+            new ArrayAdapter(),
+            new LockFactory(new InMemoryStore()),
+            AttributeTasks::createRegistry(),
+        );
+
+        $mockClock = new MockClock();
+        $generator = new MessageGenerator($scheduleProvider, 'foo', $mockClock);
+        iterator_to_array($generator->getMessages(), false);
+
+        $mockClock->sleep(3600);
+
+        static::assertEquals(
+            [new AttributeScheduledTask(ConditionalTask::class, 'test.conditional')],
+            iterator_to_array($generator->getMessages(), false),
+            'Only the hourly task is due, and it runs independent of the scheduled_task entity'
+        );
+
+        $mockClock->sleep(86400 - 3600);
+
+        static::assertContainsEquals(
+            new AttributeScheduledTask(InvokableTask::class, 'test.invokable'),
+            iterator_to_array($generator->getMessages(), false),
+        );
     }
 
     public function testScheduleIsOverwrittenByDatabase(): void
@@ -84,6 +122,7 @@ class ScheduleProviderTest extends TestCase
             $connection,
             new ArrayAdapter(),
             new LockFactory(new InMemoryStore()),
+            new AttributeScheduledTaskRegistry([], new Container(), new ParameterBag()),
         );
 
         $mockClock = new MockClock();

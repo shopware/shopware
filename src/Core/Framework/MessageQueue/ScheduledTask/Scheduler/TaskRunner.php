@@ -9,6 +9,8 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\MessageQueue\MessageQueueException;
+use Shopware\Core\Framework\MessageQueue\ScheduledTask\Attribute\AttributeScheduledTaskHandler;
+use Shopware\Core\Framework\MessageQueue\ScheduledTask\Attribute\AttributeScheduledTaskRegistry;
 use Shopware\Core\Framework\MessageQueue\ScheduledTask\ScheduledTask;
 use Shopware\Core\Framework\MessageQueue\ScheduledTask\ScheduledTaskCollection;
 use Shopware\Core\Framework\MessageQueue\ScheduledTask\ScheduledTaskDefinition;
@@ -30,6 +32,8 @@ class TaskRunner
         private readonly iterable $taskHandler,
         private readonly EntityRepository $scheduledTaskRepository,
         private readonly ClockInterface $clock,
+        private readonly AttributeScheduledTaskRegistry $attributeTasks,
+        private readonly AttributeScheduledTaskHandler $attributeTaskHandler,
     ) {
     }
 
@@ -46,9 +50,16 @@ class TaskRunner
             ],
         ], $context);
 
+        $className = $scheduledTask->getScheduledTaskClass();
+
+        if ($this->attributeTasks->has($className)) {
+            ($this->attributeTaskHandler)($this->attributeTasks->createMessage($className, $scheduledTask->getId()));
+
+            return;
+        }
+
         // Create task
         /** @var class-string<ScheduledTask> $className */
-        $className = $scheduledTask->getScheduledTaskClass();
         $task = new $className();
         $task->setTaskId($scheduledTask->getId());
 

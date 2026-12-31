@@ -4,6 +4,7 @@ namespace Shopware\Core\Framework\MessageQueue\Telemetry;
 
 use Shopware\Core\Framework\DataAbstractionLayer\Indexing\EntityIndexingMessage;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\MessageQueue\ScheduledTask\Attribute\AttributeScheduledTask;
 use Shopware\Core\Framework\MessageQueue\ScheduledTask\ScheduledTask;
 use Shopware\Core\Framework\Telemetry\Metrics\Config\LabelMappingRegistry;
 
@@ -75,7 +76,7 @@ class MessageGroupResolver
 
     private function classify(string $messageClass): ?string
     {
-        if (is_a($messageClass, ScheduledTask::class, true)) {
+        if (is_a($messageClass, ScheduledTask::class, true) || $messageClass === AttributeScheduledTask::class) {
             return 'scheduled-task';
         }
 

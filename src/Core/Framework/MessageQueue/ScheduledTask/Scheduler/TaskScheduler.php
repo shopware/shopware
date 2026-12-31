@@ -20,6 +20,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\RangeFilter;
 use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\MessageQueue\MessageQueueException;
+use Shopware\Core\Framework\MessageQueue\ScheduledTask\Attribute\AttributeScheduledTaskRegistry;
 use Shopware\Core\Framework\MessageQueue\ScheduledTask\ScheduledTask;
 use Shopware\Core\Framework\MessageQueue\ScheduledTask\ScheduledTaskCollection;
 use Shopware\Core\Framework\MessageQueue\ScheduledTask\ScheduledTaskDefinition;
@@ -45,6 +46,7 @@ readonly class TaskScheduler
         private LoggerInterface $logger,
         private int $requeueTimeout,
         private ClockInterface $clock,
+        private AttributeScheduledTaskRegistry $attributeTasks,
     ) {
     }
 
@@ -167,11 +169,15 @@ readonly class TaskScheduler
             return;
         }
 
-        if (!\is_a($taskClass, ScheduledTask::class, true)) {
+        $isAttributeTask = $this->attributeTasks->has($taskClass);
+
+        if (!$isAttributeTask && !\is_a($taskClass, ScheduledTask::class, true)) {
             throw MessageQueueException::scheduledTaskDoesNotImplementInterface($taskClass);
         }
 
-        if (!$taskClass::shouldRun($this->parameterBag)) {
+        $shouldRun = $isAttributeTask ? $this->attributeTasks->shouldRun($taskClass) : $taskClass::shouldRun($this->parameterBag);
+
+        if (!$shouldRun) {
             $this->scheduledTaskRepository->update([
                 [
                     'id' => $taskEntity->getId(),
@@ -192,6 +198,12 @@ readonly class TaskScheduler
                 'status' => ScheduledTaskDefinition::STATUS_QUEUED,
             ],
         ], $context);
+
+        if ($isAttributeTask) {
+            $this->bus->dispatch($this->attributeTasks->createMessage($taskClass, $taskEntity->getId()));
+
+            return;
+        }
 
         $task = new $taskClass();
         $task->setTaskId($taskEntity->getId());

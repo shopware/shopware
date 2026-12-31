@@ -6,6 +6,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Adapter\Cache\InvalidateCacheTask;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\MessageQueue\ScheduledTask\Attribute\AttributeScheduledTask;
 use Shopware\Core\Framework\MessageQueue\ScheduledTask\ScheduledTask;
 use Shopware\Core\Framework\MessageQueue\ScheduledTask\Telemetry\ScheduledTaskMetricsSubscriber;
 use Shopware\Core\Framework\MessageQueue\ScheduledTask\Telemetry\TaskNameResolver;
@@ -80,6 +81,22 @@ class ScheduledTaskMetricsSubscriberTest extends TestCase
         );
         static::assertIsFloat($duration->value);
         static::assertGreaterThanOrEqual(0.0, $duration->value);
+    }
+
+    public function testAttributeTaskEmitsDurationWithItsTaskName(): void
+    {
+        $subscriber = $this->createSubscriber();
+        $envelope = new Envelope(new AttributeScheduledTask('MyPlugin\\CustomTask', 'my_plugin.attribute_task', 'task-id'));
+
+        $subscriber->onMessageReceived(new WorkerMessageReceivedEvent($envelope, 'async'));
+        $subscriber->onMessageHandled(new WorkerMessageHandledEvent($envelope, 'async'));
+
+        $duration = $this->findMetric('scheduled_task.run.duration');
+        static::assertInstanceOf(ConfiguredMetric::class, $duration);
+        static::assertSame(
+            ['task_name' => 'task_name_label:my_plugin.attribute_task', 'result' => 'success'],
+            $duration->labels
+        );
     }
 
     public function testFailedWithoutRetryEmitsFailedResult(): void

@@ -22,6 +22,40 @@ The system consists of several key components:
 - **[RegisterScheduledTaskHandler](MessageQueue/RegisterScheduledTaskHandler.php)** - Handles task registration
 - **[ScheduleProvider](SymfonyBridge/ScheduleProvider.php)** - Symfony Scheduler integration (experimental)
 
+## Defining a Task
+
+### Single class with `#[AsScheduledTask]`
+
+A service with the [`AsScheduledTask`](Attribute/AsScheduledTask.php) attribute is a complete scheduled task.
+The service is called through `__invoke()`, or through the method named in the attribute's `method` argument.
+
+```php
+#[AsScheduledTask(name: 'swag.example_cleanup', interval: AsScheduledTask::DAILY, rescheduleOnFailure: true)]
+final class ExampleCleanupTask
+{
+    public function __construct(private readonly Connection $connection)
+    {
+    }
+
+    public function __invoke(): void
+    {
+        // do the work
+    }
+}
+```
+
+- Autoconfigured services are registered automatically, other services need the `shopware.as_scheduled_task` tag.
+- Implement [`ConditionalScheduledTask`](Attribute/ConditionalScheduledTask.php) to skip the task depending on container parameters, the counterpart of `ScheduledTask::shouldRun()`.
+- The class of the service is the identity of the task in `scheduled_task.scheduled_task_class`.
+- All attribute tasks share one message, [`AttributeScheduledTask`](Attribute/AttributeScheduledTask.php), and one handler, [`AttributeScheduledTaskHandler`](Attribute/AttributeScheduledTaskHandler.php).
+  The [`AsScheduledTaskCompilerPass`](../../DependencyInjection/CompilerPass/AsScheduledTaskCompilerPass.php) collects them into the [`AttributeScheduledTaskRegistry`](Attribute/AttributeScheduledTaskRegistry.php).
+- Implement [`DynamicallyScheduledTask`](Attribute/DynamicallyScheduledTask.php) to compute the next execution time from domain data, the counterpart of `DynamicallyScheduledTaskHandler`.
+
+### Task and handler class
+
+Extend [`ScheduledTask`](ScheduledTask.php) for the message and [`ScheduledTaskHandler`](ScheduledTaskHandler.php) for the handler, and register the handler with `#[AsMessageHandler(handles: MyTask::class)]`.
+Both styles go through the same registry, scheduler and executor, so the states below apply to both.
+
 ## Task States and Lifecycle
 
 ### Available States

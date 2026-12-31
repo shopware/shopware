@@ -11,6 +11,8 @@ use Shopware\Core\Framework\MessageQueue\Command\RegisterScheduledTasksCommand;
 use Shopware\Core\Framework\MessageQueue\Command\RunSingleScheduledTaskCommand;
 use Shopware\Core\Framework\MessageQueue\Command\ScheduledTaskRunner;
 use Shopware\Core\Framework\MessageQueue\Command\ScheduleScheduledTaskCommand;
+use Shopware\Core\Framework\MessageQueue\ScheduledTask\Attribute\AttributeScheduledTaskHandler;
+use Shopware\Core\Framework\MessageQueue\ScheduledTask\Attribute\AttributeScheduledTaskRegistry;
 use Shopware\Core\Framework\MessageQueue\ScheduledTask\MessageQueue\RegisterScheduledTaskHandler;
 use Shopware\Core\Framework\MessageQueue\ScheduledTask\Registry\TaskRegistry;
 use Shopware\Core\Framework\MessageQueue\ScheduledTask\ScheduledTaskDefinition;
@@ -31,6 +33,7 @@ use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigura
 
 use function Symfony\Component\DependencyInjection\Loader\Configurator\param;
 use function Symfony\Component\DependencyInjection\Loader\Configurator\service;
+use function Symfony\Component\DependencyInjection\Loader\Configurator\service_locator;
 use function Symfony\Component\DependencyInjection\Loader\Configurator\tagged_iterator;
 
 return static function (ContainerConfigurator $containerConfigurator): void {
@@ -72,6 +75,21 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(ClockInterface::class),
         ]);
 
+    $services->set(AttributeScheduledTaskRegistry::class)
+        ->args([
+            [], // filled by the AsScheduledTaskCompilerPass
+            service_locator([]), // replaced by the AsScheduledTaskCompilerPass
+            service('parameter_bag'),
+        ]);
+
+    $services->set(AttributeScheduledTaskHandler::class)
+        ->args([
+            service(AttributeScheduledTaskRegistry::class),
+            service(ScheduledTaskExecutor::class),
+            service('logger'),
+        ])
+        ->tag('messenger.message_handler');
+
     $services->set(TaskScheduler::class)
         ->args([
             service('scheduled_task.repository'),
@@ -80,6 +98,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service('logger'),
             param('shopware.messenger.scheduled_task.requeue_timeout'),
             service(ClockInterface::class),
+            service(AttributeScheduledTaskRegistry::class),
         ]);
 
     $services->set(TaskRegistry::class)
@@ -88,6 +107,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service('scheduled_task.repository'),
             service('parameter_bag'),
             service(ClockInterface::class),
+            service(AttributeScheduledTaskRegistry::class),
         ]);
 
     $services->set(ScheduleProvider::class)
@@ -96,6 +116,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(Connection::class),
             service('cache.object'),
             service('lock.factory'),
+            service(AttributeScheduledTaskRegistry::class),
         ])
         ->tag('scheduler.schedule_provider', ['name' => 'shopware']);
 
@@ -119,6 +140,8 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             tagged_iterator('messenger.message_handler'),
             service('scheduled_task.repository'),
             service(ClockInterface::class),
+            service(AttributeScheduledTaskRegistry::class),
+            service(AttributeScheduledTaskHandler::class),
         ]);
 
     $services->set(RegisterScheduledTasksCommand::class)

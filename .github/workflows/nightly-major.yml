@@ -96,17 +96,25 @@ jobs:
           token: ${{ steps.sts.outputs.token }}
           upstream-token: ${{ github.token }}
 
-  # turn a red major matrix into a domain-grouped tracking issue, aggregated from
-  # the junit-phpunit-* artifacts integration-major.yml uploads on scheduled failures
+  # turn a red major matrix into a domain-grouped tracking issue, aggregated from the junit-phpunit-*
+  # artifacts integration-major.yml and the acceptance-results-* artifacts acceptance.yml upload on
+  # scheduled failures; a failed Commercial arm is named in an issue of its own
   report-phpunit-failures:
     # the aggregation script skips branches that are neither trunk nor maintenance-shaped
-    if: always() && needs.integration-major.result == 'failure'
+    if: always() && (needs.integration-major.result == 'failure' || needs.acceptance.result == 'failure' || needs.commercial-major.result == 'failure' || needs.commercial-acceptance-major.result == 'failure')
     needs:
       - integration-major
+      - acceptance
+      - commercial-major
+      - commercial-acceptance-major
     uses: ./.github/workflows/report-phpunit-failures.yml
     permissions:
+      actions: read # the called workflow reads the job list of the run
       contents: read
       id-token: write # the called workflow mints an octo-sts token
       issues: write
     with:
       report-title: "[nightly] Nightly Major test failures"
+      downstream-job-prefixes: |
+        Commercial (major)
+        Commercial acceptance (major)

@@ -10,9 +10,13 @@ import {
     jestAppRoot,
     parseJestJUnitReport,
     isNightlyBranch,
+    parseJobPrefixes,
     parseJUnitReport,
+    parsePlaywrightReport,
+    readDownstreamFailures,
     resolvePackageKey,
     scanReports,
+    selectFailedDownstreamJobs,
 } from './report-phpunit-nightly-failures.ts';
 
 const JUNIT_FIXTURE = `<?xml version="1.0" encoding="UTF-8"?>
@@ -205,7 +209,7 @@ describe('groupByDomain / buildIssuePayload', () => {
 
         assert.equal(payload.issues.length, 1);
         assert.equal(payload.issues[0].issueTitle, '[nightly] Nightly PHPUnit failures: failed lane without test failures');
-        assert.ok(!payload.issues[0].issueBody.includes('No junit reports were produced'));
+        assert.ok(!payload.issues[0].issueBody.includes('No test reports were produced'));
     });
 
     it('falls back to a single no-reports issue when no failures were parsed', () => {
@@ -216,7 +220,7 @@ describe('groupByDomain / buildIssuePayload', () => {
         assert.equal(issue.issueTitle, '[nightly] Nightly PHPUnit failures: no test reports');
         assert.equal(issue.issueMarker, '<!-- nightly-phpunit-failures:no-reports -->');
         assert.equal(issue.label, null);
-        assert.ok(issue.issueBody.includes('No junit reports were produced'));
+        assert.ok(issue.issueBody.includes('No test reports were produced'));
         assert.ok(issue.commentBody.startsWith(issue.issueMarker));
     });
 });
@@ -389,5 +393,272 @@ describe('isNightlyBranch', () => {
         assert.equal(isNightlyBranch('6.7.0.0'), false);
         assert.equal(isNightlyBranch('trunk-test'), false);
         assert.equal(isNightlyBranch(''), false);
+    });
+});
+
+// Shape and messages as written by the Playwright JSON reporter (1.62), reduced to the fields that are read.
+const PLAYWRIGHT_ROOT_DIR = '/home/runner/work/shopware/shopware/tests/acceptance/tests';
+
+function playwrightReport(rootDir = PLAYWRIGHT_ROOT_DIR): string {
+    return JSON.stringify({
+        config: { rootDir },
+        suites: [
+            {
+                title: 'Checkout/Sample.spec.ts',
+                file: 'Checkout/Sample.spec.ts',
+                specs: [],
+                suites: [
+                    {
+                        title: 'Checkout sample',
+                        file: 'Checkout/Sample.spec.ts',
+                        specs: [
+                            {
+                                title: 'always fails',
+                                file: 'Checkout/Sample.spec.ts',
+                                tests: [
+                                    {
+                                        status: 'unexpected',
+                                        results: [
+                                            {
+                                                status: 'failed',
+                                                error: {
+                                                    message:
+                                                        'Error: the value should match\n\n\u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m',
+                                                },
+                                            },
+                                            { status: 'failed', error: { message: 'Error: the value should match' } },
+                                        ],
+                                    },
+                                ],
+                            },
+                            {
+                                title: 'passes on retry',
+                                file: 'Checkout/Sample.spec.ts',
+                                tests: [
+                                    {
+                                        status: 'flaky',
+                                        results: [
+                                            {
+                                                status: 'failed',
+                                                error: {
+                                                    message:
+                                                        'Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m)\u001b[22m',
+                                                },
+                                            },
+                                            { status: 'passed' },
+                                        ],
+                                    },
+                                ],
+                            },
+                            {
+                                title: 'passes',
+                                file: 'Checkout/Sample.spec.ts',
+                                tests: [{ status: 'expected', results: [{ status: 'passed' }] }],
+                            },
+                            {
+                                title: 'skipped',
+                                file: 'Checkout/Sample.spec.ts',
+                                tests: [{ status: 'skipped', results: [] }],
+                            },
+                        ],
+                    },
+                ],
+            },
+        ],
+        errors: [],
+    });
+}
+
+describe('parsePlaywrightReport', () => {
+    it('reports only the tests that failed on every attempt', () => {
+        assert.deepEqual(parsePlaywrightReport(playwrightReport()), [
+            {
+                className: 'tests/acceptance/tests/Checkout/Sample.spec.ts',
+                testName: 'Checkout sample › always fails',
+                file: 'tests/acceptance/tests/Checkout/Sample.spec.ts',
+                message: 'Error: the value should match',
+            },
+        ]);
+    });
+
+    it('removes the colour sequences from a message whose first line carries them', () => {
+        const report = JSON.parse(playwrightReport()) as {
+            suites: Array<{ suites: Array<{ specs: Array<{ tests: Array<{ status: string }> }> }> }>;
+        };
+        report.suites[0].suites[0].specs[1].tests[0].status = 'unexpected';
+
+        const failures = parsePlaywrightReport(JSON.stringify(report));
+
+        assert.equal(failures[1].testName, 'Checkout sample › passes on retry');
+        assert.equal(failures[1].message, 'Error: expect(received)');
+    });
+
+    it('resolves the spec path of the update lanes, which check the suite out in a subdirectory', () => {
+        const failures = parsePlaywrightReport(
+            playwrightReport('/home/runner/work/shopware/shopware/new-shopware/tests/acceptance/tests'),
+        );
+
+        assert.equal(failures[0].file, 'tests/acceptance/tests/Checkout/Sample.spec.ts');
+    });
+
+    it('reads a truncated file as a report without failures', () => {
+        assert.deepEqual(parsePlaywrightReport(playwrightReport().slice(0, 200)), []);
+    });
+});
+
+describe('acceptance routing', () => {
+    let repoRoot: string;
+
+    before(() => {
+        repoRoot = mkdtempSync(join(tmpdir(), 'nightly-acceptance-'));
+        mkdirSync(join(repoRoot, 'tests/acceptance/tests/Checkout'), { recursive: true });
+        writeFileSync(
+            join(repoRoot, 'tests/acceptance/tests/Checkout/Marked.spec.ts'),
+            '/**\n * @sw-package checkout\n */\n',
+        );
+        writeFileSync(
+            join(repoRoot, 'tests/acceptance/tests/Checkout/Sample.spec.ts'),
+            "import { test } from '@playwright/test';\n",
+        );
+    });
+
+    after(() => {
+        rmSync(repoRoot, { recursive: true, force: true });
+    });
+
+    const failure = (file: string): { className: string; testName: string; file: string; message: string } => ({
+        className: file,
+        testName: 'a test',
+        file,
+        message: '',
+    });
+
+    it('routes a spec by its own marker', () => {
+        const groups = groupByDomain([failure('tests/acceptance/tests/Checkout/Marked.spec.ts')], repoRoot);
+
+        assert.deepEqual(
+            groups.map((group) => group.label),
+            ['domain/checkout'],
+        );
+    });
+
+    it('routes a spec without a marker to quality-ops, whatever its neighbours carry', () => {
+        const groups = groupByDomain([failure('tests/acceptance/tests/Checkout/Sample.spec.ts')], repoRoot);
+
+        assert.deepEqual(
+            groups.map((group) => group.label),
+            ['domain/quality-ops'],
+        );
+
+        const payload = buildIssuePayload('[nightly] Nightly test failures', groups, 'https://example.test/run/1');
+        assert.equal(payload.issues[0].label, 'domain/quality-ops');
+        assert.match(payload.issues[0].issueBody, /- `tests\/acceptance\/tests\/Checkout\/Sample\.spec\.ts::a test`/);
+    });
+});
+
+describe('scanReports for acceptance lanes', () => {
+    let reportDir: string;
+
+    before(() => {
+        reportDir = mkdtempSync(join(tmpdir(), 'nightly-acceptance-scan-'));
+
+        mkdirSync(join(reportDir, 'acceptance-results-Platform-1-php8.4'));
+        writeFileSync(join(reportDir, 'acceptance-results-Platform-1-php8.4/lane.txt'), 'Platform 1\n');
+        writeFileSync(join(reportDir, 'acceptance-results-Platform-1-php8.4/results.json'), playwrightReport());
+
+        // failed before the tests: the lane marker is the only file
+        mkdirSync(join(reportDir, 'acceptance-results-Install-1-php8.4'));
+        writeFileSync(join(reportDir, 'acceptance-results-Install-1-php8.4/lane.txt'), 'Install 1\n');
+
+        // every test passed, a later step failed
+        mkdirSync(join(reportDir, 'acceptance-results-update-latest'));
+        writeFileSync(
+            join(reportDir, 'acceptance-results-update-latest/post-update.json'),
+            JSON.stringify({ config: { rootDir: PLAYWRIGHT_ROOT_DIR }, suites: [], errors: [] }),
+        );
+    });
+
+    after(() => {
+        rmSync(reportDir, { recursive: true, force: true });
+    });
+
+    it('collects the failing tests of the result files', () => {
+        const scan = scanReports(reportDir);
+
+        assert.deepEqual(
+            scan.failures.map((failure) => failure.testName),
+            ['Checkout sample › always fails'],
+        );
+        assert.equal(scan.reports, 2);
+    });
+
+    it('flags a failed lane without a failing test, with or without a result file', () => {
+        assert.deepEqual(scanReports(reportDir).silentLanes, [
+            'acceptance-results-Install-1-php8.4',
+            'acceptance-results-update-latest',
+        ]);
+    });
+});
+
+describe('downstream jobs', () => {
+    const JOBS = [
+        { id: 11, name: 'downstream / Rufus', conclusion: 'success' },
+        { id: 12, name: 'downstream / Commercial', conclusion: 'failure' },
+        { id: 13, name: 'acceptance / acceptance (Platform, 8.4, 1, 3, false)', conclusion: 'failure' },
+        { id: 14, name: 'downstream / downstream-check', conclusion: 'failure' },
+        { id: 15, name: 'downstream / Downstream Mergeability Check', conclusion: 'skipped' },
+    ];
+    const RUN_URL = 'https://github.com/shopware/shopware/actions/runs/1';
+
+    it('reads one job name prefix per line', () => {
+        assert.deepEqual(parseJobPrefixes('downstream / \n\n  Commercial (major)\n'), [
+            'downstream /',
+            'Commercial (major)',
+        ]);
+        assert.deepEqual(parseJobPrefixes(''), []);
+    });
+
+    it('selects the failed jobs of the given prefixes only', () => {
+        assert.deepEqual(
+            selectFailedDownstreamJobs(JOBS, ['downstream /']).map((job) => job.name),
+            ['downstream / Commercial', 'downstream / downstream-check'],
+        );
+    });
+
+    it('does not ask for the jobs of a run without downstream jobs', async () => {
+        const downstream = await readDownstreamFailures([], () => assert.fail('the job list must not be requested'));
+
+        assert.deepEqual(downstream, { jobs: [] });
+    });
+
+    it('lists the failed downstream jobs in an issue of their own, next to the test failures', async () => {
+        const downstream = await readDownstreamFailures(['downstream /'], () => Promise.resolve(JOBS));
+        const payload = buildIssuePayload('[nightly] Nightly test failures', [], RUN_URL, [], downstream);
+
+        assert.equal(payload.issues.length, 1);
+        assert.equal(payload.issues[0].issueTitle, '[nightly] Nightly test failures: downstream');
+        assert.equal(payload.issues[0].label, null);
+        assert.ok(payload.issues[0].issueBody.includes('<!-- nightly-phpunit-failures:downstream -->'));
+        assert.ok(payload.issues[0].issueBody.includes(`- [downstream / Commercial](${RUN_URL}/job/12)`));
+        assert.ok(!payload.issues[0].issueBody.includes('Rufus'));
+    });
+
+    it('files no downstream issue when every downstream job passed', async () => {
+        const downstream = await readDownstreamFailures(['downstream / Rufus'], () => Promise.resolve(JOBS));
+        const payload = buildIssuePayload('[nightly] Nightly test failures', [], RUN_URL, [], downstream);
+
+        assert.deepEqual(
+            payload.issues.map((issue) => issue.issueTitle),
+            ['[nightly] Nightly test failures: no test reports'],
+        );
+    });
+
+    it('reports an unreadable job list instead of dropping the downstream state', async () => {
+        const downstream = await readDownstreamFailures(['downstream /'], () => Promise.reject(new Error('502')));
+        const payload = buildIssuePayload('[nightly] Nightly test failures', [], RUN_URL, [], downstream);
+
+        assert.deepEqual(downstream, { jobs: null });
+        assert.equal(payload.issues.length, 1);
+        assert.match(payload.issues[0].issueBody, /job list of the run could not be read/);
     });
 });

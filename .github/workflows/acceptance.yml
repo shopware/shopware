@@ -360,15 +360,21 @@ jobs:
         working-directory: new-shopware/tests/acceptance
         env:
           PLAYWRIGHT_HTML_OUTPUT_DIR: pre-update-results/playwright-report
+          # one result file per run of this job, for the nightly report
+          PLAYWRIGHT_JSON_OUTPUT_FILE: acceptance-results/pre-update.json
         run: npx playwright test --project=PreUpdate --trace=on --output=pre-update-results/test-results
 
       - name: Run update tests with reporting
         if: ${{ inputs.currents && 'true' || '' }}
         working-directory: new-shopware/tests/acceptance
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_FILE: acceptance-results/update.json
         run: npx pwc --project-id ${{ secrets.CURRENTS_PROJECT_ID }} --key ${{ secrets.CURRENTS_RECORD_KEY }} -- --project=Update --trace=on
       - name: Run update tests
         if: ${{ !inputs.currents && 'true' || '' }}
         working-directory: new-shopware/tests/acceptance
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_FILE: acceptance-results/update.json
         run: npx playwright test --project=Update --trace=on
 
       # Until trunk is the next major, the real 6.7 -> 6.8 update is not possible: approximate it by
@@ -398,6 +404,7 @@ jobs:
         env:
           SHOPWARE_UPDATE_MAJOR: ${{ matrix.update.major && '1' || '' }}
           PLAYWRIGHT_HTML_OUTPUT_DIR: post-update-results/playwright-report
+          PLAYWRIGHT_JSON_OUTPUT_FILE: acceptance-results/post-update.json
         run: npx playwright test --project=PostUpdate --trace=on --output=post-update-results/test-results
 
       # diagnostics only: the shop log and the home page response show why the shop stopped answering
@@ -407,6 +414,26 @@ jobs:
         run: |
           curl -sS -o /dev/null -w 'Storefront home page: %{http_code} after %{time_total}s\n' --max-time 120 "${APP_URL}" || true
           tail -n 200 var/log/*.log || true
+
+      # The marker makes the artifact exist for every failed lane, with or without results:
+      # the nightly report lists a failed lane whose artifact carries no failing test.
+      - name: Mark the failed lane for the nightly report
+        if: failure() && github.event_name != 'pull_request' && github.event_name != 'merge_group'
+        working-directory: new-shopware/tests/acceptance
+        env:
+          LANE: update ${{ matrix.update.type }} ${{ matrix.update.version }} ${{ matrix.update.major && 'major' || '' }}
+        run: |
+          mkdir -p acceptance-results
+          echo "$LANE" > acceptance-results/lane.txt
+
+      - name: Upload the results for the nightly report
+        if: failure() && github.event_name != 'pull_request' && github.event_name != 'merge_group'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: acceptance-results-update-${{ matrix.update.type }}-${{ matrix.update.version }}${{ matrix.update.major && '-major' || '' }}
+          path: new-shopware/tests/acceptance/acceptance-results/
+          retention-days: 3
+          overwrite: true
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()

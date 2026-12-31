@@ -189,6 +189,27 @@ runs:
       run: npx $ATS_CMD test --project=${{ inputs.project }} --workers=${{ inputs.workers }} --shard=${{ inputs.shard }}/${{ inputs.shard-count }} ${{ inputs.extra-options }}
       continue-on-error: ${{ contains(inputs.project, 'visual') }} # Visual tests are allowed to fail; the results will be uploaded regardless and checked regularly
 
+    # The marker makes the artifact exist for every failed lane, with or without results:
+    # the nightly report lists a failed lane whose artifact carries no failing test.
+    - name: Mark the failed lane for the nightly report
+      if: failure() && github.event_name != 'pull_request' && github.event_name != 'merge_group'
+      shell: bash
+      working-directory: ${{ inputs.directory }}
+      env:
+        LANE: ${{ inputs.project }} ${{ inputs.shard }}/${{ inputs.shard-count }} php${{ inputs.php-version }} ${{ inputs.major }}
+      run: |
+        mkdir -p acceptance-results
+        echo "$LANE" > acceptance-results/lane.txt
+
+    - name: Upload the results for the nightly report
+      if: failure() && github.event_name != 'pull_request' && github.event_name != 'merge_group'
+      uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+      with:
+        name: acceptance-results-${{ inputs.project }}-${{ inputs.shard }}-php${{ inputs.php-version }}${{ inputs.major && format('-{0}', inputs.major) || '' }}
+        path: ${{ inputs.directory }}/acceptance-results/
+        retention-days: 3
+        overwrite: true
+
     - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
       # Upload whenever a Playwright trace was retained (trace: 'retain-on-failure' => only failures
       # and the failed first attempt of a flaky test; never a clean pass), or always for Visual runs

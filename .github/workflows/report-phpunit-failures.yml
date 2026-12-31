@@ -1,11 +1,13 @@
 name: Report PHPUnit failures
 
-# Files (or updates) one flat tracking issue per owning domain from the junit.xml
+# Files (or updates) one flat tracking issue per owning domain from the test report
 # artifacts of a failed nightly run (scheduled on trunk, bot-dispatched on maintenance branches) — deliberately no parent issue, flat
 # per-domain issues only. Called by nightly.yml and nightly-major.yml;
 # the PHPUnit jobs of the run (redis, integration.yml, integration-major.yml, php.yml)
 # upload the `junit-phpunit-*` artifacts this consumes, the Jest jobs upload
-# `jest-*-results` junit artifacts (routed by @sw-package instead of #[Package]).
+# `jest-*-results` junit artifacts (routed by @sw-package instead of #[Package]),
+# the acceptance lanes upload `acceptance-results-*` with the Playwright JSON results.
+# Failed downstream jobs get an issue that names them: their tests are in other repositories.
 
 on:
   workflow_call:
@@ -14,8 +16,13 @@ on:
         type: string
         required: true
         description: "Tracking-issue title; together with the body marker it is the dedupe key"
+      downstream-job-prefixes:
+        type: string
+        default: ""
+        description: "Name prefixes of the jobs that run another repository's pipeline, one per line; the failed ones are listed in an issue"
 
 permissions:
+  actions: read # the job list of the run, for the failed downstream jobs
   contents: read
   id-token: write # octo-sts, for the project status writes
   issues: write
@@ -42,9 +49,16 @@ jobs:
           pattern: jest-*-results
           path: ${{ runner.temp }}/junit-reports
 
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: acceptance-results-*
+          path: ${{ runner.temp }}/junit-reports
+
       - name: Build issue payload
         env:
           REPORT_TITLE: ${{ inputs.report-title }}
+          DOWNSTREAM_JOB_PREFIXES: ${{ inputs.downstream-job-prefixes }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           node ./.github/bin/js/report-phpunit-nightly-failures.ts \
             "$RUNNER_TEMP/junit-reports" \

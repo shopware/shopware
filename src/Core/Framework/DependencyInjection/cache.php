@@ -25,6 +25,7 @@ use Shopware\Core\Framework\Adapter\Cache\Http\CachePolicyProviderFactory;
 use Shopware\Core\Framework\Adapter\Cache\Http\CacheRelevantRulesResolver;
 use Shopware\Core\Framework\Adapter\Cache\Http\CacheResponseSubscriber;
 use Shopware\Core\Framework\Adapter\Cache\Http\CacheStore;
+use Shopware\Core\Framework\Adapter\Cache\Http\HttpCacheVariantHeaders;
 use Shopware\Core\Framework\Adapter\Cache\InvalidateCacheTask;
 use Shopware\Core\Framework\Adapter\Cache\InvalidateCacheTaskHandler;
 use Shopware\Core\Framework\Adapter\Cache\InvalidatorStorage\AbstractInvalidatorStorage;
@@ -273,6 +274,12 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(CacheRelevantRulesResolver::class),
             param('shopware.http_cache.cookies'),
             service('event_dispatcher'),
+            service(HttpCacheVariantHeaders::class),
+        ]);
+
+    $services->set(HttpCacheVariantHeaders::class)
+        ->args([
+            param('shopware.http_cache.variant_headers'),
         ]);
 
     $services->set(CacheRelevantRulesResolver::class)

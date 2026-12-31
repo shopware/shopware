@@ -10,6 +10,7 @@ parameters:
 shopware:
     http_cache:
         cookies: []
+        variant_headers: []
         soft_purge: false
         reverse_proxy:
             enabled: false

@@ -371,6 +371,38 @@ class ConfigurationTest extends TestCase
         static::assertNull($config['http_cache']['policies']['my_policy']['headers']['no_vary_search']);
     }
 
+    public function testVariantHeadersDefaultToAnEmptyList(): void
+    {
+        $config = (new Processor())->processConfiguration(new Configuration(), [['http_cache' => []]]);
+
+        static::assertSame([], $config['http_cache']['variant_headers']);
+    }
+
+    public function testVariantHeadersFromSeveralSourcesAreMerged(): void
+    {
+        $config = (new Processor())->processConfiguration(new Configuration(), [
+            ['http_cache' => ['variant_headers' => ['x-acme-store']]],
+            ['http_cache' => ['variant_headers' => ['x-acme-segment']]],
+        ]);
+
+        static::assertSame(['x-acme-store', 'x-acme-segment'], $config['http_cache']['variant_headers']);
+    }
+
+    #[TestWith(['x-acme store'])]
+    #[TestWith(['x-acme:store'])]
+    #[TestWith(['*'])]
+    #[TestWith([''])]
+    public function testVariantHeadersRejectValuesThatAreNoHeaderNames(string $value): void
+    {
+        $this->expectExceptionObject(new InvalidConfigurationException(\sprintf(
+            'Invalid configuration for path "shopware.http_cache.variant_headers.0": '
+            . 'The "variant_headers" option must contain HTTP header names, "%s" given.',
+            $value
+        )));
+
+        (new Processor())->processConfiguration(new Configuration(), [['http_cache' => ['variant_headers' => [$value]]]]);
+    }
+
     #[DataProvider('invalidNoVarySearchProvider')]
     public function testNoVarySearchConfigRejectsInvalidValues(string $value, string $given): void
     {

@@ -126,6 +126,25 @@ Guest customers now receive their own cache permutation.
 The `logged-in` part of `HttpCacheCookieEvent` is `guest` for them, next to `logged-in` and `not-logged-in`.
 Subscribers that compare this part against `logged-in` need to handle `guest` as well.
 
+### Custom variant headers for the HTTP cache
+
+The built-in HTTP cache does not evaluate the `Vary` header.
+It differentiates responses of one URL only by its cache key, which contains the values of the `sw-access-key`, `sw-language-id`, `sw-currency-id`, `sw-include-seo-urls` and `sw-cache-hash` request headers.
+A response that depends on another request header was served from the first cached variant.
+Projects and extensions now register such headers under `shopware.http_cache.variant_headers`:
+
+```yaml
+shopware:
+    http_cache:
+        variant_headers:
+            - x-acme-store
+```
+
+Each configured header is added to the `Vary` response header and to the cache key of the built-in HTTP cache.
+Lists from several configuration files, for example a plugin's `Resources/config/packages/*.yaml` and the project configuration, are merged.
+Reverse proxies and CDNs evaluate `Vary` themselves, so they need no further configuration.
+Every distinct header value creates another cache entry, so only register headers that change the response.
+
 ### Ignore own tables in `dal:validate`
 
 `dal:validate` reports every database table without an entity definition.

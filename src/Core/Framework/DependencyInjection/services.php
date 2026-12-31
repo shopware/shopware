@@ -15,6 +15,7 @@ use Shopware\Core\Framework\Adapter\Cache\CacheTagCollector;
 use Shopware\Core\Framework\Adapter\Cache\Http\CacheStateValidator;
 use Shopware\Core\Framework\Adapter\Cache\Http\CacheStore;
 use Shopware\Core\Framework\Adapter\Cache\Http\HttpCacheKeyGenerator;
+use Shopware\Core\Framework\Adapter\Cache\Http\HttpCacheVariantHeaders;
 use Shopware\Core\Framework\Adapter\Cache\RedisConnectionFactory;
 use Shopware\Core\Framework\Adapter\Cache\ReverseProxy\ReverseProxyCache;
 use Shopware\Core\Framework\Adapter\Cache\ReverseProxy\ReverseProxyServiceFactory;
@@ -1073,6 +1074,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             param('kernel.cache.hash'),
             service('event_dispatcher'),
             param('shopware.http_cache.ignored_url_parameters'),
+            service(HttpCacheVariantHeaders::class),
         ]);
 
     $services->set(CacheStateValidator::class)

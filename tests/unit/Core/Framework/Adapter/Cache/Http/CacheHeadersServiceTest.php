@@ -20,6 +20,7 @@ use Shopware\Core\Framework\Adapter\Cache\Event\HttpCacheCookieEvent;
 use Shopware\Core\Framework\Adapter\Cache\Http\CacheHeadersService;
 use Shopware\Core\Framework\Adapter\Cache\Http\CacheRelevantRulesResolver;
 use Shopware\Core\Framework\Adapter\Cache\Http\HttpCacheKeyGenerator;
+use Shopware\Core\Framework\Adapter\Cache\Http\HttpCacheVariantHeaders;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\RuleAreas;
 use Shopware\Core\Framework\Extensions\ExtensionDispatcher;
 use Shopware\Core\Framework\Log\Package;
@@ -71,6 +72,7 @@ class CacheHeadersServiceTest extends TestCase
             new CacheRelevantRulesResolver($extensionDispatcher),
             [],
             $this->eventDispatcher,
+            new HttpCacheVariantHeaders(),
         );
     }
 
@@ -589,6 +591,29 @@ class CacheHeadersServiceTest extends TestCase
         static::assertContains(HttpCacheKeyGenerator::CONTEXT_CACHE_COOKIE, $vary);
     }
 
+    public function testConfiguredVariantHeadersAreAddedToVary(): void
+    {
+        $extensionDispatcher = new ExtensionDispatcher($this->eventDispatcher);
+        $cacheHeadersService = new CacheHeadersService(
+            $extensionDispatcher,
+            new CacheRelevantRulesResolver($extensionDispatcher),
+            [],
+            $this->eventDispatcher,
+            new HttpCacheVariantHeaders(['x-acme-store']),
+        );
+
+        $response = new Response();
+        $response->setVary('accept-encoding');
+
+        $cacheHeadersService->applyCacheHeaders(static::createStub(SalesChannelContext::class), $response);
+
+        $vary = $response->headers->all('vary');
+        static::assertCount(7, $vary, 'the existing value, the five built-in headers and the configured one');
+        static::assertContains('accept-encoding', $vary);
+        static::assertContains('x-acme-store', $vary);
+        static::assertContains(HttpCacheKeyGenerator::CONTEXT_CACHE_COOKIE, $vary);
+    }
+
     public function testCustomCacheRelevantCookiesInfluenceTheStateCookie(): void
     {
         $extensionDispatcher = new ExtensionDispatcher($this->eventDispatcher);
@@ -597,6 +622,7 @@ class CacheHeadersServiceTest extends TestCase
             new CacheRelevantRulesResolver($extensionDispatcher),
             ['my-custom-cookie'],
             $this->eventDispatcher,
+            new HttpCacheVariantHeaders(),
         );
 
         $request = new Request();

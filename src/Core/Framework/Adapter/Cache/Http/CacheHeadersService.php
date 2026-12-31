@@ -37,6 +37,7 @@ class CacheHeadersService
         private readonly CacheRelevantRulesResolver $ruleResolver,
         private readonly array $cookies,
         private readonly EventDispatcherInterface $dispatcher,
+        private readonly HttpCacheVariantHeaders $variantHeaders,
     ) {
     }
 
@@ -45,7 +46,7 @@ class CacheHeadersService
         $response->headers->set(PlatformRequest::HEADER_LANGUAGE_ID, $context->getLanguageId());
         $response->headers->set(PlatformRequest::HEADER_CURRENCY_ID, $context->getCurrencyId());
 
-        $newVaryArray = array_merge($response->getVary(), HttpCacheVariantHeaders::HEADERS);
+        $newVaryArray = array_merge($response->getVary(), $this->variantHeaders->all());
         $newVaryArray = array_unique(array_map(static fn (string $v): string => \trim($v), $newVaryArray));
 
         $response->setVary($newVaryArray);

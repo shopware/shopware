@@ -63,6 +63,7 @@ final readonly class InvoiceDataProvider extends AbstractDocumentDataProvider
             'deliveries.shippingMethod',
             'deliveries.shippingOrderAddress.country',
             'primaryOrderTransaction.paymentMethod',
+            'primaryOrderTransaction.stateMachineState',
             'primaryOrderDelivery.shippingOrderAddress.country',
         ]);
 
@@ -72,7 +73,7 @@ final readonly class InvoiceDataProvider extends AbstractDocumentDataProvider
 
         /** @deprecated tag:v6.8.0 - Remove when document templates use primaryOrderTransaction instead. */
         $criteria->getAssociation('transactions')
-            ->addAssociations(['paymentMethod'])
+            ->addAssociations(['paymentMethod', 'stateMachineState'])
             ->addSorting(new FieldSorting('createdAt'));
     }
 

@@ -109,15 +109,15 @@ class InvoiceDataProviderTest extends TestCase
 
         $transactions = $criteria->getAssociation('transactions');
         static::assertArrayHasKey('paymentMethod', $transactions->getAssociations());
+        static::assertArrayHasKey('stateMachineState', $transactions->getAssociations());
 
         $transactionSorting = $transactions->getSorting();
         static::assertCount(1, $transactionSorting);
         static::assertSame('createdAt', $transactionSorting[0]->getField());
 
-        static::assertArrayHasKey(
-            'paymentMethod',
-            $criteria->getAssociation('primaryOrderTransaction')->getAssociations(),
-        );
+        $primaryOrderTransaction = $criteria->getAssociation('primaryOrderTransaction');
+        static::assertArrayHasKey('paymentMethod', $primaryOrderTransaction->getAssociations());
+        static::assertArrayHasKey('stateMachineState', $primaryOrderTransaction->getAssociations());
         static::assertArrayHasKey(
             'shippingOrderAddress',
             $criteria->getAssociation('primaryOrderDelivery')->getAssociations(),

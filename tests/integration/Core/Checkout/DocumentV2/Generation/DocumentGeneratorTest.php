@@ -17,6 +17,8 @@ use Shopware\Core\Checkout\DocumentV2\DocumentType;
 use Shopware\Core\Checkout\DocumentV2\DocumentV2Exception;
 use Shopware\Core\Checkout\DocumentV2\Generation\DocumentGenerationRequest;
 use Shopware\Core\Checkout\DocumentV2\Generation\DocumentGenerator;
+use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionEntity;
+use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionStateHandler;
 use Shopware\Core\Checkout\Order\OrderCollection;
 use Shopware\Core\Checkout\Order\OrderEntity;
 use Shopware\Core\Content\Media\MediaService;
@@ -206,6 +208,34 @@ class DocumentGeneratorTest extends TestCase
         );
     }
 
+    public function testPaidInvoiceSetsTotalPrepaidAndZeroDuePayableInZugferdXml(): void
+    {
+        $orderId = $this->createDemoOrder();
+
+        $criteria = new Criteria([$orderId]);
+        $criteria->addAssociation('transactions');
+        $order = $this->orderRepository->search($criteria, $this->context)->getEntities()->first();
+        static::assertInstanceOf(OrderEntity::class, $order);
+
+        $transaction = $order->getTransactions()?->first();
+        static::assertInstanceOf(OrderTransactionEntity::class, $transaction);
+
+        static::getContainer()->get(OrderTransactionStateHandler::class)->paid($transaction->getId(), $this->context);
+
+        $invoice = $this->generateDocument(
+            DocumentType::INVOICE,
+            $orderId,
+            self::DOCUMENT_NUMBER,
+            formats: [DocumentFormat::ZUGFERD_XML],
+        );
+
+        $xml = $this->loadDocumentContent($invoice);
+        $expectedTotal = number_format($order->getAmountTotal(), 2, '.', '');
+
+        static::assertStringContainsString('<ram:TotalPrepaidAmount>' . $expectedTotal . '</ram:TotalPrepaidAmount>', $xml);
+        static::assertStringContainsString('<ram:DuePayableAmount>0.00</ram:DuePayableAmount>', $xml);
+    }
+
     private function createDemoOrder(): string
     {
         $cart = $this->generateDemoCartWithTaxes([19]);
@@ -218,17 +248,21 @@ class DocumentGeneratorTest extends TestCase
         return $orderId;
     }
 
+    /**
+     * @param list<DocumentFormat> $formats
+     */
     private function generateDocument(
         DocumentType $documentType,
         string $orderId,
         string $documentNumber,
         ?string $referencedDocumentId = null,
+        array $formats = [DocumentFormat::HTML],
     ): DocumentEntity {
         return $this->documentGenerator->generate(
             new DocumentGenerationRequest(
                 $orderId,
                 $documentType,
-                [DocumentFormat::HTML],
+                $formats,
                 $documentNumber,
                 documentDate: self::DOCUMENT_DATE,
                 referencedDocumentId: $referencedDocumentId,

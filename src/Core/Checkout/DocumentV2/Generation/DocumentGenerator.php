@@ -338,9 +338,12 @@ readonly class DocumentGenerator
     {
         $criteria->setTitle('document-v2-generator::load-order');
 
+        $inheritanceContext = clone $orderVersionContext;
+        $inheritanceContext->setConsiderInheritance(true);
+
         $order = $this->orderRepository->search(
             $criteria,
-            $orderVersionContext
+            $inheritanceContext
         )->getEntities()->first();
 
         if (!$order instanceof OrderEntity) {

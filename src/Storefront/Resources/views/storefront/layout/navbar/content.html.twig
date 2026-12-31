@@ -1,6 +1,12 @@
 {% block layout_navbar_content %}
     {% set category = navigationTree.category %}
-    {% set name = category.translated.name %}
+    {% set name = category.translated['name'] %}
+    {% if isJsonLdActive is not defined %}
+        {% set isJsonLdActive = false %}
+        {% if feature('JSON_LD_DATA') %}
+            {% set isJsonLdActive = true %}
+        {% endif %}
+    {% endif %}
 
     {% block layout_navbar_content_row %}
         <div class="row">
@@ -11,12 +17,12 @@
                             {% if category.type == 'page' %}
                                 {# @deprecated tag:v6.8.0 - SiteNavigationElement url microdata removed. Not supported as a rich result. #}
                                 <a href="{{ seoUrl('frontend.navigation.page', { navigationId: category.id }) }}"
-                                   {% if not feature('JSON_LD_DATA') %}
+                                   {% if not isJsonLdActive %}
                                    itemprop="url"
                                    {% endif %}
                                    title="{{ name }}">
                                     {% block layout_navbar_content_row_category_link_text %}
-                                        {{ 'general.toCategory'|trans|sw_sanitize }} {{ name }}
+                                        {{ toCategoryLabel ?? ('general.toCategory'|trans|sw_sanitize) }} {{ name }}
                                     {% endblock %}
                                 </a>
                             {% endif %}
@@ -27,7 +33,7 @@
 
             {% block layout_navbar_content_row_close %}
                 <div class="col-auto">
-                    <button class="navigation-flyout-close js-close-flyout-menu btn-close" aria-label="{{ 'general.closeMenu'|trans|striptags }}">
+                    <button class="navigation-flyout-close js-close-flyout-menu btn-close" aria-label="{{ closeMenuLabel ?? ('general.closeMenu'|trans|striptags) }}">
                         {% block layout_navbar_content_row_close_content %}
                             {% block layout_utilities_offcanvas_close_icon %}
                             {% endblock %}
@@ -47,7 +53,8 @@
                             {% sw_include '@Storefront/storefront/layout/navbar/categories.html.twig' with {
                                 navigationTree: navigationTree.children,
                                 navigationMedia: category.media,
-                                page: page
+                                page: page,
+                                isJsonLdActive: isJsonLdActive
                             } only %}
                         {% endblock %}
                     </div>
@@ -72,8 +79,8 @@
                                         },
                                         attributes: {
                                             class: 'navigation-flyout-teaser-image img-fluid',
-                                            alt: (category.media.translated.alt ?: ''),
-                                            title: (category.media.translated.title ?: ''),
+                                            alt: (category.media.translated['alt'] ?: ''),
+                                            title: (category.media.translated['title'] ?: ''),
                                             'data-object-fit': 'cover',
                                             loading: 'lazy'
                                         }

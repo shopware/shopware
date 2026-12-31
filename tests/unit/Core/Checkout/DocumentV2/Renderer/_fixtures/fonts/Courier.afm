@@ -1,0 +1,20 @@
+StartFontMetrics 4.1
+FontName Courier
+FullName Courier
+FamilyName Courier
+Weight Medium
+ItalicAngle 0
+IsFixedPitch true
+FontBBox 0 -200 600 800
+UnderlinePosition -100
+UnderlineThickness 50
+EncodingScheme AdobeStandardEncoding
+CapHeight 600
+XHeight 400
+Ascender 700
+Descender -200
+StartCharMetrics 2
+C 32 ; WX 600 ; N space ; B 0 0 0 0 ;
+C 120 ; WX 600 ; N x ; B 0 0 600 400 ;
+EndCharMetrics
+EndFontMetrics

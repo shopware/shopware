@@ -19,8 +19,11 @@ use Shopware\Core\Framework\Test\TestCaseHelper\CallableClass;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\Language\LanguageEntity;
 use Shopware\Core\System\Locale\LocaleEntity;
+use Shopware\Core\Test\Stub\Framework\Util\InMemoryUtilFilesystem;
 use Smalot\PdfParser\Parser;
 use Symfony\Component\EventDispatcher\EventDispatcher;
+use Symfony\Component\Filesystem\Exception\IOException;
+use Symfony\Component\Filesystem\Filesystem;
 
 /**
  * @internal
@@ -35,7 +38,9 @@ class PdfRendererTest extends TestCase
             [],
             static::createStub(DocumentTemplateRenderer::class),
             '',
-            new ExtensionDispatcher(new EventDispatcher())
+            new ExtensionDispatcher(new EventDispatcher()),
+            new InMemoryUtilFilesystem(),
+            '/default/fonts',
         );
 
         static::assertSame('application/pdf', $pdfRenderer->getContentType());
@@ -49,6 +54,8 @@ class PdfRendererTest extends TestCase
             static::createStub(DocumentTemplateRenderer::class),
             '',
             new ExtensionDispatcher($dispatcher),
+            new InMemoryUtilFilesystem(),
+            '/default/fonts',
         );
 
         $rendered = new RenderedDocument('', '1001', InvoiceRenderer::TYPE);
@@ -89,6 +96,8 @@ class PdfRendererTest extends TestCase
             $documentTemplateRenderer,
             '',
             new ExtensionDispatcher(new EventDispatcher()),
+            new InMemoryUtilFilesystem(),
+            '/default/fonts',
         );
 
         $generatorOutput = $pdfRenderer->render($rendered);
@@ -99,6 +108,100 @@ class PdfRendererTest extends TestCase
 
         $finfo = new \finfo(\FILEINFO_MIME_TYPE);
         static::assertSame('application/pdf', $finfo->buffer($generatorOutput));
+    }
+
+    public function testRenderReadsCachedFontsFromFontDir(): void
+    {
+        $rendered = new RenderedDocument('1001', InvoiceRenderer::TYPE);
+        $rendered->setContext(Context::createDefaultContext());
+        $rendered->setOrder($this->getOrder());
+
+        $documentTemplateRenderer = static::createStub(DocumentTemplateRenderer::class);
+        $documentTemplateRenderer->method('render')->willReturn('<html><body style="font-family: \'Document V1 Cached Font\'">x</body></html>');
+
+        $pdfRenderer = new PdfRenderer(
+            ['fontDir' => __DIR__ . '/../../DocumentV2/Renderer/_fixtures/fonts', 'fontCache' => '/in-memory/font-cache'],
+            $documentTemplateRenderer,
+            '',
+            new ExtensionDispatcher(new EventDispatcher()),
+            new InMemoryUtilFilesystem(),
+            '/default/fonts',
+        );
+
+        static::assertStringContainsString('/BaseFont /Courier', $pdfRenderer->render($rendered), 'The font is only known through installed-fonts.json in the fontDir');
+    }
+
+    public function testRenderCreatesFontDirectories(): void
+    {
+        $rendered = new RenderedDocument('1001', InvoiceRenderer::TYPE);
+        $rendered->setContext(Context::createDefaultContext());
+        $rendered->setOrder($this->getOrder());
+
+        $documentTemplateRenderer = static::createStub(DocumentTemplateRenderer::class);
+        $documentTemplateRenderer->method('render')->willReturn('<html><body>invoice</body></html>');
+
+        $filesystem = new InMemoryUtilFilesystem();
+        $pdfRenderer = new PdfRenderer(
+            ['fontDir' => '/var/dompdf/fonts', 'fontCache' => '/var/dompdf/font-cache'],
+            $documentTemplateRenderer,
+            '',
+            new ExtensionDispatcher(new EventDispatcher()),
+            $filesystem,
+            '/default/fonts',
+        );
+
+        $pdfRenderer->render($rendered);
+
+        static::assertTrue($filesystem->exists('/var/dompdf/fonts'), 'dompdf does not create a missing fontDir itself');
+        static::assertTrue($filesystem->exists('/var/dompdf/font-cache'), 'dompdf does not create a missing fontCache itself');
+    }
+
+    public function testRenderUsesDefaultFontDirWhenNoneIsConfigured(): void
+    {
+        $rendered = new RenderedDocument('1001', InvoiceRenderer::TYPE);
+        $rendered->setContext(Context::createDefaultContext());
+        $rendered->setOrder($this->getOrder());
+
+        $documentTemplateRenderer = static::createStub(DocumentTemplateRenderer::class);
+        $documentTemplateRenderer->method('render')->willReturn('<html><body>invoice</body></html>');
+
+        $filesystem = new InMemoryUtilFilesystem();
+        $pdfRenderer = new PdfRenderer(
+            [],
+            $documentTemplateRenderer,
+            '',
+            new ExtensionDispatcher(new EventDispatcher()),
+            $filesystem,
+            '/default/fonts',
+        );
+
+        $pdfRenderer->render($rendered);
+
+        static::assertTrue($filesystem->exists('/default/fonts'));
+    }
+
+    public function testRenderWorksWhenFontDirectoriesCannotBeCreated(): void
+    {
+        $rendered = new RenderedDocument('1001', InvoiceRenderer::TYPE);
+        $rendered->setContext(Context::createDefaultContext());
+        $rendered->setOrder($this->getOrder());
+
+        $documentTemplateRenderer = static::createStub(DocumentTemplateRenderer::class);
+        $documentTemplateRenderer->method('render')->willReturn('<html><body>invoice</body></html>');
+
+        $filesystem = static::createStub(Filesystem::class);
+        $filesystem->method('mkdir')->willThrowException(new IOException('Failed to create "/var/dompdf/fonts"'));
+
+        $pdfRenderer = new PdfRenderer(
+            ['fontDir' => '/var/dompdf/fonts', 'fontCache' => '/var/dompdf/fonts'],
+            $documentTemplateRenderer,
+            '',
+            new ExtensionDispatcher(new EventDispatcher()),
+            $filesystem,
+            '/default/fonts',
+        );
+
+        static::assertStringStartsWith('%PDF-', $pdfRenderer->render($rendered), 'A document without @font-face does not need the font cache');
     }
 
     public function testRenderThrowException(): void
@@ -115,6 +218,8 @@ class PdfRendererTest extends TestCase
             static::createStub(DocumentTemplateRenderer::class),
             '',
             new ExtensionDispatcher(new EventDispatcher()),
+            new InMemoryUtilFilesystem(),
+            '/default/fonts',
         );
 
         $htmlRenderer->render($rendered);
@@ -150,6 +255,8 @@ class PdfRendererTest extends TestCase
             $documentTemplateRenderer,
             '',
             new ExtensionDispatcher(new EventDispatcher()),
+            new InMemoryUtilFilesystem(),
+            '/default/fonts',
         );
 
         $generatorOutput = $pdfRenderer->render($rendered);

@@ -511,4 +511,5 @@ function checkGetter(getter, problem) {
 
 module.exports = {
     readDefinition,
+    usesOf,
 };

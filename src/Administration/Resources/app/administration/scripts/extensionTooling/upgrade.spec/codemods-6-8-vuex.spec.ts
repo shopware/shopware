@@ -2,7 +2,8 @@
  * @sw-package framework
  *
  * Acceptance spec of the opt-in `vuex-migration` codemod next to `vuex-state`: a plugin with a Vuex module of its own
- * and a call into a former core module, upgraded with a real `--write` run. The rule specs in
+ * and a call into a former core module, upgraded with a real `--write` run, once with the module blocked and once
+ * with the module moved. The rule specs in
  * `eslint-rules/deprecation-rules/migrate-vuex-state.spec` pin the exact output.
  */
 
@@ -96,6 +97,27 @@ describe('scripts/extensionTooling/upgrade vuex-migration', () => {
         expect(readSource(projectRoot, 'vuex/acme-panel.js')).not.toContain(
             "vuex-state): Shopware.State (Vuex) is removed. Use Shopware.Store.get('acmeFlow')",
         );
+    });
+
+    it('moves a module without blockers to Pinia and leaves only the core module call to vuex-state', async () => {
+        writeFile(
+            path.join(projectRoot, SOURCE, 'vuex/acme-panel.js'),
+            FILES['vuex/acme-panel.js'].replace("get('acmeFlow');", "get('acmeFlow').warning;"),
+        );
+        commitAll(path.join(projectRoot, PLUGIN));
+
+        const [extension] = (
+            await upgradeExtensions({ projectRoot, administrationRoot, optIns: ['vuex-migration'], write: true })
+        ).extensions;
+
+        expect(extension.errors).toEqual([]);
+        expect(spots(extension, 'vuex-migration')).toEqual([]);
+        expect(spots(extension, 'vuex-state')).toEqual(['acme-panel.js:12']);
+        expect(readSource(projectRoot, 'vuex/main.js')).toContain(
+            "Shopware.Store.register({ id: 'acmeFlow', ...flowState });",
+        );
+        expect(readSource(projectRoot, 'vuex/acme-flow.store.js')).toContain('        setWarning(warning) {');
+        expect(readSource(projectRoot, 'vuex/acme-panel.js')).toContain("Shopware.Store.get('acmeFlow').setWarning('x');");
     });
 
     it('leaves every use to vuex-state without the opt-in', async () => {

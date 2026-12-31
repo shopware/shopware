@@ -33,10 +33,24 @@ export default function initializeCms(): void {
             return;
         }
 
-        Shopware.Service('cmsService').registerCmsBlock({
-            name: 'app-renderer',
+        const cmsService = Shopware.Service('cmsService');
+        const category = block.category ?? 'app';
+
+        if (!cmsService.getCmsBlockRegistry()['app-renderer']) {
+            cmsService.registerCmsBlock({
+                name: 'app-renderer',
+                hidden: true,
+                category,
+                component: 'sw-cms-block-app-renderer',
+                previewComponent: 'sw-cms-block-app-preview-renderer',
+                defaultConfig: {},
+            });
+        }
+
+        cmsService.registerCmsBlock({
+            name: `app-renderer-${block.name}`,
             label: block.label ?? '',
-            category: block.category ?? 'app',
+            category,
             component: 'sw-cms-block-app-renderer',
             previewComponent: 'sw-cms-block-app-preview-renderer',
             previewImage: block.previewImage,
@@ -50,6 +64,7 @@ export default function initializeCms(): void {
                     return acc;
                 }, {}) ?? {},
             defaultConfig: {
+                type: 'app-renderer',
                 customFields: {
                     appBlockName: block.name,
                     slotLayout: {

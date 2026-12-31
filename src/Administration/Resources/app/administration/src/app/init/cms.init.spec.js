@@ -6,8 +6,15 @@ import 'src/module/sw-cms/service/cms.service';
 import * as cms from '@shopware-ag/meteor-admin-sdk/es/ui/cms';
 
 describe('src/app/init/cms.init.ts', () => {
+    const originalRegisterCmsBlock = Shopware.Service('cmsService').registerCmsBlock;
+
     beforeEach(() => {
         Shopware.Store.get('extensions').extensionsState = {};
+        Shopware.Service('cmsService').registerCmsBlock = originalRegisterCmsBlock;
+    });
+
+    afterEach(() => {
+        Shopware.Service('cmsService').registerCmsBlock = originalRegisterCmsBlock;
     });
 
     it('should handle cmsRegisterElement', async () => {
@@ -92,7 +99,7 @@ describe('src/app/init/cms.init.ts', () => {
         });
 
         expect(mock).toHaveBeenCalledWith({
-            name: 'app-renderer',
+            name: 'app-renderer-test-block',
             label: 'Test Block',
             category: 'text',
             component: 'sw-cms-block-app-renderer',
@@ -103,6 +110,7 @@ describe('src/app/init/cms.init.ts', () => {
                 'test-element-0': { type: 'test-element' },
             },
             defaultConfig: {
+                type: 'app-renderer',
                 customFields: {
                     appBlockName: 'test-block',
                     slotLayout: {
@@ -137,7 +145,7 @@ describe('src/app/init/cms.init.ts', () => {
         });
 
         expect(mock).toHaveBeenCalledWith({
-            name: 'app-renderer',
+            name: 'app-renderer-test-block',
             label: 'Test Block',
             category: 'app',
             component: 'sw-cms-block-app-renderer',
@@ -149,6 +157,7 @@ describe('src/app/init/cms.init.ts', () => {
                 'test-element-1': { type: 'test-element' },
             },
             defaultConfig: {
+                type: 'app-renderer',
                 customFields: {
                     appBlockName: 'test-block',
                     slotLayout: {
@@ -171,5 +180,93 @@ describe('src/app/init/cms.init.ts', () => {
         });
 
         expect(mock).toHaveBeenCalledTimes(0);
+    });
+
+    it('should keep all registered app blocks under unique registry keys', async () => {
+        const cmsService = Shopware.Service('cmsService');
+        const originalRegisterCmsBlock = cmsService.registerCmsBlock;
+        const registry = cmsService.getCmsBlockRegistry();
+
+        Shopware.Store.get('extensions').addExtension({
+            name: 'jestapp',
+            baseUrl: '',
+            permissions: [],
+            version: '1.0.0',
+            type: 'app',
+            integrationId: '123',
+            active: true,
+        });
+
+        try {
+            initCms();
+
+            await cms.registerCmsBlock({
+                name: 'probe-block-one',
+                label: 'Probe block ONE',
+                category: 'text',
+                slots: [{ element: 'text' }],
+            });
+            await cms.registerCmsBlock({
+                name: 'probe-block-two',
+                label: 'Probe block TWO',
+                category: 'text',
+                slots: [{ element: 'text' }],
+            });
+            await cms.registerCmsBlock({
+                name: 'probe-block-three',
+                label: 'Probe block THREE',
+                category: 'text',
+                slots: [{ element: 'text' }],
+            });
+
+            expect(registry['app-renderer']).toEqual(
+                expect.objectContaining({
+                    name: 'app-renderer',
+                    hidden: true,
+                }),
+            );
+            expect(registry['app-renderer-probe-block-one']).toEqual(
+                expect.objectContaining({
+                    name: 'app-renderer-probe-block-one',
+                    label: 'Probe block ONE',
+                    defaultConfig: expect.objectContaining({
+                        type: 'app-renderer',
+                        customFields: expect.objectContaining({
+                            appBlockName: 'probe-block-one',
+                        }),
+                    }),
+                }),
+            );
+            expect(registry['app-renderer-probe-block-two']).toEqual(
+                expect.objectContaining({
+                    name: 'app-renderer-probe-block-two',
+                    label: 'Probe block TWO',
+                    defaultConfig: expect.objectContaining({
+                        type: 'app-renderer',
+                        customFields: expect.objectContaining({
+                            appBlockName: 'probe-block-two',
+                        }),
+                    }),
+                }),
+            );
+            expect(registry['app-renderer-probe-block-three']).toEqual(
+                expect.objectContaining({
+                    name: 'app-renderer-probe-block-three',
+                    label: 'Probe block THREE',
+                    defaultConfig: expect.objectContaining({
+                        type: 'app-renderer',
+                        customFields: expect.objectContaining({
+                            appBlockName: 'probe-block-three',
+                        }),
+                    }),
+                }),
+            );
+        } finally {
+            cmsService.registerCmsBlock = originalRegisterCmsBlock;
+            delete registry['app-renderer'];
+            delete registry['app-renderer-probe-block-one'];
+            delete registry['app-renderer-probe-block-two'];
+            delete registry['app-renderer-probe-block-three'];
+        }
     });
 });

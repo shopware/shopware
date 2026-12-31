@@ -51,14 +51,14 @@ const defaultPage = {
     ],
 };
 
-async function createWrapper() {
+async function createWrapper(page = defaultPage, blockRegistry = {}) {
     return mount(
         await wrapTestComponent('sw-cms-page-form', {
             sync: true,
         }),
         {
             props: {
-                page: defaultPage,
+                page,
             },
             global: {
                 stubs: {
@@ -75,7 +75,7 @@ async function createWrapper() {
                 provide: {
                     cmsService: {
                         getCmsBlockRegistry: () => {
-                            return {};
+                            return blockRegistry;
                         },
                         getCmsElementRegistry: () => {
                             return {
@@ -142,5 +142,118 @@ describe('module/sw-cms/component/sw-cms-page-form', () => {
 
         expect(formDeviceActions.exists()).toBeTruthy();
         expect(blockFormDeviceActions.exists()).toBeTruthy();
+    });
+
+    it('resolves distinct labels for unnamed app blocks via appBlockName', async () => {
+        const appPage = {
+            sections: [
+                {
+                    blocks: [
+                        {
+                            name: null,
+                            type: 'app-renderer',
+                            customFields: {
+                                appBlockName: 'probe-block-one',
+                            },
+                            slots: [],
+                        },
+                        {
+                            name: '',
+                            type: 'app-renderer',
+                            customFields: {
+                                appBlockName: 'probe-block-two',
+                            },
+                            slots: [],
+                        },
+                    ],
+                },
+            ],
+        };
+
+        const wrapper = await createWrapper(appPage, {
+            'app-renderer': {
+                name: 'app-renderer',
+                hidden: true,
+            },
+            'app-renderer-probe-block-one': {
+                name: 'app-renderer-probe-block-one',
+                label: 'Probe block ONE',
+            },
+            'app-renderer-probe-block-two': {
+                name: 'app-renderer-probe-block-two',
+                label: 'Probe block TWO',
+            },
+        });
+
+        const blockCards = wrapper.findAll('.sw-cms-page-form__block-card');
+        expect(blockCards).toHaveLength(2);
+        expect(blockCards[0].text()).toContain('Probe block ONE');
+        expect(blockCards[1].text()).toContain('Probe block TWO');
+    });
+
+    /** @characterization */
+    it('shows the label of the block type for unnamed blocks that do not come from an app', async () => {
+        const page = {
+            sections: [
+                {
+                    blocks: [
+                        {
+                            name: '',
+                            type: 'text-hero',
+                            customFields: null,
+                            slots: [],
+                        },
+                    ],
+                },
+            ],
+        };
+
+        const wrapper = await createWrapper(page, {
+            'text-hero': {
+                name: 'text-hero',
+                label: 'Text hero label',
+            },
+        });
+
+        expect(wrapper.get('.sw-cms-page-form__block-card').text()).toContain('Text hero label');
+    });
+
+    /** @characterization */
+    it('still renders an unnamed app block when its app no longer registers it', async () => {
+        const page = {
+            sections: [
+                {
+                    blocks: [
+                        {
+                            name: '',
+                            type: 'app-renderer',
+                            customFields: {
+                                appBlockName: 'removed-block',
+                            },
+                            slots: [
+                                {
+                                    type: 'text',
+                                },
+                            ],
+                        },
+                    ],
+                },
+            ],
+        };
+
+        const wrapper = await createWrapper(page, {
+            'app-renderer': {
+                name: 'app-renderer',
+                hidden: true,
+            },
+            'app-renderer-other-block': {
+                name: 'app-renderer-other-block',
+                label: 'Other block',
+            },
+        });
+
+        const blockCard = wrapper.get('.sw-cms-page-form__block-card');
+        expect(blockCard.find('.sw-cms-el-config-text').exists()).toBe(true);
+        expect(blockCard.text()).not.toContain('Other block');
     });
 });

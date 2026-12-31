@@ -2,6 +2,7 @@
 
 namespace Shopware\Core\Framework\Adapter\Twig\NamespaceHierarchy;
 
+use Shopware\Core\Framework\Adapter\Twig\EntityTemplateLoader;
 use Shopware\Core\Framework\Adapter\Twig\TemplateFinder;
 use Shopware\Core\Framework\Adapter\Twig\TemplateScopeDetector;
 use Shopware\Core\Framework\App\ActiveAppsLoader;
@@ -37,6 +38,7 @@ class CurrentNamespaceHierarchy implements ResetInterface
         private readonly NamespaceHierarchyBuilder $namespaceHierarchyBuilder,
         private readonly TemplateScopeDetector $templateScopeDetector,
         private readonly ?ActiveAppsLoader $activeAppsLoader = null,
+        private readonly ?EntityTemplateLoader $entityTemplateLoader = null,
     ) {
     }
 
@@ -65,13 +67,13 @@ class CurrentNamespaceHierarchy implements ResetInterface
         }
         ksort($appVersions);
 
-        return $this->cacheKey = Hasher::hash([$hierarchy, $appVersions]);
+        return $this->cacheKey = Hasher::hash([$hierarchy, $appVersions, $this->entityTemplateLoader?->getTemplateNamesHash()]);
     }
 
     /**
      * Identifies everything that templates resolve through {@see TemplateFinder::find()} while they are compiled, such as
-     * `sw_extends` and static `sw_include` targets: the hierarchy, participating app versions, and the template scopes of
-     * the current request.
+     * `sw_extends` and static `sw_include` targets: the hierarchy, participating app versions, the existing database
+     * templates, and the template scopes of the current request.
      */
     public function getCompileKey(): string
     {

@@ -202,7 +202,7 @@ class TemplateFinder implements TemplateFinderInterface, ResetInterface
 
         $namespaceHierarchy = $this->currentNamespaceHierarchy->get();
 
-        // The cache directory varies with the hierarchy and the versions of the apps in it
+        // The cache directory varies with the hierarchy, the versions of the apps in it and the existing app templates
         $this->defineCache();
 
         // Final step: Extract keys only, discarding the values

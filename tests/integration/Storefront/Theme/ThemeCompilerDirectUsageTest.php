@@ -23,6 +23,7 @@ use Shopware\Storefront\Theme\StorefrontPluginConfiguration\StorefrontPluginConf
 use Shopware\Storefront\Theme\ThemeCompiler;
 use Shopware\Storefront\Theme\ThemeFileResolver;
 use Shopware\Storefront\Theme\ThemeFilesystemResolver;
+use Shopware\Storefront\Theme\ThemeScssVariablesDumper;
 use Symfony\Component\Asset\UrlPackage;
 use Symfony\Component\Asset\VersionStrategy\EmptyVersionStrategy;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
@@ -729,20 +730,22 @@ SCSS;
     {
         return new ThemeCompiler(
             $this->filesystem,
-            $this->tempFilesystem,
             $this->assetFilesystem,
             new CopyBatchInputFactory(),
             static::getContainer()->get(ThemeFileResolver::class),
             true,
             $this->eventDispatcher,
             static::getContainer()->get(ThemeFilesystemResolver::class),
-            ['theme' => new UrlPackage(['http://localhost'], new EmptyVersionStrategy())],
             static::getContainer()->get(CacheInvalidator::class),
             static::createStub(LoggerInterface::class),
             new MD5ThemePathBuilder(),
             $scssCompiler,
-            [],
-            false
+            new ThemeScssVariablesDumper(
+                $this->tempFilesystem,
+                $scssCompiler,
+                $this->eventDispatcher,
+                ['theme' => new UrlPackage(['http://localhost'], new EmptyVersionStrategy())],
+            ),
         );
     }
 }

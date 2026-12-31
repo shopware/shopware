@@ -9,12 +9,14 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\SalesChannel\SalesChannelEntity;
+use Shopware\Storefront\Theme\ConfigLoader\AbstractConfigLoader;
 use Shopware\Storefront\Theme\ConfigLoader\StaticFileConfigDumper;
 use Shopware\Storefront\Theme\StorefrontPluginRegistry;
 use Shopware\Storefront\Theme\ThemeCollection;
 use Shopware\Storefront\Theme\ThemeEntity;
 use Shopware\Storefront\Theme\ThemeFileResolver;
 use Shopware\Storefront\Theme\ThemeFilesystemResolver;
+use Shopware\Storefront\Theme\ThemeScssVariablesDumper;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Helper\QuestionHelper;
@@ -46,7 +48,9 @@ class ThemeDumpCommand extends Command
         private readonly ThemeFileResolver $themeFileResolver,
         private readonly EntityRepository $themeRepository,
         private readonly StaticFileConfigDumper $staticFileConfigDumper,
-        private readonly ThemeFilesystemResolver $themeFilesystemResolver
+        private readonly ThemeFilesystemResolver $themeFilesystemResolver,
+        private readonly AbstractConfigLoader $configLoader,
+        private readonly ThemeScssVariablesDumper $scssVariablesDumper,
     ) {
         parent::__construct();
         $this->context = Context::createCLIContext();
@@ -163,6 +167,22 @@ class ThemeDumpCommand extends Command
 
         $this->io->writeln(\sprintf('Theme `%s` config dumped to file: %s', $themeName, 'theme-files.json'));
 
+        $salesChannelId = $this->getSalesChannelId($themeEntity, $domainUrl);
+        if ($salesChannelId === null) {
+            $this->io->error(\sprintf('No storefront sales channel for theme %s found', $themeName));
+
+            return self::FAILURE;
+        }
+
+        $variablesFile = $this->scssVariablesDumper->dump(
+            $this->configLoader->load($themeEntity->getId(), $this->context)->getThemeConfig() ?? [],
+            $themeEntity->getId(),
+            $salesChannelId,
+            $this->context
+        );
+
+        $this->io->writeln(\sprintf('Theme `%s` SCSS variables dumped to file: var/%s', $themeName, $variablesFile));
+
         return self::SUCCESS;
     }
 
@@ -229,6 +249,25 @@ class ThemeDumpCommand extends Command
         }
 
         return $domainUrls;
+    }
+
+    /**
+     * Returns the storefront sales channel of the selected domain, or the theme's first storefront sales channel if
+     * the domain URL was given as an argument and belongs to none of them.
+     */
+    private function getSalesChannelId(ThemeEntity $themeEntity, string $domainUrl): ?string
+    {
+        $salesChannels = $themeEntity->getSalesChannels()?->filterByTypeId(Defaults::SALES_CHANNEL_TYPE_STOREFRONT);
+
+        foreach ($salesChannels ?? [] as $salesChannel) {
+            foreach ($salesChannel->getDomains() ?? [] as $domain) {
+                if ($domain->getUrl() === $domainUrl) {
+                    return $salesChannel->getId();
+                }
+            }
+        }
+
+        return $salesChannels?->first()?->getId();
     }
 
     /**

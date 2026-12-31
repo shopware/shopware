@@ -104,7 +104,8 @@ class DeliveryNoteRendererTest extends TestCase
     public function testRenderLoadsTheOrderInItsOwnLanguage(): void
     {
         $context = Context::createDefaultContext();
-        $context->assign(['languageIdChain' => [Uuid::randomHex(), Defaults::LANGUAGE_SYSTEM]]);
+        $contentLanguageId = Uuid::randomHex();
+        $context->assign(['languageIdChain' => [$contentLanguageId, Defaults::LANGUAGE_SYSTEM]]);
 
         $order = $this->createOrder();
         $orderId = $order->getId();
@@ -137,6 +138,7 @@ class DeliveryNoteRendererTest extends TestCase
         $renderer->render([$orderId => new DocumentGenerateOperation($orderId)], $context, new DocumentRendererConfig());
 
         static::assertSame([$orderLanguageId, Defaults::LANGUAGE_SYSTEM], $languageIdChain);
+        static::assertSame([$contentLanguageId, Defaults::LANGUAGE_SYSTEM], $context->getLanguageIdChain());
     }
 
     public function testRenderFailsBeforeReservingANumberForADeliveryOfAnotherOrder(): void

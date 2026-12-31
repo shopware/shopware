@@ -72,9 +72,10 @@ final class DeliveryNoteRenderer extends AbstractDocumentRenderer
 
         $chunk = $this->getOrdersLanguageId(array_values($ids), $context->getVersionId(), $this->connection);
 
+        $sourceContext = $context;
         foreach ($chunk as $orderLanguage) {
             $criteria = OrderDocumentCriteriaFactory::create(\explode(',', (string) $orderLanguage['ids']), $rendererConfig->deepLinkCode, self::TYPE);
-            $context = $context->assign([
+            $context = (clone $sourceContext)->assign([
                 'languageIdChain' => $this->getOrderLanguageIdChain($orderLanguage),
             ]);
 
@@ -132,6 +133,7 @@ final class DeliveryNoteRenderer extends AbstractDocumentRenderer
 
                     if ($operation->isStatic()) {
                         $doc = new RenderedDocument($number, $config->buildName(), $operation->getFileType(), $config->jsonSerialize());
+                        $doc->setContext($context);
                         $result->addSuccess($orderId, $doc);
 
                         continue;

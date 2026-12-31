@@ -48,6 +48,36 @@ class ZugferdEmbeddedServiceTest extends TestCase
         static::assertInstanceOf(RenderedDocument::class, $result->getOrderSuccess('order1'));
     }
 
+    public function testEmbeddedInvoiceKeepsFlowSuppressionFromTheElectronicInvoice(): void
+    {
+        $context = Context::createDefaultContext();
+        $pdf = new RenderedDocument(content: $this->getPDFContent());
+        $pdf->setContext($context);
+        $baseDocument = new RendererResult();
+        $baseDocument->addSuccess('order1', $pdf);
+
+        $electronicContext = clone $context;
+        $electronicContext->addState(Context::SKIP_TRIGGER_FLOW);
+        $xml = new RenderedDocument(content: $this->getXMLContent());
+        $xml->setContext($electronicContext);
+        $electronicDocument = new RendererResult();
+        $electronicDocument->addSuccess('order1', $xml);
+
+        $result = $this->service->embed(
+            ['order1' => new DocumentGenerateOperation('order1')],
+            $context,
+            new DocumentRendererConfig(),
+            $baseDocument,
+            $this->createElectronicRendererMock($electronicDocument),
+            'version'
+        );
+
+        $documentContext = $result->getOrderSuccess('order1')?->getContext();
+        static::assertNotNull($documentContext);
+        static::assertTrue($documentContext->hasState(Context::SKIP_TRIGGER_FLOW));
+        static::assertFalse($context->hasState(Context::SKIP_TRIGGER_FLOW));
+    }
+
     public function testEmbedFailsWhenBaseDocumentIsEmpty(): void
     {
         $baseDocument = new RendererResult();

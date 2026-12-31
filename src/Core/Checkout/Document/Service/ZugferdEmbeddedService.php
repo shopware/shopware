@@ -84,6 +84,14 @@ final class ZugferdEmbeddedService
                 $pdfDocument->setName('embedded_' . $pdfDocument->getName());
                 $pdfDocument->setContent($combined);
 
+                // The PDF carries the completion event, even when the XML renderer suppressed the flow.
+                $pdfContext = $pdfDocument->getContext() ?? $context;
+                if ($electronicDoc->getContext()?->hasState(Context::SKIP_TRIGGER_FLOW) && !$pdfContext->hasState(Context::SKIP_TRIGGER_FLOW)) {
+                    $pdfContext = clone $pdfContext;
+                    $pdfContext->addState(Context::SKIP_TRIGGER_FLOW);
+                    $pdfDocument->setContext($pdfContext);
+                }
+
                 $renderResult->addSuccess($orderId, $pdfDocument);
             } catch (\Throwable $exception) {
                 $renderResult->addError($orderId, DocumentException::electronicInvoiceViolation(

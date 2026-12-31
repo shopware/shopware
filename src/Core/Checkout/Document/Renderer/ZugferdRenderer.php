@@ -75,11 +75,12 @@ class ZugferdRenderer extends AbstractDocumentRenderer
         }
 
         $chunk = $this->getOrdersLanguageId(array_values($ids), $context->getVersionId(), $this->connection);
+        $sourceContext = $context;
         foreach ($chunk as $orderLanguage) {
             $criteria = OrderDocumentCriteriaFactory::create(\explode(',', (string) $orderLanguage['ids']), $rendererConfig->deepLinkCode);
             $criteria->addAssociation('lineItems.product.manufacturer');
 
-            $context->assign([
+            $context = (clone $sourceContext)->assign([
                 'languageIdChain' => $this->getOrderLanguageIdChain($orderLanguage),
             ]);
 
@@ -132,17 +133,16 @@ class ZugferdRenderer extends AbstractDocumentRenderer
                 ZugferdInvoiceType::INVOICE,
             );
 
-            $renderResult->addSuccess(
-                $order->getId(),
-                new RenderedDocument(
-                    $number,
-                    $config->buildName(),
-                    self::FILE_EXTENSION,
-                    $config->jsonSerialize(),
-                    self::FILE_CONTENT_TYPE,
-                    $content
-                )
+            $document = new RenderedDocument(
+                $number,
+                $config->buildName(),
+                self::FILE_EXTENSION,
+                $config->jsonSerialize(),
+                self::FILE_CONTENT_TYPE,
+                $content
             );
+            $document->setContext($context);
+            $renderResult->addSuccess($order->getId(), $document);
         } catch (DocumentException $e) {
             $renderResult->addError($order->getId(), $e);
         }

@@ -218,6 +218,7 @@ class DocumentGenerator
                     'orderId' => $operation->getOrderId(),
                     'orderVersionId' => $orderVersionId,
                     'documentNumber' => $document->getNumber(),
+                    'skipFlow' => $document->getContext()?->hasState(Context::SKIP_TRIGGER_FLOW) ?? false,
                 ];
 
                 $result->addSuccess(new DocumentIdStruct($id, $deepLinkCode, $mediaId, $mediaIdForHtmlA11y));
@@ -228,6 +229,7 @@ class DocumentGenerator
 
         $this->writeRecords($records, $context);
 
+        $languageChains = $this->loadLanguageChains(array_column($generatedDocuments, 'id'));
         foreach ($generatedDocuments as $generatedDocument) {
             $this->eventDispatcher->dispatch(new DocumentGeneratedEvent(
                 $generatedDocument['id'],
@@ -235,7 +237,7 @@ class DocumentGenerator
                 $generatedDocument['orderVersionId'],
                 $documentType,
                 $generatedDocument['documentNumber'],
-                $context,
+                $this->createEventContext($context, $languageChains[$generatedDocument['id']] ?? null, $generatedDocument['skipFlow']),
             ));
         }
 
@@ -294,7 +296,7 @@ class DocumentGenerator
             $document->getOrderVersionId(),
             $document->getTypeName() ?? '',
             $document->getDocumentNumber() ?? '',
-            $context,
+            $this->createEventContext($context, $this->loadLanguageChains([$documentId])[$documentId] ?? null),
         ));
 
         return new DocumentIdStruct($documentId, $document->getDeepLinkCode(), $mediaId);
@@ -310,6 +312,55 @@ class DocumentGenerator
         }
 
         $this->documentRepository->upsert($records, $context);
+    }
+
+    /**
+     * @param list<string> $documentIds
+     *
+     * @return array<string, list<string>>
+     */
+    private function loadLanguageChains(array $documentIds): array
+    {
+        if ($documentIds === []) {
+            return [];
+        }
+
+        // A cancellation can reference an older order version with a different language.
+        $languages = $this->connection->fetchAllAssociative('
+            SELECT LOWER(HEX(document.id)) AS document_id,
+                   LOWER(HEX(o.language_id)) AS language_id,
+                   LOWER(HEX(language.parent_id)) AS parent_id
+            FROM document
+            INNER JOIN `order` o ON o.id = document.order_id AND o.version_id = document.order_version_id
+            LEFT JOIN language ON language.id = o.language_id
+            WHERE document.id IN (:ids)
+        ', ['ids' => Uuid::fromHexToBytesList($documentIds)], ['ids' => ArrayParameterType::BINARY]);
+
+        $chains = [];
+        foreach ($languages as $language) {
+            $chains[$language['document_id']] = array_values(array_unique(array_filter([
+                $language['language_id'],
+                $language['parent_id'],
+                Defaults::LANGUAGE_SYSTEM,
+            ], \is_string(...))));
+        }
+
+        return $chains;
+    }
+
+    /**
+     * @param list<string>|null $languageChain
+     */
+    private function createEventContext(Context $context, ?array $languageChain, bool $skipFlow = false): Context
+    {
+        $eventContext = clone $context;
+        if ($skipFlow) {
+            $eventContext->addState(Context::SKIP_TRIGGER_FLOW);
+        }
+
+        return $eventContext->assign([
+            'languageIdChain' => $languageChain ?? $context->getLanguageIdChain(),
+        ]);
     }
 
     private function getDocumentTypeByName(string $documentType): ?string

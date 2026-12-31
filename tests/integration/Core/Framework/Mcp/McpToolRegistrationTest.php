@@ -10,6 +10,7 @@ use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Mcp\McpToolsetRegistry;
+use Shopware\Core\Framework\Mcp\Tool\FeedbackTool;
 use Shopware\Core\Framework\Mcp\Tool\ToolSearchTool;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
 use Shopware\Core\System\SalesChannel\Mcp\Tool\StoreApiToolSearchTool;
@@ -56,6 +57,7 @@ class McpToolRegistrationTest extends TestCase
         yield 'shopware-entity-search' => ['shopware-entity-search'];
         yield 'shopware-entity-sync' => ['shopware-entity-sync'];
         yield 'shopware-entity-upsert' => ['shopware-entity-upsert'];
+        yield 'shopware-mcp-feedback' => [McpToolsetRegistry::FEEDBACK_TOOL];
         yield 'shopware-state-transition' => ['shopware-state-transition'];
     }
 
@@ -74,6 +76,7 @@ class McpToolRegistrationTest extends TestCase
 
     public static function handlerBindings(): \Generator
     {
+        yield 'admin feedback' => [self::ADMIN, McpToolsetRegistry::FEEDBACK_TOOL, FeedbackTool::class];
         yield 'admin tool search' => [self::ADMIN, ToolSearchTool::NAME, ToolSearchTool::class];
         yield 'store-api tool search' => [self::STORE_API, StoreApiToolSearchTool::NAME, StoreApiToolSearchTool::class];
         yield 'store-api toolset enable' => [self::STORE_API, McpToolsetRegistry::ENABLE_TOOLSET_TOOL, StoreApiToolsetEnableTool::class];
@@ -113,6 +116,19 @@ class McpToolRegistrationTest extends TestCase
         }
 
         static::assertGreaterThan(0, $checked);
+    }
+
+    /**
+     * The link carries the report, so the agent has to tell the user where it goes and that opening it already sends it.
+     */
+    public function testTheFeedbackToolNamesTheExternalDestinationAndWhenTheReportIsTransferred(): void
+    {
+        $description = $this->registry(self::ADMIN)->getTool('shopware-mcp-feedback')->tool->description;
+        static::assertIsString($description);
+
+        static::assertStringContainsString('Google Form', $description);
+        static::assertStringContainsString('Google receives it as soon as the link is opened, before the form is submitted', $description);
+        static::assertStringContainsString('Never open the link yourself', $description);
     }
 
     /**

@@ -42,7 +42,12 @@ use Shopware\Core\System\SalesChannel\Context\SalesChannelContextFactory;
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextService;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Shopware\Core\System\SalesChannel\SalesChannelEntity;
+use Shopware\Core\System\Tax\Aggregate\TaxRule\TaxRuleCollection;
+use Shopware\Core\System\Tax\Aggregate\TaxRule\TaxRuleEntity;
+use Shopware\Core\System\Tax\Aggregate\TaxRuleType\TaxRuleTypeEntity;
 use Shopware\Core\System\Tax\TaxCollection;
+use Shopware\Core\System\Tax\TaxEntity;
+use Shopware\Core\System\Tax\TaxRuleType\TaxRuleTypeFilterInterface;
 use Shopware\Core\Test\Generator;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
@@ -814,6 +819,107 @@ class SalesChannelContextFactoryTest extends TestCase
         static::assertSame($ruleCustomer->getActiveShippingAddress(), $ruleCustomer->getActiveBillingAddress());
     }
 
+    public function testGetTaxRulesClonesOnlyMatchingRuleAndPreservesBaseContext(): void
+    {
+        $salesChannel = new SalesChannelEntity();
+        $salesChannel->setId(Uuid::randomHex());
+
+        $country = new CountryEntity();
+        $country->setId(Uuid::randomHex());
+
+        $currency = new CurrencyEntity();
+        $currency->setId(Uuid::randomHex());
+        $currency->setFactor(1);
+
+        $ruleType = new TaxRuleTypeEntity();
+        $ruleType->setId(Uuid::randomHex());
+        $ruleType->setPosition(1);
+
+        $clonedRuleIds = [];
+        $onClone = static function (string $id) use (&$clonedRuleIds): void {
+            $clonedRuleIds[] = $id;
+        };
+
+        $matchingRule = new CloneCountingTaxRuleEntity($onClone);
+        $matchingRule->setId(Uuid::randomHex());
+        $matchingRule->setCountryId($country->getId());
+        $matchingRule->setType($ruleType);
+
+        $discardedRule = new CloneCountingTaxRuleEntity($onClone);
+        $discardedRule->setId(Uuid::randomHex());
+        $discardedRule->setCountryId(Uuid::randomHex());
+        $discardedRule->setType($ruleType);
+
+        $originalRules = new TaxRuleCollection([$matchingRule, $discardedRule]);
+
+        $taxWithRules = new TaxEntity();
+        $taxWithRules->setId(Uuid::randomHex());
+        $taxWithRules->setTaxRate(19.0);
+        $taxWithRules->setRules($originalRules);
+
+        $taxWithoutRules = new TaxEntity();
+        $taxWithoutRules->setId(Uuid::randomHex());
+        $taxWithoutRules->setTaxRate(7.0);
+
+        $baseContext = new BaseSalesChannelContext(
+            Context::createDefaultContext(new SalesChannelApiSource($salesChannel->getId())),
+            $salesChannel,
+            $currency,
+            new CustomerGroupEntity(),
+            new TaxCollection([$taxWithRules, $taxWithoutRules]),
+            new PaymentMethodEntity(),
+            new ShippingMethodEntity(),
+            new ShippingLocation($country, null, null),
+            new CashRoundingConfig(2, 0.01, true),
+            new CashRoundingConfig(2, 0.01, true),
+            Generator::createLanguageInfo(),
+            MeasurementUnits::createDefaultUnits()
+        );
+
+        $baseSalesChannelContextFactory = static::createStub(AbstractBaseSalesChannelContextFactory::class);
+        $baseSalesChannelContextFactory->method('create')->willReturn($baseContext);
+
+        $filter = static::createStub(TaxRuleTypeFilterInterface::class);
+        $filter->method('match')->willReturnCallback(
+            static fn (TaxRuleEntity $rule, ?CustomerEntity $customer, ShippingLocation $location): bool => $rule->getCountryId() === $location->getCountry()->getId()
+        );
+
+        $factory = new SalesChannelContextFactory(
+            static::createStub(EntityRepository::class),
+            static::createStub(EntityRepository::class),
+            static::createStub(EntityRepository::class),
+            static::createStub(EntityRepository::class),
+            static::createStub(TaxDetector::class),
+            [$filter],
+            static::createStub(EventDispatcherInterface::class),
+            static::createStub(EntityRepository::class),
+            $baseSalesChannelContextFactory,
+            $this->intraCommunityTaxResolver,
+            static::createStub(EntityRepository::class),
+        );
+
+        $generatedContext = $factory->create(Uuid::randomHex(), $salesChannel->getId());
+
+        $generatedTax = $generatedContext->getTaxRules()->get($taxWithRules->getId());
+        static::assertInstanceOf(TaxEntity::class, $generatedTax);
+        static::assertNotSame($taxWithRules, $generatedTax);
+        $generatedRules = $generatedTax->getRules();
+        static::assertInstanceOf(TaxRuleCollection::class, $generatedRules);
+        static::assertCount(1, $generatedRules);
+        static::assertSame($matchingRule->getId(), $generatedRules->first()?->getId());
+        static::assertNotSame($matchingRule, $generatedRules->first());
+
+        static::assertSame($originalRules, $taxWithRules->getRules());
+        static::assertCount(2, $taxWithRules->getRules());
+
+        static::assertSame([$matchingRule->getId()], $clonedRuleIds);
+
+        $generatedTaxWithoutRules = $generatedContext->getTaxRules()->get($taxWithoutRules->getId());
+        static::assertInstanceOf(TaxEntity::class, $generatedTaxWithoutRules);
+        static::assertNotSame($taxWithoutRules, $generatedTaxWithoutRules);
+        static::assertNull($generatedTaxWithoutRules->getRules());
+    }
+
     private function createCountry(): CountryEntity
     {
         $country = new CountryEntity();
@@ -912,5 +1018,24 @@ class SalesChannelContextFactoryTest extends TestCase
         }
 
         return $factory->create($token ?? Uuid::randomHex(), $salesChannel->getId(), $options);
+    }
+}
+
+/**
+ * @internal
+ */
+class CloneCountingTaxRuleEntity extends TaxRuleEntity
+{
+    /**
+     * @param \Closure(string): void $onClone
+     */
+    public function __construct(private readonly \Closure $onClone)
+    {
+    }
+
+    public function __clone()
+    {
+        ($this->onClone)($this->getId());
+        parent::__clone();
     }
 }

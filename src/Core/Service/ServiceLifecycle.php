@@ -65,19 +65,30 @@ class ServiceLifecycle
      */
     public function install(ServiceEntry $entry, Context $context): bool
     {
+        $appInfo = $this->fetchInstallableAppInfo($entry);
+
+        if ($appInfo === null) {
+            return false;
+        }
+
+        return $this->performInstall($entry, $appInfo, $context);
+    }
+
+    public function fetchInstallableAppInfo(ServiceEntry $entry): ?AppInfo
+    {
         try {
             $appInfo = $this->serviceClientFactory->newFor($entry)->latestAppInfo();
         } catch (ServiceException $e) {
             // noop - errors will be recorded in the service
 
-            return false;
+            return null;
         }
 
         if (!$this->requirementsValidator->isSatisfied($appInfo->requirements, Gate::INSTALLATION)) {
-            return false;
+            return null;
         }
 
-        return $this->performInstall($entry, $appInfo, $context);
+        return $appInfo;
     }
 
     /**

@@ -1,0 +1,78 @@
+{
+  "openapi": "3.2.0",
+  "info": {
+    "title": "Shopware Services API",
+    "version": "v1"
+  },
+  "paths": {
+    "/services/available": {
+      "get": {
+        "tags": [
+          "App System"
+        ],
+        "summary": "List the Shopware Services that can be installed in this shop",
+        "description": "Returns the active services of the service registry that are installed or have a version for this shop whose installation requirements are met. Requires the `system.plugin_maintain` permission.",
+        "operationId": "getAvailableServices",
+        "responses": {
+          "200": {
+            "description": "The services that can be installed in this shop.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "name"
+                    ],
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "description": "Technical name of the service, matches the `name` of installed services."
+                      }
+                    }
+                  }
+                },
+                "example": [
+                  {
+                    "name": "SwagCopilot"
+                  }
+                ]
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "502": {
+            "description": "The service registry could not be reached."
+          }
+        }
+      }
+    },
+    "/services/reconcile": {
+      "post": {
+        "tags": [
+          "App System"
+        ],
+        "summary": "Queue a reconcile of the Shopware Services",
+        "description": "Queues a reconcile of the Shopware Services in the background: installs missing services, updates installed ones and uninstalls retired ones. Requires the `system.plugin_maintain` permission.",
+        "operationId": "reconcileServices",
+        "responses": {
+          "204": {
+            "description": "The reconcile was queued."
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          }
+        }
+      }
+    }
+  }
+}

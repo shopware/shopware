@@ -28,6 +28,7 @@ class ServiceClientFactoryTest extends TestCase
             ->method('withOptions')
             ->with([
                 'base_uri' => 'https://mycoolservice.com',
+                'max_duration' => 5,
             ])
             ->willReturn($scopedClient);
 
@@ -49,6 +50,7 @@ class ServiceClientFactoryTest extends TestCase
             ->method('withOptions')
             ->with([
                 'base_uri' => 'https://mycoolservice.com',
+                'max_duration' => 5,
             ])
             ->willReturn($scopedClient);
         $serviceClientRegistry = static::createMock(ServiceRegistryClient::class);

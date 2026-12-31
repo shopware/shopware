@@ -25,6 +25,7 @@ class ServiceClientFactory
         return new ServiceClient(
             $this->client->withOptions([
                 'base_uri' => $entry->host,
+                'max_duration' => 5,
             ]),
             $this->shopwareVersion,
             $entry,

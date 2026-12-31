@@ -33,6 +33,13 @@ export type ServiceDescription = {
     state_change_permitted: boolean;
 };
 
+/**
+ * @private
+ */
+export type AvailableService = {
+    name: string;
+};
+
 type ServiceConfigurationConfigValues = {
     'core.services.disabled'?: boolean;
     'core.services.permissionsConsent'?: string;
@@ -90,6 +97,16 @@ export default class ShopwareServicesService extends ApiService {
         };
     }
 
+    getAvailableServices(): Promise<AvailableService[]> {
+        return this.httpClient
+            .get('services/available', {
+                headers: this.getBasicHeaders(),
+            })
+            .then((response) => {
+                return response.data as AvailableService[];
+            });
+    }
+
     acceptRevision(revision: string): Promise<void> {
         return this.httpClient.post(
             `services/permissions/grant/${revision}`,
@@ -127,6 +144,16 @@ export default class ShopwareServicesService extends ApiService {
     disableAllServices(): Promise<void> {
         return this.httpClient.post(
             'services/disable',
+            {},
+            {
+                headers: this.getBasicHeaders(),
+            },
+        );
+    }
+
+    reconcileServices(): Promise<void> {
+        return this.httpClient.post(
+            'services/reconcile',
             {},
             {
                 headers: this.getBasicHeaders(),

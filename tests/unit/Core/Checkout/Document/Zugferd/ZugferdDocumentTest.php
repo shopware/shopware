@@ -85,20 +85,111 @@ class ZugferdDocumentTest extends TestCase
     }
 
     #[DoesNotPerformAssertions]
-    public function testWithNegativePriceDoesNotThrowWhenNegativePricesAreAllowed(): void
+    public function testWithNegativePriceDoesNotThrow(): void
     {
-        $zugferdDocument = new ZugferdDocument(ZugferdDocumentBuilder::createNew(ZugferdProfiles::PROFILE_XRECHNUNG_3));
-        $zugferdDocument->allowNegativeProductLineItems();
-
-        $zugferdDocument->withProductLineItem($this->createNegativePriceLineItem(), '');
-    }
-
-    public function testWithNegativePriceThrowsWhenNegativePricesAreDisallowed(): void
-    {
-        static::expectExceptionObject(DocumentException::generationError('Price can\'t be negative'));
-
         (new ZugferdDocument(ZugferdDocumentBuilder::createNew(ZugferdProfiles::PROFILE_XRECHNUNG_3)))
             ->withProductLineItem($this->createNegativePriceLineItem(), '');
+    }
+
+    public function testPaidAmountAboveNonNegativeOrderTotalThrows(): void
+    {
+        static::expectExceptionObject(DocumentException::generationError('Paid amount is greater than order total amount.'));
+
+        $order = new OrderEntity();
+        $order->setTaxStatus(CartPrice::TAX_STATE_NET);
+        $order->setAmountTotal(107.10);
+        $order->setAmountNet(90.0);
+
+        $document = new ZugferdDocument(ZugferdDocumentBuilder::createNew(ZugferdProfiles::PROFILE_XRECHNUNG_3));
+        $document->withPaidAmount(500.0);
+
+        $document->getContent($order, new AmountCalculator(new CashRounding(), new PercentageTaxRuleBuilder(), new TaxCalculator()));
+    }
+
+    public function testChargesKeepTheSignOfEachTaxRate(): void
+    {
+        $document = $this->createDocument();
+
+        $shippingCosts = new CalculatedPrice(8.0, 8.0, new CalculatedTaxCollection([
+            new CalculatedTax(1.9, 19.0, 10.0),
+            new CalculatedTax(-0.14, 7.0, -2.0),
+        ]), new TaxRuleCollection());
+        $delivery = new OrderDeliveryEntity();
+        $delivery->setId(Uuid::randomHex());
+        $delivery->setShippingCosts($shippingCosts);
+
+        $discount = new OrderLineItemEntity();
+        $discount->setLabel('Credit');
+        $discount->setTotalPrice(-20.0);
+        $discount->setPrice(new CalculatedPrice(-20.0, -20.0, new CalculatedTaxCollection([
+            new CalculatedTax(-4.75, 19.0, -25.0),
+            new CalculatedTax(0.35, 7.0, 5.0),
+        ]), new TaxRuleCollection()));
+
+        $document->withDelivery(new OrderDeliveryCollection([$delivery]));
+        $document->withDiscountItem($discount);
+
+        $amounts = [];
+        foreach ($this->getDom($document)->getElementsByTagName('SpecifiedTradeAllowanceCharge') as $allowanceCharge) {
+            $amounts[] = self::nodeValue($allowanceCharge, 'ActualAmount');
+        }
+
+        static::assertSame(['10.00', '-2.00', '25.00', '-5.00'], $amounts);
+        $summation = $this->getDom($document)->getElementsByTagName('SpecifiedTradeSettlementHeaderMonetarySummation')->item(0);
+        static::assertSame('8.00', self::nodeValue($summation, 'ChargeTotalAmount'));
+        static::assertSame('20.00', self::nodeValue($summation, 'AllowanceTotalAmount'));
+    }
+
+    #[DataProvider('negativeUnitPriceProvider')]
+    public function testWithProductLineItemNormalizesNegativeUnitPriceIntoQuantity(
+        float $totalPrice,
+        int $quantity,
+        string $expectedChargeAmount,
+        string $expectedQuantity,
+        string $expectedLineTotal,
+    ): void {
+        $lineItem = new OrderLineItemEntity();
+        $lineItem->setLabel('Goodwill');
+        $lineItem->setUnitPrice($totalPrice / $quantity);
+        $lineItem->setTotalPrice($totalPrice);
+        $lineItem->setPosition(1);
+        $lineItem->setQuantity($quantity);
+        $lineItem->setPrice(new CalculatedPrice(
+            $totalPrice / $quantity,
+            $totalPrice,
+            new CalculatedTaxCollection(),
+            new TaxRuleCollection(),
+            $quantity
+        ));
+
+        $builder = ZugferdDocumentBuilder::createNew(ZugferdProfiles::PROFILE_XRECHNUNG_3);
+        (new ZugferdDocument($builder))
+            ->withProductLineItem($lineItem, '');
+
+        $xml = $builder->getContent();
+
+        static::assertStringContainsString("ChargeAmount>$expectedChargeAmount<", $xml);
+        static::assertStringContainsString("BilledQuantity unitCode=\"H87\">$expectedQuantity<", $xml);
+        static::assertStringContainsString("LineTotalAmount>$expectedLineTotal<", $xml);
+    }
+
+    public static function negativeUnitPriceProvider(): \Generator
+    {
+        yield 'negative total with positive quantity' => [
+            'totalPrice' => -10.0,
+            'quantity' => 2,
+            'expectedChargeAmount' => '5.0000',
+            'expectedQuantity' => '-2.00',
+            'expectedLineTotal' => '-10.00',
+        ];
+
+        yield 'positive total with negative quantity' => [
+            'totalPrice' => 10.0,
+            'quantity' => -2,
+            'expectedChargeAmount' => '5.0000',
+            'expectedQuantity' => '2.00',
+            'expectedLineTotal' => '10.00',
+        ];
     }
 
     /**
@@ -247,10 +338,6 @@ class ZugferdDocumentTest extends TestCase
         $calculator = new AmountCalculator(new CashRounding(), new PercentageTaxRuleBuilder(), new TaxCalculator());
         $document = $this->createDocument(isGross: true);
 
-        if (array_sum($lineItemGross) < 0.0) {
-            $document->allowNegativeProductLineItems();
-        }
-
         $prices = new PriceCollection();
         foreach ([...$lineItemGross, ...$unmappedGross] as $index => $gross) {
             $lineItem = $this->createOrderLineItem($gross, 7.0, true, $index + 1);
@@ -344,6 +431,77 @@ class ZugferdDocumentTest extends TestCase
     }
 
     /**
+     * @param array{string, string, string, string, string, string, string} $expectedSummation
+     */
+    #[DataProvider('negativeLineTotalProvider')]
+    public function testNegativeLineTotalKeepsItsSignOnANonNegativeOrder(string $calculationType, float $shippingGross, array $expectedSummation): void
+    {
+        $itemRounding = new CashRoundingConfig(2, .01, true);
+        $calculator = new AmountCalculator(new CashRounding(), new PercentageTaxRuleBuilder(), new TaxCalculator());
+        $document = $this->createDocument(isGross: true);
+
+        $prices = new PriceCollection();
+        foreach ([11.90, -17.85] as $index => $gross) {
+            $lineItem = $this->createOrderLineItem($gross, 19.0, true, $index + 1);
+            $document->withProductLineItem($lineItem, '');
+            $price = $lineItem->getPrice();
+            static::assertNotNull($price);
+            $prices->add($price);
+        }
+
+        $delivery = $this->createOrderDeliveryItem($shippingGross, 19.0, true);
+        $document->withDelivery(new OrderDeliveryCollection([$delivery]));
+        $prices->add($delivery->getShippingCosts());
+
+        $taxes = $calculator->calculateTaxes($prices, $calculationType, CartPrice::TAX_STATE_GROSS, $itemRounding);
+        $total = round($prices->getTotalPriceAmount(), 2);
+        $net = round($total - $taxes->getAmount(), 2);
+        $document->withTaxes(new CartPrice($net, $total, $total, $taxes, new TaxRuleCollection(), CartPrice::TAX_STATE_GROSS));
+
+        $order = new OrderEntity();
+        $order->setTaxCalculationType($calculationType);
+        $order->setTaxStatus(CartPrice::TAX_STATE_GROSS);
+        $order->setItemRounding($itemRounding);
+        $order->setTotalRounding($itemRounding);
+        $order->setAmountTotal($total);
+        $order->setAmountNet($net);
+
+        $dom = $document->getDomContent($order, $calculator);
+        $summation = $dom->getElementsByTagName('SpecifiedTradeSettlementHeaderMonetarySummation')->item(0);
+
+        static::assertSame($expectedSummation, [
+            self::nodeValue($summation, 'LineTotalAmount'),
+            self::nodeValue($summation, 'ChargeTotalAmount'),
+            self::nodeValue($summation, 'AllowanceTotalAmount'),
+            self::nodeValue($summation, 'TaxBasisTotalAmount'),
+            self::nodeValue($summation, 'TaxTotalAmount'),
+            self::nodeValue($summation, 'RoundingAmount'),
+            self::nodeValue($summation, 'GrandTotalAmount'),
+        ]);
+    }
+
+    public static function negativeLineTotalProvider(): \Generator
+    {
+        yield 'horizontal calculation with a positive total' => [
+            SalesChannelDefinition::CALCULATION_TYPE_HORIZONTAL,
+            23.80,
+            ['-5.00', '20.00', '0.00', '15.00', '2.85', '0.00', '17.85'],
+        ];
+
+        yield 'vertical calculation with a positive total' => [
+            SalesChannelDefinition::CALCULATION_TYPE_VERTICAL,
+            23.80,
+            ['-5.00', '20.00', '0.00', '15.00', '2.85', '0.00', '17.85'],
+        ];
+
+        yield 'shipping costs that offset the lines to a total of zero' => [
+            SalesChannelDefinition::CALCULATION_TYPE_HORIZONTAL,
+            5.95,
+            ['-5.00', '5.00', '0.00', '0.00', '0.00', '0.00', '0.00'],
+        ];
+    }
+
+    /**
      * @param list<string> $expected
      */
     #[TestWith([11.03, 11.05, ['9.27', '1.76', '11.03', '0.02', '11.05']])]
@@ -360,7 +518,6 @@ class ZugferdDocumentTest extends TestCase
         $itemRounding = new CashRoundingConfig($itemDecimals, .01, true);
         $calculator = new AmountCalculator(new CashRounding(), new PercentageTaxRuleBuilder(), new TaxCalculator());
         $document = $this->createDocument(isGross: true);
-        $document->allowNegativeProductLineItems();
 
         $document->withPaidAmount($paid);
 
@@ -506,6 +663,32 @@ class ZugferdDocumentTest extends TestCase
         static::assertSame('10.00', $allowanceCharge->getElementsByTagName('ActualAmount')->item(0)?->nodeValue);
         static::assertSame('DL', $allowanceCharge->getElementsByTagName('ReasonCode')->item(0)?->nodeValue);
         static::assertSame('Delivery', $allowanceCharge->getElementsByTagName('Reason')->item(0)?->nodeValue);
+    }
+
+    /**
+     * @param list<string> $expectedAmounts
+     */
+    #[TestWith([-4.99, ['4.19', '-4.19'], '0.00'])]
+    #[TestWith([-2.0, ['4.19', '-1.68'], '2.51'])]
+    public function testShippingDiscountOnAnInvoiceIsWrittenAsNegativeDeliveryCharge(float $discount, array $expectedAmounts, string $expectedChargeTotal): void
+    {
+        $document = $this->createDocument(isGross: true);
+        $document->withDelivery(new OrderDeliveryCollection([
+            $this->createOrderDeliveryItem(4.99, 19.0, true),
+            $this->createOrderDeliveryItem($discount, 19.0, true),
+        ]));
+
+        $dom = $this->getDom($document);
+
+        $amounts = [];
+        foreach ($dom->getElementsByTagName('SpecifiedTradeAllowanceCharge') as $allowanceCharge) {
+            static::assertSame('true', self::nodeValue($allowanceCharge, 'Indicator'));
+            $amounts[] = self::nodeValue($allowanceCharge, 'ActualAmount');
+        }
+
+        static::assertSame($expectedAmounts, $amounts);
+        $summation = $dom->getElementsByTagName('SpecifiedTradeSettlementHeaderMonetarySummation')->item(0);
+        static::assertSame($expectedChargeTotal, self::nodeValue($summation, 'ChargeTotalAmount'));
     }
 
     public function testWithDeliveryAddsChargeNodeForPositiveCorrectionShippingCosts(): void

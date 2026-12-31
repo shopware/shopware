@@ -72,7 +72,7 @@ class ZugferdRendererTest extends TestCase
 
     public function testDocumentSnapshot(): void
     {
-        $cart = $this->generateDemoCartWithTaxes([7]);
+        $cart = $this->addNegativeCustomItem($this->generateDemoCartWithTaxes([19]));
         $orderId = $this->persistCart($cart);
 
         $config = [

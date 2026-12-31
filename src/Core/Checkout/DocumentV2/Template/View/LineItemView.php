@@ -155,6 +155,14 @@ final readonly class LineItemView
 
         $tax = $price->getCalculatedTaxes()->first();
         $totalNet = NetAmount::fromTax($tax, $price, $isGross);
+        $netUnitPrice = $totalNet / $quantity;
+
+        // BR-27: the net unit price (BT-146) must not be negative, so the quantity carries the sign
+        if ($netUnitPrice < 0) {
+            $netUnitPrice = abs($netUnitPrice);
+            $quantity = -$quantity;
+        }
+
         $taxRate = $tax?->getTaxRate() ?? 0.0;
         $product = $lineItem->getProduct();
 
@@ -166,7 +174,7 @@ final readonly class LineItemView
             quantity: $quantity,
             basisQuantity: self::PRICE_BASIS_QUANTITY,
             unitCode: self::getUnitCode($lineItem),
-            netUnitPrice: $totalNet / $quantity,
+            netUnitPrice: $netUnitPrice,
             lineTotal: $totalNet,
             taxCategory: TaxExemptionView::getTaxCategory($taxExemption, $taxRate),
             taxRate: $taxRate,

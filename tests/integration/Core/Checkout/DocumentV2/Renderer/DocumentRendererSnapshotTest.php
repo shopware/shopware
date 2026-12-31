@@ -122,8 +122,23 @@ class DocumentRendererSnapshotTest extends TestCase
         $dataProvider = static::getContainer()->get($dataProviderClass);
         static::assertInstanceOf(AbstractDocumentDataProvider::class, $dataProvider);
 
-        $cart = $this->generateDemoCartWithTaxes([19, 7]);
+        if ($documentType === DocumentType::INVOICE) {
+            $this->salesChannelContext = static::getContainer()->get(SalesChannelContextFactory::class)->create(
+                Uuid::randomHex(),
+                TestDefaults::SALES_CHANNEL,
+                [
+                    SalesChannelContextService::CUSTOMER_ID => $this->salesChannelContext->getCustomerId(),
+                    SalesChannelContextService::SHIPPING_METHOD_ID => $this->createShippingMethod(),
+                ],
+            );
+        }
+
+        // The invoice gets its 7% rate only from the negative custom item, so that tax row is negative
+        $cart = $this->generateDemoCartWithTaxes($documentType === DocumentType::INVOICE ? [19] : [19, 7]);
         $cart = $this->applyTenPercentPromotion($cart);
+        if ($documentType === DocumentType::INVOICE) {
+            $cart = $this->addNegativeCustomItem($cart);
+        }
         $orderId = $this->persistCart($cart);
         $this->enrichOrderForRendering($orderId);
 

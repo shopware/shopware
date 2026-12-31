@@ -287,6 +287,26 @@ class LineItemViewTest extends TestCase
         static::assertGreaterThan(0, $views[0]->netUnitPrice);
     }
 
+    public function testListFromOrderMovesTheSignOfANegativeCustomLineItemToTheQuantity(): void
+    {
+        $goodwill = $this->createLineItemOfType(LineItem::CUSTOM_LINE_ITEM_TYPE, 'Goodwill');
+        $goodwill->setPrice(new CalculatedPrice(
+            -15.0,
+            -15.0,
+            new CalculatedTaxCollection([new CalculatedTax(-2.39, 19.0, -15.0)]),
+            new TaxRuleCollection(),
+        ));
+
+        $order = $this->createOrder(CartPrice::TAX_STATE_GROSS, [$goodwill]);
+
+        $views = LineItemView::listFromOrder($order);
+
+        static::assertCount(1, $views);
+        static::assertSame(-1.0, $views[0]->quantity);
+        static::assertEqualsWithDelta(12.61, $views[0]->netUnitPrice, 0.0001);
+        static::assertEqualsWithDelta(-12.61, $views[0]->lineTotal, 0.0001);
+    }
+
     public function testListFromCreditItemsEmitsOneViewPerTaxRowForAMultiRateCredit(): void
     {
         $credit = $this->createCreditLineItem('Refund', new CalculatedPrice(

@@ -33,7 +33,8 @@ The owner of a webhook is a user or an integration:
 
 The owner fields cannot be written or read through the API, so the owner cannot be spoofed.
 
-The loader skips any app-less row without an owner, which can only come from a direct database write. A user or integration that still owns app-less webhooks cannot be deleted: the DAL rejects it with `FRAMEWORK__DELETE_RESTRICTED`, so its webhooks have to be deleted first and are never lost unnoticed. The owner columns still cascade on delete in the database, which only matters for direct database deletes.
+The loader skips any app-less row without an owner, which can only come from a direct database write. A user or integration that still owns app-less webhooks cannot be deleted: the DAL rejects it with `FRAMEWORK__DELETE_RESTRICTED`, so its webhooks have to be deleted first and are never lost unnoticed.
+The foreign keys of the owner columns use `ON DELETE RESTRICT`, so the database rejects direct deletes of such an owner too.
 
 ### Existing webhooks are assigned to a new admin integration
 

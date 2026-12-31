@@ -71,11 +71,18 @@ class MultiInsertQueryQueue
         }
 
         $queries = $this->prepareQueries();
-        RetryableTransaction::retryable($this->connection, function () use ($queries): void {
-            foreach ($queries as $query) {
+        if (\count($queries) === 1) {
+            $query = $queries[0];
+            RetryableQuery::retryable($this->connection, function () use ($query): void {
                 $this->connection->executeStatement($query['query'], $query['values'], $query['types']);
-            }
-        });
+            });
+        } else {
+            RetryableTransaction::retryable($this->connection, function () use ($queries): void {
+                foreach ($queries as $query) {
+                    $this->connection->executeStatement($query['query'], $query['values'], $query['types']);
+                }
+            });
+        }
         unset($queries);
 
         $this->inserts = [];

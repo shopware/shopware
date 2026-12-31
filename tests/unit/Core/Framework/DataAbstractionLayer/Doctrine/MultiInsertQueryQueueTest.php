@@ -3,6 +3,8 @@
 namespace Shopware\Tests\Unit\Core\Framework\DataAbstractionLayer\Doctrine;
 
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Driver\PDO\Exception as DriverException;
+use Doctrine\DBAL\Exception\DeadlockException;
 use Doctrine\DBAL\ParameterType;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -275,6 +277,66 @@ class MultiInsertQueryQueueTest extends TestCase
         static::assertCount(1, $executed);
     }
 
+    public function testSingleStatementSkipsTransaction(): void
+    {
+        $executed = [];
+        $transactions = 0;
+        $queue = new MultiInsertQueryQueue($this->createRecordingConnection($executed, $transactions));
+        $queue->addInsert('table1', ['id' => 1]);
+        $queue->addInsert('table1', ['id' => 2]);
+
+        $queue->execute();
+
+        static::assertCount(1, $executed);
+        static::assertSame(0, $transactions);
+    }
+
+    public function testMultipleStatementsUseTransaction(): void
+    {
+        $executed = [];
+        $transactions = 0;
+        $queue = new MultiInsertQueryQueue($this->createRecordingConnection($executed, $transactions), chunkSize: 1);
+        $queue->addInsert('table1', ['id' => 1]);
+        $queue->addInsert('table1', ['id' => 2]);
+
+        $queue->execute();
+
+        static::assertCount(2, $executed);
+        static::assertSame(1, $transactions);
+    }
+
+    public function testSingleStatementRetriesOnDeadlockWithoutTransaction(): void
+    {
+        $attempts = 0;
+        $transactions = 0;
+        $connection = static::createStub(Connection::class);
+        $connection->method('getTransactionNestingLevel')->willReturn(0);
+        $connection->method('transactional')->willReturnCallback(
+            static function (\Closure $callback) use ($connection, &$transactions): mixed {
+                ++$transactions;
+
+                return $callback($connection);
+            }
+        );
+        $connection->method('executeStatement')->willReturnCallback(
+            static function () use (&$attempts): int {
+                ++$attempts;
+                if ($attempts === 1) {
+                    throw new DeadlockException(new DriverException('Deadlock'), null);
+                }
+
+                return 1;
+            }
+        );
+
+        $queue = new MultiInsertQueryQueue($connection);
+        $queue->addInsert('table1', ['id' => 1]);
+        $queue->execute();
+
+        static::assertSame(2, $attempts);
+        static::assertSame(0, $transactions);
+    }
+
     public function testConstructorThrowsOnWrongBatchSize(): void
     {
         $connection = static::createStub(Connection::class);
@@ -287,11 +349,15 @@ class MultiInsertQueryQueueTest extends TestCase
      *
      * @param list<array{query: string, values: array<mixed>, types: array<mixed>}> $executed
      */
-    private function createRecordingConnection(array &$executed): Connection
+    private function createRecordingConnection(array &$executed, int &$transactions = 0): Connection
     {
         $connection = static::createStub(Connection::class);
         $connection->method('transactional')->willReturnCallback(
-            static fn (\Closure $callback): mixed => $callback($connection)
+            static function (\Closure $callback) use ($connection, &$transactions): mixed {
+                ++$transactions;
+
+                return $callback($connection);
+            }
         );
         $connection->method('executeStatement')->willReturnCallback(
             function (string $sql, array $params = [], array $types = []) use (&$executed): int {

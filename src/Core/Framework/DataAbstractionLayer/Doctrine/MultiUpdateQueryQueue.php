@@ -72,13 +72,42 @@ class MultiUpdateQueryQueue
             return;
         }
 
-        RetryableTransaction::retryable($this->connection, function () use ($conditions): void {
-            foreach ($this->prepareQueries($conditions) as $query) {
+        $singleBatch = $this->extractSingleBatch();
+        if ($singleBatch !== null) {
+            $query = $this->buildQuery($singleBatch, $conditions);
+            RetryableQuery::retryable($this->connection, function () use ($query): void {
                 $this->connection->executeStatement($query['query'], $query['values']);
-            }
-        });
+            });
+        } else {
+            RetryableTransaction::retryable($this->connection, function () use ($conditions): void {
+                foreach ($this->prepareQueries($conditions) as $query) {
+                    $this->connection->executeStatement($query['query'], $query['values']);
+                }
+            });
+        }
 
         $this->updates = [];
+    }
+
+    /**
+     * @return non-empty-list<UpdateRow>|null
+     */
+    private function extractSingleBatch(): ?array
+    {
+        if (\count($this->updates) !== 1) {
+            return null;
+        }
+
+        $rows = reset($this->updates);
+        if (\count($rows) > $this->chunkSize) {
+            return null;
+        }
+
+        $batches = $this->batches($rows);
+        $first = $batches->current();
+        $batches->next();
+
+        return $batches->valid() ? null : $first;
     }
 
     /**
@@ -88,58 +117,68 @@ class MultiUpdateQueryQueue
      */
     private function prepareQueries(array $conditions): iterable
     {
-        $table = EntityDefinitionQueryHelper::escape($this->table);
-        $key = EntityDefinitionQueryHelper::escape($this->keyColumn);
-
         foreach ($this->updates as $rows) {
             foreach ($this->batches($rows) as $chunk) {
-                $values = [];
-
-                $sets = [];
-                foreach (array_keys($chunk[0]['columns']) as $column) {
-                    $cases = [];
-                    foreach ($chunk as $row) {
-                        if ($row['columns'][$column] === null) {
-                            $cases[] = 'WHEN ? THEN NULL';
-                            $values[] = $row['key'];
-
-                            continue;
-                        }
-
-                        $cases[] = 'WHEN ? THEN ?';
-                        $values[] = $row['key'];
-                        $values[] = $row['columns'][$column];
-                    }
-
-                    $escapedColumn = EntityDefinitionQueryHelper::escape($column);
-                    // the ELSE fallback keeps rows untouched that match the WHERE clause but no CASE key
-                    $sets[] = $escapedColumn . ' = CASE ' . $key . ' ' . implode(' ', $cases) . ' ELSE ' . $escapedColumn . ' END';
-                }
-
-                $wheres = [$key . ' IN (' . implode(',', array_fill(0, \count($chunk), '?')) . ')'];
-                foreach ($chunk as $row) {
-                    $values[] = $row['key'];
-                }
-
-                foreach ($conditions as $column => $value) {
-                    $wheres[] = EntityDefinitionQueryHelper::escape($column) . ' = ?';
-                    $values[] = $value;
-                }
-
-                yield [
-                    'query' => \sprintf('UPDATE %s SET %s WHERE %s;', $table, implode(', ', $sets), implode(' AND ', $wheres)),
-                    'values' => $values,
-                ];
+                yield $this->buildQuery($chunk, $conditions);
             }
         }
     }
 
     /**
+     * @param non-empty-list<UpdateRow> $chunk
+     * @param array<string, string|int|float> $conditions
+     *
+     * @return array{query: string, values: list<string|int|float>}
+     */
+    private function buildQuery(array $chunk, array $conditions): array
+    {
+        $table = EntityDefinitionQueryHelper::escape($this->table);
+        $key = EntityDefinitionQueryHelper::escape($this->keyColumn);
+        $values = [];
+
+        $sets = [];
+        foreach (array_keys($chunk[0]['columns']) as $column) {
+            $cases = [];
+            foreach ($chunk as $row) {
+                if ($row['columns'][$column] === null) {
+                    $cases[] = 'WHEN ? THEN NULL';
+                    $values[] = $row['key'];
+
+                    continue;
+                }
+
+                $cases[] = 'WHEN ? THEN ?';
+                $values[] = $row['key'];
+                $values[] = $row['columns'][$column];
+            }
+
+            $escapedColumn = EntityDefinitionQueryHelper::escape($column);
+            // the ELSE fallback keeps rows untouched that match the WHERE clause but no CASE key
+            $sets[] = $escapedColumn . ' = CASE ' . $key . ' ' . implode(' ', $cases) . ' ELSE ' . $escapedColumn . ' END';
+        }
+
+        $wheres = [$key . ' IN (' . implode(',', array_fill(0, \count($chunk), '?')) . ')'];
+        foreach ($chunk as $row) {
+            $values[] = $row['key'];
+        }
+
+        foreach ($conditions as $column => $value) {
+            $wheres[] = EntityDefinitionQueryHelper::escape($column) . ' = ?';
+            $values[] = $value;
+        }
+
+        return [
+            'query' => \sprintf('UPDATE %s SET %s WHERE %s;', $table, implode(', ', $sets), implode(' AND ', $wheres)),
+            'values' => $values,
+        ];
+    }
+
+    /**
      * @param array<string, UpdateRow> $rows
      *
-     * @return iterable<non-empty-list<UpdateRow>>
+     * @return \Generator<int, non-empty-list<UpdateRow>>
      */
-    private function batches(array $rows): iterable
+    private function batches(array $rows): \Generator
     {
         $batch = [];
         $bytes = 0;

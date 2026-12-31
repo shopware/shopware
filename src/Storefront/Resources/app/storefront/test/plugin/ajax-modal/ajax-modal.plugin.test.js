@@ -133,7 +133,7 @@ describe('AjaxModalPlugin tests', () => {
                         <div class="modal-content">
                             <div class="modal-header only-close">
                                 <div class="modal-title js-pseudo-modal-template-title-element h5">Modal Title</div>
-                                <button type="button" class="btn-close close" data-bs-dismiss="modal" aria-label="Close"></button>
+                                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                             </div>
                             <div class="modal-body js-pseudo-modal-template-content-element">Modal Content</div>
                         </div>
@@ -288,7 +288,7 @@ describe('AjaxModalPlugin tests', () => {
                         <div class="modal-content">
                             <div class="modal-header only-close">
                                 <div class="modal-title js-pseudo-modal-template-title-element h5"></div>
-                                <button type="button" class="btn-close close" data-bs-dismiss="modal" aria-label="Close"></button>
+                                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                             </div>
                             <div class="modal-body js-pseudo-modal-template-content-element">
                             </div>

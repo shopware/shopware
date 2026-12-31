@@ -110,7 +110,7 @@
                                                                                 name="language"
                                                                                 {% if app.request.get('language') %}checked="checked"{% endif %}
                                                                                 {% if numberOfReviewsNotInCurrentLanguage is same as(0) and not app.request.get('language') %}disabled="disabled"{% endif %}>
-                                                                            <label class="custom-control-label form-label"
+                                                                            <label class="form-check-label form-label"
                                                                                 for="showForeignReviews">
                                                                                 <small>{{ 'detail.reviewLanguageFilterLabel'|trans|sw_sanitize }}</small>
                                                                             </label>
@@ -125,7 +125,7 @@
                                                         {% if productReviewCount > 0 %}
                                                             <div class="col-12 col-md-auto product-detail-review-sortby">
                                                                 {% block component_review_list_action_sortby_form %}
-                                                                    <form class="form-inline product-detail-review-sortby-form"
+                                                                    <form class="d-flex flex-wrap align-items-center product-detail-review-sortby-form"
                                                                         action="{{ path('frontend.product.reviews', { productId: reviews.productId, parentId: reviews.parentId }) }}"
                                                                         method="post"
                                                                         data-form-ajax-submit="true"
@@ -172,7 +172,7 @@
 
                                             {% block component_review_list_counter %}
                                                 <hr/>
-                                                <p class="text-right product-detail-review-counter">
+                                                <p class="text-end product-detail-review-counter">
                                                     {% if (productReviewCount > 1 and productReviewCount > reviewsPerListPage) %}
                                                         <small><strong>{{ currentListPage }}</strong> - <strong>{{ reviewsPerListPage }}</strong> {{ 'detail.reviewCountBefore'|trans|sw_sanitize }} <strong>{{ productReviewCount }}</strong> {{ 'detail.reviewCountAfter'|trans({'%count%': productReviewCount })|sw_sanitize }}</small>
                                                     {% elseif productReviewCount > 0 %}

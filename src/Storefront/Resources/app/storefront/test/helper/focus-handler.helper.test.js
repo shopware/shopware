@@ -268,7 +268,7 @@ describe('focus-handler.helper', () => {
         test('prefers an element marked with autofocus', () => {
             document.body.innerHTML = `
                 <div class="modal" tabindex="-1">
-                    <button class="close">Close</button>
+                    <button class="btn-close">Close</button>
                     <input class="field" type="text" autofocus>
                 </div>`;
 
@@ -290,7 +290,7 @@ describe('focus-handler.helper', () => {
         test('keeps the focus on an element that is already focused within the container', () => {
             document.body.innerHTML = `
                 <div class="modal" tabindex="-1">
-                    <button class="close">Close</button>
+                    <button class="btn-close">Close</button>
                     <a class="link" href="#">Link</a>
                 </div>`;
 
@@ -304,7 +304,7 @@ describe('focus-handler.helper', () => {
         test('moves the focus from the container itself to its first focusable element', () => {
             document.body.innerHTML = `
                 <div class="modal" tabindex="-1">
-                    <button class="close">Close</button>
+                    <button class="btn-close">Close</button>
                 </div>`;
 
             const modal = document.querySelector('.modal');
@@ -312,7 +312,7 @@ describe('focus-handler.helper', () => {
 
             focusHandler.setInitialFocus(modal);
 
-            expect(document.activeElement).toBe(document.querySelector('.close'));
+            expect(document.activeElement).toBe(document.querySelector('.btn-close'));
         });
 
         test('does nothing without a container', () => {

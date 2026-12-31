@@ -56,13 +56,21 @@ final readonly class HttpCacheVariantHeaders
             return $this->resolved[$request];
         }
 
-        $extension = new ResolveHttpCacheVariantHeadersExtension($request, self::HEADERS);
+        // listeners get a snapshot instead of the mutable request, so neither this nor another
+        // extension can change what the key generator reads from the request afterwards
+        $extension = new ResolveHttpCacheVariantHeadersExtension(
+            path: $request->getPathInfo(),
+            host: $request->getHost(),
+            requestHeaders: $request->headers->all(),
+            query: $request->query->all(),
+            headers: self::HEADERS,
+        );
 
         /** @var list<string> $headers */
         $headers = $this->extensions->publish(
             name: ResolveHttpCacheVariantHeadersExtension::NAME,
             extension: $extension,
-            function: static fn (Request $request, array $headers): array => $headers,
+            function: static fn (string $path, string $host, array $requestHeaders, array $query, array $headers): array => $headers,
         );
 
         // header names are case-insensitive, the built-in names are lowercase already

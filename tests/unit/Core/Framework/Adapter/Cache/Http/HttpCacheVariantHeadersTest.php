@@ -48,7 +48,7 @@ class HttpCacheVariantHeadersTest extends TestCase
             $eventDispatcher,
             ResolveHttpCacheVariantHeadersExtension::NAME . '.pre',
             static function (ResolveHttpCacheVariantHeadersExtension $extension): void {
-                if (str_starts_with($extension->request->getPathInfo(), '/store-api/')) {
+                if (str_starts_with($extension->path, '/store-api/')) {
                     $extension->headers[] = 'X-Acme-Store';
                 }
             }
@@ -63,8 +63,34 @@ class HttpCacheVariantHeadersTest extends TestCase
         static::assertSame(
             HttpCacheVariantHeaders::HEADERS,
             $headers->all(Request::create('/detail/some-product')),
-            'the listener sees the request and limits its header to the Store API'
+            'the listener sees the request path and limits its header to the Store API'
         );
+    }
+
+    public function testListenersSeeASnapshotOfTheRequest(): void
+    {
+        $eventDispatcher = new EventDispatcher();
+        $seen = null;
+        $this->addEventListener(
+            $eventDispatcher,
+            ResolveHttpCacheVariantHeadersExtension::NAME . '.pre',
+            static function (ResolveHttpCacheVariantHeadersExtension $extension) use (&$seen): void {
+                $seen = $extension;
+            }
+        );
+        $headers = new HttpCacheVariantHeaders(new ExtensionDispatcher($eventDispatcher));
+
+        $request = Request::create(
+            'https://shop.example/store-api/product?limit=5',
+            server: ['HTTP_X_ACME_STORE' => 'b2b'],
+        );
+        $headers->all($request);
+
+        static::assertInstanceOf(ResolveHttpCacheVariantHeadersExtension::class, $seen);
+        static::assertSame('/store-api/product', $seen->path);
+        static::assertSame('shop.example', $seen->host);
+        static::assertSame(['b2b'], $seen->requestHeaders['x-acme-store']);
+        static::assertSame(['limit' => '5'], $seen->query);
     }
 
     public function testResolvesOncePerRequest(): void
@@ -88,7 +114,7 @@ class HttpCacheVariantHeadersTest extends TestCase
             $eventDispatcher,
             ResolveHttpCacheVariantHeadersExtension::NAME . '.pre',
             static function (ResolveHttpCacheVariantHeadersExtension $extension): void {
-                if ($extension->request->attributes->has('_route')) {
+                if (isset($extension->requestHeaders['x-acme-store'])) {
                     $extension->headers[] = 'x-acme-store';
                 }
             }
@@ -97,11 +123,11 @@ class HttpCacheVariantHeadersTest extends TestCase
 
         $request = new Request();
         $atLookup = $headers->all($request);
-        $request->attributes->set('_route', 'store-api.product.detail');
+        $request->headers->set('x-acme-store', 'b2b');
         $atResponse = $headers->all($request);
 
         static::assertSame(HttpCacheVariantHeaders::HEADERS, $atLookup);
-        static::assertSame($atLookup, $atResponse, 'the response phase reuses the list resolved at lookup time, so a listener that reads routing attributes cannot split the key and Vary apart');
+        static::assertSame($atLookup, $atResponse, 'the response phase reuses the list resolved at lookup time, so a request mutated in between cannot split the key and Vary apart');
     }
 
     public function testListsEachHeaderOnce(): void

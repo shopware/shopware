@@ -143,7 +143,7 @@ public function addVariantHeader(ResolveHttpCacheVariantHeadersExtension $extens
 ```
 
 Every resolved name is added to the `Vary` response header and to the key of the built-in HTTP cache.
-The extension receives the request, so a listener can limit a header to a path or host.
+The extension exposes the path, host, headers and query of the request as read-only values, so a listener can limit a header to a path or host.
 It runs for every request before the request is handled, so it must not query the database.
 Every distinct header value creates another cache entry, so only add headers that change the response.
 

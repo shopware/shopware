@@ -1781,6 +1781,11 @@ Affected components:
 
 ## Storefront
 
+### Google Ads click ID is only kept for the browser session
+
+The Google Analytics plugin now keeps the `gclid` in the session storage instead of the local storage, and drops it when the visitor arrives through another campaign.
+Extensions that read `google-analytics-<salesChannelId>-gclid` from the local storage must read it from the session storage.
+
 ### Storefront sliders respect reduced motion
 
 Image and product sliders and image galleries skip slide animations and disable automatic rotation for shoppers who prefer reduced motion.

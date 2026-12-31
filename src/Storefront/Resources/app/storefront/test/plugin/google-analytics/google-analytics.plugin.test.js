@@ -48,6 +48,7 @@ describe('plugin/google-analytics/google-analytics.plugin', () => {
 
         document.head.innerHTML = '';
         window.localStorage.clear();
+        window.sessionStorage.clear();
         window.history.replaceState({}, '', '/');
 
         jest.clearAllMocks();
@@ -320,12 +321,12 @@ describe('plugin/google-analytics/google-analytics.plugin', () => {
 
     test('does not store gclid and clears stale gclid before consent is granted', () => {
         window.salesChannelId = 'sc-123';
-        window.localStorage.setItem('google-analytics-sc-123-gclid', 'stale-gclid');
+        window.sessionStorage.setItem('google-analytics-sc-123-gclid', 'stale-gclid');
         window.history.replaceState({}, '', '/?gclid=test-gclid-123');
 
         new GoogleAnalyticsPlugin(document);
 
-        expect(window.localStorage.getItem('google-analytics-sc-123-gclid')).toBeNull();
+        expect(window.sessionStorage.getItem('google-analytics-sc-123-gclid')).toBeNull();
         expect(window.gtagConfig.page_location).toBeUndefined();
     });
 
@@ -339,7 +340,7 @@ describe('plugin/google-analytics/google-analytics.plugin', () => {
             'google-analytics-enabled': true,
         });
 
-        expect(window.localStorage.getItem('google-analytics-sc-123-gclid')).toBe('test-gclid-123');
+        expect(window.sessionStorage.getItem('google-analytics-sc-123-gclid')).toBe('test-gclid-123');
         expect(window.gtagConfig.page_location).toBe('http://localhost/?gclid=test-gclid-123');
         expect(window.gtag).toHaveBeenCalledWith('config', window.gtagTrackingId, expect.objectContaining({
             page_location: 'http://localhost/?gclid=test-gclid-123',
@@ -356,7 +357,7 @@ describe('plugin/google-analytics/google-analytics.plugin', () => {
 
         new GoogleAnalyticsPlugin(document);
 
-        expect(window.localStorage.getItem('google-analytics-sc-123-gclid')).toBe('test-gclid-123');
+        expect(window.sessionStorage.getItem('google-analytics-sc-123-gclid')).toBe('test-gclid-123');
         expect(window.gtagConfig.page_location).toBe('http://localhost/?gclid=test-gclid-123');
 
         document.$emitter.publish(COOKIE_CONFIGURATION_UPDATE, {
@@ -364,7 +365,56 @@ describe('plugin/google-analytics/google-analytics.plugin', () => {
             'google-ads-enabled': false,
         });
 
-        expect(window.localStorage.getItem('google-analytics-sc-123-gclid')).toBeNull();
+        expect(window.sessionStorage.getItem('google-analytics-sc-123-gclid')).toBeNull();
         expect(window.gtagConfig.page_location).toBeUndefined();
+    });
+
+    describe('stored gclid', () => {
+        beforeEach(() => {
+            window.salesChannelId = 'sc-123';
+            window.useDefaultCookieConsent = false;
+        });
+
+        function visit(url) {
+            window.history.replaceState({}, '', url);
+            delete window.gtagConfig.page_location;
+            new GoogleAnalyticsPlugin(document);
+
+            return window.gtagConfig.page_location;
+        }
+
+        test('is added to the following pages of the same browser session', () => {
+            visit('/?gclid=ad-click');
+
+            expect(visit('/checkout')).toBe('http://localhost/checkout?gclid=ad-click');
+        });
+
+        test('is not kept for later browser sessions', () => {
+            visit('/?gclid=ad-click');
+            window.sessionStorage.clear();
+
+            expect(visit('/')).toBeUndefined();
+        });
+
+        test('from an older version is removed from the local storage', () => {
+            window.localStorage.setItem('google-analytics-sc-123-gclid', 'old-click');
+
+            expect(visit('/')).toBeUndefined();
+            expect(window.localStorage.getItem('google-analytics-sc-123-gclid')).toBeNull();
+        });
+
+        test.each(['utm_source=newsletter', 'gbraid=new-click', 'wbraid=new-click'])('is dropped when the visitor returns with %s', (query) => {
+            visit('/?gclid=ad-click');
+
+            expect(visit(`/?${query}`)).toBeUndefined();
+            expect(visit('/checkout')).toBeUndefined();
+        });
+
+        test('is replaced by the gclid of a new ad click', () => {
+            visit('/?gclid=ad-click');
+            visit('/?gclid=new-click&utm_source=google');
+
+            expect(visit('/checkout')).toBe('http://localhost/checkout?gclid=new-click');
+        });
     });
 });

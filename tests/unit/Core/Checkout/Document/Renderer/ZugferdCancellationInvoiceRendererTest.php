@@ -45,6 +45,8 @@ class ZugferdCancellationInvoiceRendererTest extends TestCase
      */
     private ?array $orderSearchLanguageIdChain = null;
 
+    private ?Criteria $orderSearchCriteria = null;
+
     public function testSupports(): void
     {
         static::assertSame(
@@ -122,6 +124,24 @@ class ZugferdCancellationInvoiceRendererTest extends TestCase
         $error = $result->getOrderError(self::ORDER_ID);
         static::assertInstanceOf(DocumentException::class, $error);
         static::assertSame(DocumentException::orderNotFound(self::ORDER_ID)->getMessage(), $error->getMessage());
+    }
+
+    public function testRenderLoadsTheProductDataOfTheLineItems(): void
+    {
+        $context = Context::createDefaultContext();
+
+        $renderer = $this->createRenderer($this->createOrderSearchResult($this->createOrder(), $context));
+
+        $renderer->render(
+            [self::ORDER_ID => new DocumentGenerateOperation(self::ORDER_ID, FileTypes::XML)],
+            $context,
+            new DocumentRendererConfig()
+        );
+
+        static::assertNotNull($this->orderSearchCriteria);
+        static::assertTrue(
+            $this->orderSearchCriteria->getAssociation('lineItems.product')->hasAssociation('manufacturer')
+        );
     }
 
     public function testRenderThrowsErrorWhenNoInvoiceExists(): void
@@ -205,6 +225,7 @@ class ZugferdCancellationInvoiceRendererTest extends TestCase
         if ($orderSearchResult !== null) {
             $orderRepository = static::createStub(EntityRepository::class);
             $orderRepository->method('search')->willReturnCallback(function (Criteria $criteria, Context $context) use ($orderSearchResult): EntitySearchResult {
+                $this->orderSearchCriteria = $criteria;
                 $this->orderSearchLanguageIdChain = $context->getLanguageIdChain();
 
                 return $orderSearchResult;

@@ -245,6 +245,7 @@ class ZugferdCancellationInvoiceRenderer extends AbstractDocumentRenderer
             $rendererConfig->deepLinkCode,
             self::TYPE
         );
+        $criteria->addAssociation('lineItems.product.manufacturer');
 
         $this->eventDispatcher->dispatch(new DocumentOrderCriteriaEvent(
             $criteria,

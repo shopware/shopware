@@ -412,6 +412,80 @@ class LineItemGroupBuilderTest extends TestCase
         static::assertEquals($result, $cachedResult);
     }
 
+    public function testItemIsOnlyPartOfOneGroup(): void
+    {
+        $cart = $this->buildCart(3);
+
+        $groups = [
+            LineItemGroupFixture::buildGroup(self::KEY_PACKAGER_COUNT, 3, self::KEY_SORTER_PRICE_DESC, new RuleCollection()),
+            LineItemGroupFixture::buildGroup(self::KEY_PACKAGER_COUNT, 1, self::KEY_SORTER_PRICE_ASC, new RuleCollection()),
+        ];
+
+        $result = $this->lineItemGroupBuilder->findGroupPackages($groups, $cart, $this->context);
+
+        static::assertSame(0, $result->getLowestCommonGroupCountDenominator($groups), 'The second group needs a fourth item');
+    }
+
+    public function testBuildsCompleteSetsWhenGroupsMatchTheSameItems(): void
+    {
+        $item = LineItemFixture::createProductItem(10, 10);
+        $item->setReferencedId($item->getId());
+        $item->setQuantity(9);
+        $item->setPriceDefinition(new QuantityPriceDefinition(10, new TaxRuleCollection([]), 9));
+
+        $cart = $this->buildCart(0);
+        $cart->addLineItems(new LineItemCollection([$item]));
+
+        $groups = [
+            LineItemGroupFixture::buildGroup(self::KEY_PACKAGER_COUNT, 3, self::KEY_SORTER_PRICE_DESC, new RuleCollection()),
+            LineItemGroupFixture::buildGroup(self::KEY_PACKAGER_COUNT, 1, self::KEY_SORTER_PRICE_ASC, new RuleCollection()),
+        ];
+
+        $result = $this->lineItemGroupBuilder->findGroupPackages($groups, $cart, $this->context);
+
+        static::assertSame(2, $result->getLowestCommonGroupCountDenominator($groups), 'Every set needs 4 of the 9 items');
+    }
+
+    public function testGroupWithFewestMatchingItemsPicksFirst(): void
+    {
+        $cheapest = LineItemFixture::createProductItem(10, 10);
+        $cheapest->setReferencedId($cheapest->getId());
+
+        $cart = $this->buildCart(2);
+        $cart->addLineItems(new LineItemCollection([$cheapest]));
+
+        $ruleEntity = new RuleEntity();
+        $ruleEntity->setId(Uuid::randomHex());
+        $ruleEntity->setPayload(new AndRule([RulesFixture::getProductsRule([$cheapest->getId()])]));
+
+        $anyProducts = LineItemGroupFixture::buildGroup(self::KEY_PACKAGER_COUNT, 2, self::KEY_SORTER_PRICE_ASC, new RuleCollection());
+        $oneProduct = LineItemGroupFixture::buildGroup(self::KEY_PACKAGER_COUNT, 1, self::KEY_SORTER_PRICE_ASC, new RuleCollection([$ruleEntity]));
+
+        $result = $this->lineItemGroupBuilder->findGroupPackages([$anyProducts, $oneProduct], $cart, $this->context);
+
+        static::assertSame(1, $result->getLowestCommonGroupCountDenominator([$anyProducts, $oneProduct]));
+        static::assertSame([$cheapest->getId()], array_keys($result->getGroupTotalResult($oneProduct)));
+        static::assertArrayNotHasKey($cheapest->getId(), $result->getGroupTotalResult($anyProducts));
+    }
+
+    public function testResultsOfSingleGroupsAreNotReusedForSets(): void
+    {
+        $cart = $this->buildCart(3);
+
+        $groups = [
+            LineItemGroupFixture::buildGroup(self::KEY_PACKAGER_COUNT, 3, self::KEY_SORTER_PRICE_DESC, new RuleCollection()),
+            LineItemGroupFixture::buildGroup(self::KEY_PACKAGER_COUNT, 1, self::KEY_SORTER_PRICE_ASC, new RuleCollection()),
+        ];
+
+        // the conditions of a promotion check every group on its own
+        static::assertTrue($this->lineItemGroupBuilder->findGroupPackages([$groups[0]], $cart, $this->context)->hasFoundItems());
+        static::assertTrue($this->lineItemGroupBuilder->findGroupPackages([$groups[1]], $cart, $this->context)->hasFoundItems());
+
+        $result = $this->lineItemGroupBuilder->findGroupPackages($groups, $cart, $this->context);
+
+        static::assertSame(0, $result->getLowestCommonGroupCountDenominator($groups));
+    }
+
     public function testPackagerNotFound(): void
     {
         $cart = $this->buildCart(3);

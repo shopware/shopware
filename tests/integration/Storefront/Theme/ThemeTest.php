@@ -651,6 +651,11 @@ class ThemeTest extends TestCase
                 return $this->kernel->getBuildDir();
             }
 
+            public function getShareDir(): ?string
+            {
+                return $this->kernel->getShareDir();
+            }
+
             public function getLogDir(): string
             {
                 return $this->kernel->getLogDir();

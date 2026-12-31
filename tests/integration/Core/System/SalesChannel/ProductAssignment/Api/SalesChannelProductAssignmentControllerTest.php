@@ -112,7 +112,8 @@ class SalesChannelProductAssignmentControllerTest extends TestCase
 
         $detail = $this->decodeResponse($this->getBrowser())['errors'][0]['detail'];
         static::assertIsString($detail);
-        static::assertSame(
+        // Symfony 8.2 puts the property path in front of the message
+        static::assertStringEndsWith(
             \sprintf('This collection should contain %d elements or less.', SalesChannelProductAssignmentRequest::MAX_PRODUCT_STREAM_IDS),
             $detail,
         );

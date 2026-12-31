@@ -149,7 +149,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->args([
             service('mailer.transports'),
             service('messenger.default_bus'),
-            service('debug.event_dispatcher')->ignoreOnInvalid(),
+            service('event_dispatcher'),
         ]);
 
     $services->alias('test.browser', 'test.client');

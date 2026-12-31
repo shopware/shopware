@@ -5,6 +5,7 @@ namespace Shopware\Tests\Unit\Core\Framework\DataAbstractionLayer\Validation;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\IgnoreDeprecations;
+use PHPUnit\Framework\Attributes\RequiresMethod;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
@@ -12,6 +13,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Validation\EntityNotExists;
 use Shopware\Core\Framework\FrameworkException;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Test\Annotation\DisabledFeatures;
+use Symfony\Component\Validator\Constraint;
 
 /**
  * @internal
@@ -91,6 +93,8 @@ class EntityNotExistsTest extends TestCase
      */
     #[IgnoreDeprecations]
     #[DisabledFeatures(['v6.8.0.0'])]
+    // Symfony 8 removed the options array of constraints together with this method
+    #[RequiresMethod(Constraint::class, 'getRequiredOptions')]
     public function testConstructorWithOptions(): void
     {
         $context = Context::createDefaultContext();

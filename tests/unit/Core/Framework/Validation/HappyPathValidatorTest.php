@@ -92,7 +92,7 @@ class HappyPathValidatorTest extends TestCase
         ];
 
         yield 'check not-blank against whitespace value with trim-normalizer' => [
-            new NotBlank(['normalizer' => 'trim']),
+            new NotBlank(normalizer: 'trim'),
             ' ',
             false,
         ];

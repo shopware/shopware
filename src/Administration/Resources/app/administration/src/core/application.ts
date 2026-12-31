@@ -367,7 +367,9 @@ class ApplicationBootstrapper {
                 await loginService.refreshToken();
             } catch (e) {
                 console.warn('Error while refreshing token', e);
-                loginService.logout(false, false);
+                if (!loginService.isLoggedIn()) {
+                    loginService.logout(false, false);
+                }
                 return this.bootLogin();
             }
         } else {

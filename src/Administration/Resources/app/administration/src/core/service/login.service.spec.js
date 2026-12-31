@@ -688,6 +688,91 @@ describe('core/service/login.service.js', () => {
             jest.useRealTimers();
         });
 
+        it('should preserve remembered session and reschedule refresh on transient network errors', async () => {
+            jest.useFakeTimers();
+
+            const { loginService, clientMock } = loginServiceFactory();
+            const logoutListener = jest.fn();
+            loginService.addOnLogoutListener(logoutListener);
+            loginService.setRememberMe(true);
+
+            clientMock.onPost('/oauth/token').replyOnce(200, {
+                token_type: 'Bearer',
+                expires_in: 600,
+                access_token: 'aCcEsS_tOkEn',
+                refresh_token: 'rEfReSh_ToKeN',
+            });
+
+            await loginService.loginByUsername('admin', 'shopware');
+            clientMock.resetHistory();
+
+            clientMock.onPost('/oauth/token').networkErrorOnce();
+            clientMock.onPost('/oauth/token').networkErrorOnce();
+            clientMock.onPost('/oauth/token').networkErrorOnce();
+            clientMock.onPost('/oauth/token').replyOnce(200, {
+                token_type: 'Bearer',
+                expires_in: 600,
+                access_token: 'recovered_token',
+                refresh_token: 'recovered_refresh',
+            });
+
+            const refreshPromise = loginService.refreshToken();
+            const advanceTimePromise = jest.advanceTimersByTimeAsync(2000);
+
+            await expect(refreshPromise).rejects.toThrow();
+            await advanceTimePromise;
+
+            expect(logoutListener).not.toHaveBeenCalled();
+            expect(loginService.getToken()).toBe('aCcEsS_tOkEn');
+            expect(loginService.isLoggedIn()).toBe(true);
+            expect(localStorage.getItem('rememberMe')).toBe('true');
+
+            // Advance past the rescheduled retry delay so the 4th attempt succeeds
+            await jest.advanceTimersByTimeAsync(5000);
+
+            expect(loginService.getToken()).toBe('recovered_token');
+            expect(loginService.isLoggedIn()).toBe(true);
+
+            localStorage.removeItem('rememberMe');
+            jest.useRealTimers();
+        });
+
+        it('should preserve remembered session on 503 and 429 transient errors', async () => {
+            jest.useFakeTimers();
+
+            const { loginService, clientMock } = loginServiceFactory();
+            const logoutListener = jest.fn();
+            loginService.addOnLogoutListener(logoutListener);
+            loginService.setRememberMe(true);
+
+            clientMock.onPost('/oauth/token').replyOnce(200, {
+                token_type: 'Bearer',
+                expires_in: 600,
+                access_token: 'aCcEsS_tOkEn',
+                refresh_token: 'rEfReSh_ToKeN',
+            });
+
+            await loginService.loginByUsername('admin', 'shopware');
+
+            clientMock.onPost('/oauth/token').replyOnce(503);
+            clientMock.onPost('/oauth/token').replyOnce(503);
+            clientMock.onPost('/oauth/token').replyOnce(429);
+
+            const refreshPromise = loginService.refreshToken();
+            const advanceTimePromise = jest.advanceTimersByTimeAsync(2000);
+
+            await expect(refreshPromise).rejects.toThrow();
+            await advanceTimePromise;
+
+            expect(logoutListener).not.toHaveBeenCalled();
+            expect(loginService.getToken()).toBe('aCcEsS_tOkEn');
+            expect(loginService.isLoggedIn()).toBe(true);
+            expect(localStorage.getItem('rememberMe')).toBe('true');
+
+            localStorage.removeItem('rememberMe');
+            jest.useRealTimers();
+        });
+
         it('should handle concurrent refresh calls in the same tab with singleton promise', async () => {
             jest.useFakeTimers();
 

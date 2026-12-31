@@ -325,6 +325,10 @@ function ownedSections(report: string): { owner: Owner | undefined; section: str
 }
 
 function reportSections(report: string, { owner, reportSections: sections }: UnitKind): string {
+    if (sections.length === 0) {
+        return '';
+    }
+
     return ownedSections(report)
         .filter((owned) => owned.owner === owner)
         .flatMap(({ section }) => REPORT_SECTION_SPLITS[sectionName(section)]?.(section) ?? [section])
@@ -417,6 +421,10 @@ const CONTRACT_MEMBER_SPLITS: Partial<Record<string, (member: ts.TypeElement, so
  * `interface Components { 'sw-card': { blocks: {...} } }`.
  */
 function contractMembers(contract: string, members: readonly string[]): string {
+    if (members.length === 0) {
+        return '';
+    }
+
     const source = ts.createSourceFile('contract.d.ts', contract, ts.ScriptTarget.Latest, true);
 
     return interfacesIn(source)
@@ -438,6 +446,10 @@ function contractMembers(contract: string, members: readonly string[]): string {
 
 /** The entries of the owner stand in the index below its key in `OWNERS`. */
 function indexEntries(index: string, { owner, indexKeys: keys }: UnitKind): string {
+    if (keys.length === 0) {
+        return '';
+    }
+
     const registries = JSON.parse(index) as Partial<Record<string, Record<string, Record<string, unknown>>>>;
     const entries = Object.entries(registries[OWNERS[owner]] ?? {})
         .map(([name, entry]) => [
@@ -482,6 +494,10 @@ function elementOf(finding: Finding): { owner: string; kind: string } | undefine
 }
 
 function sliceFindings(findings: Finding[], { owner, elementKinds }: UnitKind): Finding[] {
+    if (elementKinds.length === 0) {
+        return [];
+    }
+
     return findings.filter((finding) => {
         const element = elementOf(finding);
 

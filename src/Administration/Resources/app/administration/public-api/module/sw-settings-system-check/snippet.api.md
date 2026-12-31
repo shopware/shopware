@@ -10,6 +10,11 @@ snippets sw-settings-system-check
 
 keys
   sw-privileges.additional_permissions.system.system_check
+  sw-settings-system-check.administration.missing  {bundles}
+  sw-settings-system-check.administration.no-scripts
+  sw-settings-system-check.administration.not-loading
+  sw-settings-system-check.app-url.ERROR  {appUrl}
+  sw-settings-system-check.app-url.WARNING  {appUrl}
   sw-settings-system-check.category.AUXILIARY.description
   sw-settings-system-check.category.AUXILIARY.name
   sw-settings-system-check.category.EXTERNAL.description
@@ -23,6 +28,12 @@ keys
   sw-settings-system-check.check-row.checked-at-outdated  {date}
   sw-settings-system-check.check-row.not-run
   sw-settings-system-check.check-row.run
+  sw-settings-system-check.check.AdministrationReadiness
+  sw-settings-system-check.check.AppUrlVerification
+  sw-settings-system-check.check.LocalesReadiness
+  sw-settings-system-check.check.ProductDetailReadiness
+  sw-settings-system-check.check.ProductListingReadiness
+  sw-settings-system-check.check.SalesChannelsReadiness
   sw-settings-system-check.general.description
   sw-settings-system-check.general.title
   sw-settings-system-check.group.attention
@@ -33,6 +44,39 @@ keys
   sw-settings-system-check.index.checks-title
   sw-settings-system-check.index.loading-error
   sw-settings-system-check.index.run-all
+  sw-settings-system-check.locales.codes
+  sw-settings-system-check.locales.summary  {count}  plural/2
+  sw-settings-system-check.message.AdministrationReadiness.FAILURE
+  sw-settings-system-check.message.AdministrationReadiness.OK
+  sw-settings-system-check.message.AppUrlVerification.ERROR
+  sw-settings-system-check.message.AppUrlVerification.OK
+  sw-settings-system-check.message.AppUrlVerification.WARNING
+  sw-settings-system-check.message.LocalesReadiness.OK
+  sw-settings-system-check.message.LocalesReadiness.WARNING
+  sw-settings-system-check.message.ProductDetailReadiness.ERROR
+  sw-settings-system-check.message.ProductDetailReadiness.FAILURE
+  sw-settings-system-check.message.ProductDetailReadiness.OK
+  sw-settings-system-check.message.ProductListingReadiness.ERROR
+  sw-settings-system-check.message.ProductListingReadiness.FAILURE
+  sw-settings-system-check.message.ProductListingReadiness.OK
+  sw-settings-system-check.message.SalesChannelsReadiness.ERROR
+  sw-settings-system-check.message.SalesChannelsReadiness.FAILURE
+  sw-settings-system-check.message.SalesChannelsReadiness.OK
+  sw-settings-system-check.request.duration  {ms}
+  sw-settings-system-check.request.failed
+  sw-settings-system-check.request.no-response
+  sw-settings-system-check.request.ok
+  sw-settings-system-check.resolution.AdministrationReadiness.action
+  sw-settings-system-check.resolution.AdministrationReadiness.impact
+  sw-settings-system-check.resolution.AppUrlVerification.impact
+  sw-settings-system-check.resolution.LocalesReadiness.action
+  sw-settings-system-check.resolution.LocalesReadiness.impact
+  sw-settings-system-check.resolution.ProductDetailReadiness.action
+  sw-settings-system-check.resolution.ProductDetailReadiness.impact
+  sw-settings-system-check.resolution.ProductListingReadiness.action
+  sw-settings-system-check.resolution.ProductListingReadiness.impact
+  sw-settings-system-check.resolution.SalesChannelsReadiness.action
+  sw-settings-system-check.resolution.SalesChannelsReadiness.impact
   sw-settings-system-check.resolution.resolve
   sw-settings-system-check.section.details
   sw-settings-system-check.section.what-happened
@@ -43,6 +87,7 @@ keys
   sw-settings-system-check.status.RUNNING
   sw-settings-system-check.status.SKIPPED
   sw-settings-system-check.status.UNKNOWN
+  sw-settings-system-check.storefront-pages.summary  {failed, total}
   sw-settings-system-check.summary.attention  {count}  plural/2
   sw-settings-system-check.summary.not-run  {count}  plural/2
   sw-settings-system-check.summary.outdated  {count}  plural/2

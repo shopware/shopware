@@ -1,0 +1,15 @@
+{% block sw_settings_system_check_storefront_pages %}
+<sw-settings-system-check-check-details
+    :check="check"
+    :summary="summary"
+>
+    <sw-settings-system-check-request
+        v-for="page in pages"
+        :key="page.storefrontUrl"
+        :url="page.storefrontUrl"
+        :status-code="page.responseCode"
+        :duration-ms="page.responseTime * 1000"
+        :error="page.errorMessage"
+    />
+</sw-settings-system-check-check-details>
+{% endblock %}

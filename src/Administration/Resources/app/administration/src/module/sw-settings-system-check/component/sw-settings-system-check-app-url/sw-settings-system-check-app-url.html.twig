@@ -1,0 +1,12 @@
+{% block sw_settings_system_check_app_url %}
+<sw-settings-system-check-check-details
+    :check="check"
+    :summary="summary"
+>
+    <sw-settings-system-check-request
+        :url="extra.appUrl"
+        :status-code="extra.statusCode"
+        :error="extra.info"
+    />
+</sw-settings-system-check-check-details>
+{% endblock %}

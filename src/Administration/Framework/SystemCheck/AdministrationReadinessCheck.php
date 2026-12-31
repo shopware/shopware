@@ -94,6 +94,8 @@ class AdministrationReadinessCheck extends BaseCheck
             $status === Status::OK ? 'Admininstration is OK' : 'Administration is unhealthy',
             $status === Status::OK,
             [
+                'indexUrl' => $indexRequest->getUri(),
+                'indexResponseStatusCode' => $indexResponse->getStatusCode(),
                 'indexResponseTime' => $indexResponseTime,
                 'indexPageJsBundlesFound' => $indexPageJsBundlesFound,
                 'indexPageJsBundles' => $indexPageJsBundles,

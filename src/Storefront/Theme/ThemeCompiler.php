@@ -7,7 +7,6 @@ use League\Flysystem\FilesystemOperator;
 use League\Flysystem\FilesystemReader;
 use League\Flysystem\Visibility;
 use Psr\Log\LoggerInterface;
-use ScssPhp\ScssPhp\OutputStyle;
 use Shopware\Core\Framework\Adapter\Cache\CacheInvalidator;
 use Shopware\Core\Framework\Adapter\Filesystem\Plugin\CopyBatch;
 use Shopware\Core\Framework\Adapter\Filesystem\Plugin\CopyBatchInput;
@@ -664,7 +663,7 @@ class ThemeCompiler implements ThemeCompilerInterface
             $compilerConfig = new CompilerConfiguration(
                 [
                     'importPaths' => $importPaths,
-                    'outputStyle' => $this->debug ? OutputStyle::EXPANDED : OutputStyle::COMPRESSED,
+                    'outputStyle' => $this->debug ? AbstractScssCompiler::OUTPUT_STYLE_EXPANDED : AbstractScssCompiler::OUTPUT_STYLE_COMPRESSED,
                 ]
             );
 

@@ -521,10 +521,7 @@ class ThemeTest extends TestCase
             $themeCompiled = $this->themeService->assignTheme($childTheme->getId(), TestDefaults::SALES_CHANNEL, $this->context);
             static::assertTrue($themeCompiled);
         } catch (ThemeCompileException $e) {
-            // ignore files not found exception
-            if (!str_starts_with($e->getMessage(), 'Unable to compile the theme "Storefront - Theme-ID: ' . $childTheme->getId() . '". `~vendor/bootstrap/scss/functions` file not found for @import: src/Storefront/Resources/app/storefront/src/scss/variables.scss')) {
-                throw $e;
-            }
+            $this->ignoreMissingBootstrap($e);
         }
     }
 
@@ -788,10 +785,7 @@ class ThemeTest extends TestCase
                 Context::createDefaultContext()
             );
         } catch (ThemeCompileException $e) {
-            // ignore files not found exception
-            if (!str_starts_with($e->getMessage(), 'Unable to compile the theme "Storefront - Theme-ID: ' . $childTheme->getId() . '". `~vendor/bootstrap/scss/functions` file not found for @import: src/Storefront/Resources/app/storefront/src/scss/variables.scss')) {
-                throw $e;
-            }
+            $this->ignoreMissingBootstrap($e);
         }
 
         $criteria = new Criteria();
@@ -1084,5 +1078,20 @@ class ThemeTest extends TestCase
                 ],
             ],
         ];
+    }
+
+    /**
+     * The Bootstrap sources are copied by the Storefront build, PHP-only setups do not have them.
+     */
+    private function ignoreMissingBootstrap(ThemeCompileException $exception): void
+    {
+        $storefront = 'src/Storefront/Resources/app/storefront';
+        $projectDir = static::getContainer()->getParameter('kernel.project_dir');
+
+        if (\is_file($projectDir . '/' . $storefront . '/vendor/bootstrap/scss/_functions.scss')
+            || !str_contains($exception->getMessage(), $storefront . '/src/scss/variables.scss')
+        ) {
+            throw $exception;
+        }
     }
 }

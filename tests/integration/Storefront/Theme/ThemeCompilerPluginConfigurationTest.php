@@ -17,9 +17,9 @@ use Shopware\Core\System\SystemConfig\Service\ConfigurationService;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
 use Shopware\Core\System\SystemConfig\Util\ConfigReader;
 use Shopware\Core\Test\TestDefaults;
+use Shopware\Storefront\Theme\AbstractScssCompiler;
 use Shopware\Storefront\Theme\CompilerConfiguration;
 use Shopware\Storefront\Theme\Event\ThemeCompilerEnrichScssVariablesEvent;
-use Shopware\Storefront\Theme\ScssPhpCompiler;
 use Shopware\Storefront\Theme\StorefrontPluginConfiguration\StorefrontPluginConfigurationFactory;
 use Shopware\Storefront\Theme\StorefrontPluginRegistry;
 use Shopware\Storefront\Theme\Subscriber\ThemeCompilerEnrichScssVarSubscriber;
@@ -46,7 +46,7 @@ class ThemeCompilerPluginConfigurationTest extends TestCase
 }
 SCSS;
 
-        $result = static::getContainer()->get(ScssPhpCompiler::class)->compileString(
+        $result = static::getContainer()->get(AbstractScssCompiler::class)->compileString(
             new CompilerConfiguration([]),
             '$simple-plugin-backgroundcolor: #ffffff; $simple-plugin-fontcolor: #000000; ' . $testScss
         );
@@ -65,7 +65,7 @@ SCSS;
 }
 SCSS;
 
-        $result = static::getContainer()->get(ScssPhpCompiler::class)->compileString(
+        $result = static::getContainer()->get(AbstractScssCompiler::class)->compileString(
             new CompilerConfiguration([]),
             '$no-theme-custom-css-backgroundcolor: #aabbcc; $no-theme-custom-css-fontcolor: #ddeeff; ' . $testScss
         );
@@ -98,7 +98,7 @@ SCSS;
         $variables .= '$no-theme-custom-css-fontcolor: #eee; ';
         $variables .= '$no-theme-custom-css-bordercolor: null; ';
 
-        $result = static::getContainer()->get(ScssPhpCompiler::class)->compileString(
+        $result = static::getContainer()->get(AbstractScssCompiler::class)->compileString(
             new CompilerConfiguration([]),
             $variables . $testScss
         );

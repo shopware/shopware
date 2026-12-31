@@ -4,10 +4,13 @@ namespace Shopware\Tests\Unit\Storefront\Theme\Validator;
 
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Storefront\Theme\AbstractScssCompiler;
 use Shopware\Storefront\Theme\Exception\ThemeException;
 use Shopware\Storefront\Theme\ScssPhpCompiler;
+use Shopware\Storefront\Theme\ShyimScssPhpCompiler;
 use Shopware\Storefront\Theme\Validator\SCSSValidator;
 
 /**
@@ -20,10 +23,10 @@ class SCSSValidatorTest extends TestCase
     /**
      * @param array<string, string|bool|int> $data
      */
-    #[DataProvider('sanitizeDataProvider')]
-    public function testValidateSanitize(array $data, string|bool|null $expected): void
+    #[DataProvider('sanitizeDataProviderWithCompilers')]
+    public function testValidateSanitize(AbstractScssCompiler $compiler, array $data, string|bool|null $expected): void
     {
-        $returned = SCSSValidator::validate(new ScssPhpCompiler(), $data, [], true);
+        $returned = SCSSValidator::validate($compiler, $data, [], true);
 
         static::assertSame($expected, $returned);
     }
@@ -31,14 +34,14 @@ class SCSSValidatorTest extends TestCase
     /**
      * @param array<string, string|bool|int> $data
      */
-    #[DataProvider('validateDataProvider')]
-    public function testValidateNoSanitize(array $data, string|bool|null $expected, bool $throwsException = false): void
+    #[DataProvider('validateDataProviderWithCompilers')]
+    public function testValidateNoSanitize(AbstractScssCompiler $compiler, array $data, string|bool|null $expected, bool $throwsException = false): void
     {
         if ($throwsException) {
             $this->expectException(ThemeException::class);
         }
 
-        $returned = SCSSValidator::validate(new ScssPhpCompiler(), $data);
+        $returned = SCSSValidator::validate($compiler, $data);
 
         static::assertSame($expected, $returned);
     }
@@ -46,18 +49,63 @@ class SCSSValidatorTest extends TestCase
     /**
      * @param array<string, string> $data
      */
-    #[DataProvider('validateDataProviderRegex')]
-    public function testValidateNoSanitizeRegex(array $data, string|bool|null $expected, bool $throwsException = false): void
+    #[DataProvider('validateDataProviderRegexWithCompilers')]
+    public function testValidateNoSanitizeRegex(AbstractScssCompiler $compiler, array $data, string|bool|null $expected, bool $throwsException = false): void
     {
         if ($throwsException) {
             $this->expectException(ThemeException::class);
         }
 
-        $returned = SCSSValidator::validate(new ScssPhpCompiler(), $data, ['^\$.*']);
+        $returned = SCSSValidator::validate($compiler, $data, ['^\$.*']);
 
         static::assertSame($expected, $returned);
     }
 
+    /**
+     * @deprecated tag:v6.8.0 - Remove together with `ScssPhpCompiler`
+     */
+    #[TestWith(['rgb(#ff0000 / 0.5)'])]
+    #[TestWith(['rgb($myColor / 0.5)'])]
+    public function testLegacyCompilerAcceptsRgbWithColorAndSlashAlpha(string $value): void
+    {
+        $data = ['type' => 'color', 'value' => $value];
+
+        static::assertSame($value, SCSSValidator::validate(new ScssPhpCompiler(), $data));
+    }
+
+    /**
+     * Sass does not support this syntax. The legacy compiler accepted it, but dropped the alpha channel.
+     */
+    #[TestWith(['rgb(#ff0000 / 0.5)'])]
+    #[TestWith(['rgb($myColor / 0.5)'])]
+    public function testRgbWithColorAndSlashAlphaIsInvalid(string $value): void
+    {
+        $data = ['type' => 'color', 'value' => $value];
+
+        static::assertSame('#ffffff00', SCSSValidator::validate(new ShyimScssPhpCompiler(), $data, [], true));
+
+        $this->expectException(ThemeException::class);
+        SCSSValidator::validate(new ShyimScssPhpCompiler(), $data);
+    }
+
+    public static function sanitizeDataProviderWithCompilers(): \Generator
+    {
+        yield from self::withCompilers(self::sanitizeDataProvider());
+    }
+
+    public static function validateDataProviderWithCompilers(): \Generator
+    {
+        yield from self::withCompilers(self::validateDataProvider());
+    }
+
+    public static function validateDataProviderRegexWithCompilers(): \Generator
+    {
+        yield from self::withCompilers(self::validateDataProviderRegex());
+    }
+
+    /**
+     * @return \Generator<string, list<mixed>>
+     */
     public static function sanitizeDataProvider(): \Generator
     {
         // correct
@@ -88,6 +136,20 @@ class SCSSValidatorTest extends TestCase
                 'value' => '2px solid #000',
             ],
             '2px solid #000',
+        ];
+        yield 'color function with fractional hsl result' => [
+            [
+                'type' => 'color',
+                'value' => 'lighten(#123456, 7%)',
+            ],
+            'lighten(#123456, 7%)',
+        ];
+        yield 'color function with fractional rgb result' => [
+            [
+                'type' => 'color',
+                'value' => 'mix(#123456, #ffee00, 33%)',
+            ],
+            'mix(#123456, #ffee00, 33%)',
         ];
         yield 'color correct hex 4' => [
             [
@@ -144,13 +206,6 @@ class SCSSValidatorTest extends TestCase
                 'value' => 'hsl(120 50% 50% / 0.8)',
             ],
             'hsl(120 50% 50% / 0.8)',
-        ];
-        yield 'color correct rgb with hex color and alpha' => [
-            [
-                'type' => 'color',
-                'value' => 'rgb(#ff0000 / 0.5)',
-            ],
-            'rgb(#ff0000 / 0.5)',
         ];
         yield 'color correct rgba with scss variable' => [
             [
@@ -431,6 +486,9 @@ class SCSSValidatorTest extends TestCase
         ];
     }
 
+    /**
+     * @return \Generator<string, list<mixed>>
+     */
     public static function validateDataProvider(): \Generator
     {
         // correct
@@ -595,20 +653,6 @@ class SCSSValidatorTest extends TestCase
                 'value' => 'rgb(255 0 0 / 0.5)',
             ],
             'rgb(255 0 0 / 0.5)',
-        ];
-        yield 'color correct rgb modern with variable' => [
-            [
-                'type' => 'color',
-                'value' => 'rgb($myColor / 0.5)',
-            ],
-            'rgb($myColor / 0.5)',
-        ];
-        yield 'color correct rgb modern with hex color' => [
-            [
-                'type' => 'color',
-                'value' => 'rgb(#fff / 0.5)',
-            ],
-            'rgb(#fff / 0.5)',
         ];
         yield 'color correct rgba' => [
             [
@@ -999,6 +1043,9 @@ class SCSSValidatorTest extends TestCase
         ];
     }
 
+    /**
+     * @return \Generator<string, list<mixed>>
+     */
     public static function validateDataProviderRegex(): \Generator
     {
         // correct
@@ -1049,5 +1096,25 @@ class SCSSValidatorTest extends TestCase
             '',
             true,
         ];
+    }
+
+    /**
+     * @param \Generator<string, list<mixed>> $dataSets
+     *
+     * @return \Generator<string, list<mixed>>
+     */
+    private static function withCompilers(\Generator $dataSets): \Generator
+    {
+        // @deprecated tag:v6.8.0 - Remove `ScssPhpCompiler` and this helper
+        $compilers = [
+            'scssphp/scssphp' => new ScssPhpCompiler(),
+            'shyim/scssphp' => new ShyimScssPhpCompiler(),
+        ];
+
+        foreach ($dataSets as $name => $dataSet) {
+            foreach ($compilers as $package => $compiler) {
+                yield $name . ' with ' . $package => [$compiler, ...$dataSet];
+            }
+        }
     }
 }

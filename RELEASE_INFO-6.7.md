@@ -1917,6 +1917,26 @@ The conditions that decide whether the top action bar and the bottom pagination 
 
 Override these blocks to change when the elements are rendered, without overriding `element_product_listing_wrapper_content`.
 
+### New SCSS compiler for themes with `THEME_SCSS_COMPILER`
+
+With the `THEME_SCSS_COMPILER` feature flag, themes are compiled with `shyim/scssphp` instead of `scssphp/scssphp`.
+The flag is also active with `v6.8.0.0`, and the new compiler becomes the default with 6.8.
+Theme compilation is faster and SCSS files can use the Sass module system with `@use` and `@forward`.
+The compiled CSS follows the output of Dart Sass, so its notation can differ, for example `rgb(80%, 85.18%, 92.55%)` instead of `#ccd9ec`.
+Parsed stylesheets are cached as PHP files in the `theme-scss` folder of the Symfony cache directory, and `bin/console cache:clear` removes them.
+Run the web server and the CLI as the same system user, because only the user who created this folder can use and delete it.
+
+The new compiler is stricter in these cases:
+
+- `rgb($color / 0.5)` is invalid, use `rgba($color, 0.5)`.
+- `@import '~vendor/library.min.css'` is no longer included in the compiled CSS, use `@import '~vendor/library.min'`.
+- Theme configuration fields with the type `text` need a valid SCSS value.
+  Text such as `Sale!` fails the compilation, so quote it or set `"scss": false` for the field.
+
+Activate the flag and run `bin/console theme:compile` to check your theme before updating to 6.8.
+If your extension uses or decorates the internal service `Shopware\Storefront\Theme\ScssPhpCompiler`, use `Shopware\Storefront\Theme\AbstractScssCompiler` instead.
+This service resolves to the active compiler and is already available.
+
 ## Hosting & Configuration
 
 ### Responses with a mismatching `sw-cache-hash` are no longer cacheable

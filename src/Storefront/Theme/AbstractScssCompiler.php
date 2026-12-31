@@ -10,6 +10,9 @@ use Shopware\Core\Framework\Log\Package;
 #[Package('discovery')]
 abstract class AbstractScssCompiler
 {
+    final public const OUTPUT_STYLE_EXPANDED = 'expanded';
+    final public const OUTPUT_STYLE_COMPRESSED = 'compressed';
+
     abstract public function compileString(
         AbstractCompilerConfiguration $config,
         string $scss,

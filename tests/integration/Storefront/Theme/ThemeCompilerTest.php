@@ -30,9 +30,9 @@ use Shopware\Core\Test\AppSystemTestBehaviour;
 use Shopware\Core\Test\Integration\EventDispatcher\EventHookDispatcher;
 use Shopware\Core\Test\TestDefaults;
 use Shopware\Storefront\Event\ThemeCompilerConcatenatedStylesEvent;
+use Shopware\Storefront\Theme\AbstractScssCompiler;
 use Shopware\Storefront\Theme\Event\ThemeCompilerEnrichScssVariablesEvent;
 use Shopware\Storefront\Theme\MD5ThemePathBuilder;
-use Shopware\Storefront\Theme\ScssPhpCompiler;
 use Shopware\Storefront\Theme\StorefrontPluginConfiguration\File;
 use Shopware\Storefront\Theme\StorefrontPluginConfiguration\FileCollection;
 use Shopware\Storefront\Theme\StorefrontPluginConfiguration\StorefrontPluginConfiguration;
@@ -95,7 +95,7 @@ class ThemeCompilerTest extends TestCase
             static::getContainer()->get(CacheInvalidator::class),
             static::createStub(LoggerInterface::class),
             $this->themePathBuilder,
-            static::getContainer()->get(ScssPhpCompiler::class),
+            static::getContainer()->get(AbstractScssCompiler::class),
         );
     }
 
@@ -211,7 +211,7 @@ class ThemeCompilerTest extends TestCase
             static::createStub(CacheInvalidator::class),
             static::createStub(LoggerInterface::class),
             $this->themePathBuilder,
-            static::getContainer()->get(ScssPhpCompiler::class),
+            static::getContainer()->get(AbstractScssCompiler::class),
         );
 
         $exception = null;
@@ -362,7 +362,6 @@ PHP_EOL;
     {
         $testScss = <<<PHP_EOL
 @import '~vendor/library.min'; // Test import for plain CSS without extension
-@import '~vendor/library.min.css'; // Test import for plain CSS with explicit extension (deprecated)
 @import '~vendor/another-library'; // Test import of SCSS module
 @import '~vendor/another-library.scss'; // Test import of SCSS module with explicit extension
 PHP_EOL;
@@ -371,9 +370,6 @@ PHP_EOL;
 .plain-css-from-library {
   color: red;
 }
-.plain-css-from-library {
-  color: red;
-}
 .another-lib {
   color: #0d9c0d;
 }
@@ -382,6 +378,25 @@ PHP_EOL;
 }
 PHP_EOL;
 
+        $actual = $this->compileThemeAndGetCss($testScss, $this->createVendorImportConfig());
+
+        static::assertSame(trim($expectedCssOutput), trim($actual));
+    }
+
+    /**
+     * @deprecated tag:v6.8.0 - Remove, as `@import` with a `.css` extension is a plain CSS import in Sass
+     */
+    public function testVendorImportWithCssExtension(): void
+    {
+        Feature::skipTestIfActive('THEME_SCSS_COMPILER', $this);
+
+        $actual = $this->compileThemeAndGetCss('@import \'~vendor/library.min.css\';', $this->createVendorImportConfig());
+
+        static::assertSame(".plain-css-from-library {\n  color: red;\n}", trim($actual));
+    }
+
+    private function createVendorImportConfig(): StorefrontPluginConfiguration
+    {
         $vendorDir = __DIR__ . '/fixtures/ThemeWithScssVendorImports/Storefront/Resources/app/storefront/vendor';
 
         // The resolve mapping for `~vendor` imports is taken from the resolved style files of the
@@ -395,9 +410,7 @@ PHP_EOL;
             new File($vendorDir . '/another-library.scss', ['vendor' => $vendorDir]),
         ]));
 
-        $actual = $this->compileThemeAndGetCss($testScss, $config);
-
-        static::assertSame(trim($expectedCssOutput), trim($actual));
+        return $config;
     }
 
     /**

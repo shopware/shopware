@@ -16,6 +16,9 @@
             {% block component_filter_panel_items_container %}
                 <div class="filter-panel-items-container" role="list">
                     {% block component_filter_panel_items %}
+                        {% set disabledFilterText = 'listing.disabledFilterTooltip'|trans|sw_sanitize %}
+                        {% set ariaLabelCount = 'listing.filterCountAriaLabel'|trans|sw_sanitize %}
+
                         {% block component_filter_panel_item_manufacturer %}
                             {# @var manufacturers \Shopware\Core\Framework\DataAbstractionLayer\Search\AggregationResult\Metric\EntityResult #}
                             {% set manufacturers = listing.aggregations.get('manufacturer') %}
@@ -38,15 +41,17 @@
 
                             {% if not properties.entities is empty %}
                                 {% for property in properties.entities %}
+                                    {% set propertyName = property.translated['name'] %}
+
                                     {% sw_include '@Storefront/storefront/component/listing/filter/filter-property-select.html.twig' with {
                                         elements: property.options,
                                         sidebar: sidebar,
                                         name: 'properties',
-                                        displayName: property.translated.name,
+                                        displayName: propertyName,
                                         displayType: property.displayType,
                                         pluginSelector: 'filter-property-select',
-                                        propertyName: property.translated.name,
-                                        ariaLabel: 'listing.filterByAriaLabel'|trans({'%name%': property.translated.name})|sw_sanitize
+                                        propertyName: propertyName,
+                                        ariaLabel: 'listing.filterByAriaLabel'|trans({'%name%': propertyName})|sw_sanitize
                                     } %}
                                 {% endfor %}
                             {% endif %}

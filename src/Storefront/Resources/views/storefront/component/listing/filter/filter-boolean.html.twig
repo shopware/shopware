@@ -3,7 +3,7 @@
         name: name,
         displayName: displayName,
         snippets: {
-            disabledFilterText: 'listing.disabledFilterTooltip'|trans|sw_sanitize,
+            disabledFilterText: disabledFilterText ?? ('listing.disabledFilterTooltip'|trans|sw_sanitize),
             altText: altText,
             altTextActive: altTextActive
         }

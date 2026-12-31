@@ -194,6 +194,29 @@ class AppManagerTest extends TestCase
             ->update($manifest, new AppUpdateParameters(), AppFixture::createAppEntity(active: false), Context::createDefaultContext());
     }
 
+    public function testUpdateKeepsTheAppWhenItsRegistrationCouldNotEvenBeAttempted(): void
+    {
+        $app = AppFixture::createAppEntity(name: 'test');
+        $appRepository = AppFixture::createAppRepository();
+        $appRepository->addSearch(new AppCollection([$app]), new AppCollection([$app]));
+        $failure = AppException::notFoundByField('test', 'id');
+
+        $this->appSecretRotationService->expects($this->once())->method('rotateNow')->willThrowException($failure);
+        $this->registrationService->expects($this->never())->method('registerApp');
+        $this->permissionLifecycle->expects($this->never())->method('removeRole');
+        $this->manifestFactory->expects($this->never())->method('createFromApp');
+        $this->activeAppsLoader->expects($this->never())->method('reset');
+        $this->systemConfigService->expects($this->never())->method('deleteExtensionConfiguration');
+        $this->assetService->expects($this->never())->method('copyAssetsFromApp');
+        $this->scriptExecutor->expects($this->never())->method('execute');
+        $this->configReader->expects($this->never())->method('read');
+
+        $this->expectExceptionObject($failure);
+
+        $this->createAppManager($appRepository)
+            ->update(ManifestFixture::empty()->withSetup(), new AppUpdateParameters(), $app, Context::createDefaultContext());
+    }
+
     public function testUpdateResetsActiveAppsLoader(): void
     {
         $app = AppFixture::createAppEntity(active: true);

@@ -13,7 +13,9 @@ use Shopware\Core\Framework\Log\Package;
 final readonly class AppUpdateParameters
 {
     public function __construct(
-        public bool $acceptPermissions = true
+        public bool $acceptPermissions = true,
+        /** Only applies when the update completes an unfinished installation. */
+        public bool $activateOnInstall = false,
     ) {
     }
 }

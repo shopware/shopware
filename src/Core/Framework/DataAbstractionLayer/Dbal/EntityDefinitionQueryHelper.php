@@ -17,6 +17,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Field\FkField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\ApiAware;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\ApiCriteriaAware;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Inherited;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\NoCriteriaInheritance;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Projected;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\IdField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\ManyToManyAssociationField;
@@ -929,7 +930,7 @@ class EntityDefinitionQueryHelper
 
         $select = $this->buildFieldSelector($root, $field, $context, $original);
 
-        if (!$field->is(Inherited::class) || !$context->considerInheritance()) {
+        if (!$field->is(Inherited::class) || $field->is(NoCriteriaInheritance::class) || !$context->considerInheritance()) {
             return $select;
         }
 

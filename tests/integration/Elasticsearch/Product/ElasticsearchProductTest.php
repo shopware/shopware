@@ -2352,6 +2352,21 @@ class ElasticsearchProductTest extends TestCase
         }
     }
 
+    public function testRulePriceWithoutListPriceHasNoDiscount(): void
+    {
+        $productId = self::$indexedIds->get('product-1');
+        $criteria = new Criteria([$productId]);
+        $criteria->addState(Criteria::STATE_ELASTICSEARCH_AWARE);
+        $criteria->addFilter(new RangeFilter('product.cheapestPrice.percentage', [RangeFilter::LT => 100]));
+
+        $context = Context::createDefaultContext();
+        $searcher = $this->createEntitySearcher();
+        static::assertSame([$productId], $searcher->search($this->productDefinition, $criteria, $context)->getIds());
+
+        $context->setRuleIds([self::$indexedIds->get('rule-without-list-price')]);
+        static::assertSame([], $searcher->search($this->productDefinition, $criteria, $context)->getIds());
+    }
+
     /**
      * @return \Generator<array{ids: array<string>, operator: RangeFilter::*|null, percentage: float|null, direction: FieldSorting::*}>
      */

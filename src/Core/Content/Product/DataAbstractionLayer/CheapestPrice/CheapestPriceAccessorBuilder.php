@@ -28,7 +28,6 @@ class CheapestPriceAccessorBuilder implements FieldAccessorBuilderInterface
             return null;
         }
 
-        // cheapest price is only indexed for parent product
         $keys = $context->getRuleIds();
         if (\count($keys) > $this->maxRulePrices) {
             $this->logger->warning(\sprintf('More than %d rules are active, only the first %d rules are considered for the cheapest price calculation', $this->maxRulePrices, $this->maxRulePrices));
@@ -55,7 +54,8 @@ class CheapestPriceAccessorBuilder implements FieldAccessorBuilderInterface
         }
 
         // filter / search / sort for list prices? => extend selector
-        if ($lastAccessorPart === 'listPrice') {
+        $isListPriceAccessor = $lastAccessorPart === 'listPrice';
+        if ($isListPriceAccessor) {
             $jsonAccessor = 'listPrice.' . $jsonAccessor;
             array_pop($parts);
             $lastAccessorPart = array_last($parts);
@@ -83,6 +83,12 @@ class CheapestPriceAccessorBuilder implements FieldAccessorBuilderInterface
         if ($this->useCashRounding($context)) {
             $multiplier = 100 / ($context->getRounding()->getInterval() * 100);
             $template = '(ROUND(' . $template . ' * #multiplier#, 0) / #multiplier#)';
+        }
+
+        // a rule price without a list price must not use the list price or discount of the next rule
+        $useFirstRuleWithPrice = $isListPriceAccessor || $isPercentageAccessor;
+        if ($useFirstRuleWithPrice) {
+            $template = 'WHEN JSON_CONTAINS_PATH(`#root#`.`#field#`, "one", "$.#rule_key#.#currency_key#") THEN ' . $template;
         }
 
         $select = [];
@@ -125,7 +131,9 @@ class CheapestPriceAccessorBuilder implements FieldAccessorBuilderInterface
             );
         }
 
-        $result = \sprintf('COALESCE(%s)', implode(',', $select));
+        $result = $useFirstRuleWithPrice
+            ? \sprintf('(CASE %s END)', implode(' ', $select))
+            : \sprintf('COALESCE(%s)', implode(',', $select));
 
         // The DB stores the discount percentage (e.g. 25 for "25% off"), but the API
         // exposes the price-to-list-price ratio (e.g. 75 for "pay 75% of list price").

@@ -78,12 +78,15 @@ class AdminProductStreamControllerTest extends TestCase
 
         $content = json_decode($response->getContent() ?: '', true, 512, \JSON_THROW_ON_ERROR);
 
-        static::assertCount(3, $content['elements']);
+        static::assertCount(4, $content['elements']);
         $names = array_column($content['elements'], 'name');
         static::assertContains('v.1.1', $names);
         static::assertNotContains('v.1.2', $names);
         static::assertContains('v.2.1', $names);
         static::assertContains('v.2.2', $names);
+        static::assertContains('p.2', $names);
+        // approximated price: v.1.1 counts with its default price for rule-b
+        static::assertNotContains('p.1', $names);
     }
 
     public function testEqualsAllPreview(): void

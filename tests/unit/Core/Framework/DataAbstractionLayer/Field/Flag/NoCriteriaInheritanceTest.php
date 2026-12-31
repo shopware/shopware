@@ -1,0 +1,21 @@
+<?php declare(strict_types=1);
+
+namespace Shopware\Tests\Unit\Core\Framework\DataAbstractionLayer\Field\Flag;
+
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\TestCase;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\NoCriteriaInheritance;
+use Shopware\Core\Framework\Log\Package;
+
+/**
+ * @internal
+ */
+#[Package('framework')]
+#[CoversClass(NoCriteriaInheritance::class)]
+class NoCriteriaInheritanceTest extends TestCase
+{
+    public function testExportsFlag(): void
+    {
+        static::assertSame(['no_criteria_inheritance' => true], iterator_to_array((new NoCriteriaInheritance())->parse()));
+    }
+}

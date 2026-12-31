@@ -29,6 +29,7 @@ class ProductsFixture
                 ->tax('t1')
                 ->manufacturer('m1')
                 ->price(50, 50, 'default', 150, 150)
+                ->prices('rule-without-list-price', 50)
                 ->releaseDate('2019-01-01 10:11:00')
                 ->purchasePrice(0)
                 ->stock(2)

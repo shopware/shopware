@@ -77,7 +77,7 @@ $ignoreErrors[] = [
     'path' => __DIR__ . '/src/Core/Checkout/Customer/SalesChannel/RegisterRoute.php',
 ];
 $ignoreErrors[] = [
-    'rawMessage' => 'Cognitive complexity for "Shopware\\Core\\Checkout\\Customer\\Subscriber\\CustomerGroupRegistrationSeoUrlSubscriber::updateSeoUrls()" is 30, keep it under 15',
+    'rawMessage' => 'Cognitive complexity for "Shopware\\Core\\Checkout\\Customer\\Subscriber\\CustomerGroupRegistrationSeoUrlSubscriber::updateSeoUrls()" is 26, keep it under 15',
     'identifier' => 'complexity.functionLike',
     'count' => 1,
     'path' => __DIR__ . '/src/Core/Checkout/Customer/Subscriber/CustomerGroupRegistrationSeoUrlSubscriber.php',
@@ -131,7 +131,7 @@ $ignoreErrors[] = [
     'path' => __DIR__ . '/src/Core/Checkout/Document/Renderer/ZugferdCreditNoteRenderer.php',
 ];
 $ignoreErrors[] = [
-    'rawMessage' => 'Class cognitive complexity is 89, keep it under 80',
+    'rawMessage' => 'Class cognitive complexity is 91, keep it under 80',
     'identifier' => 'complexity.classLike',
     'count' => 1,
     'path' => __DIR__ . '/src/Core/Checkout/Document/Zugferd/ZugferdDocument.php',
@@ -425,7 +425,7 @@ $ignoreErrors[] = [
     'path' => __DIR__ . '/src/Core/Content/ImportExport/Event/Subscriber/ProductCategoryPathsSubscriber.php',
 ];
 $ignoreErrors[] = [
-    'rawMessage' => 'Class cognitive complexity is 129, keep it under 80',
+    'rawMessage' => 'Class cognitive complexity is 127, keep it under 80',
     'identifier' => 'complexity.classLike',
     'count' => 1,
     'path' => __DIR__ . '/src/Core/Content/ImportExport/ImportExport.php',
@@ -2381,13 +2381,13 @@ $ignoreErrors[] = [
     'path' => __DIR__ . '/src/Core/Framework/DataAbstractionLayer/Dbal/EntityHydrator.php',
 ];
 $ignoreErrors[] = [
-    'rawMessage' => 'Class cognitive complexity is 274, keep it under 80',
+    'rawMessage' => 'Class cognitive complexity is 272, keep it under 80',
     'identifier' => 'complexity.classLike',
     'count' => 1,
     'path' => __DIR__ . '/src/Core/Framework/DataAbstractionLayer/Dbal/EntityReader.php',
 ];
 $ignoreErrors[] = [
-    'rawMessage' => 'Cognitive complexity for "Shopware\\Core\\Framework\\DataAbstractionLayer\\Dbal\\EntityReader::fetchPaginatedOneToManyMapping()" is 26, keep it under 15',
+    'rawMessage' => 'Cognitive complexity for "Shopware\\Core\\Framework\\DataAbstractionLayer\\Dbal\\EntityReader::fetchPaginatedOneToManyMapping()" is 24, keep it under 15',
     'identifier' => 'complexity.functionLike',
     'count' => 1,
     'path' => __DIR__ . '/src/Core/Framework/DataAbstractionLayer/Dbal/EntityReader.php',
@@ -2435,7 +2435,7 @@ $ignoreErrors[] = [
     'path' => __DIR__ . '/src/Core/Framework/DataAbstractionLayer/Dbal/EntitySearcher.php',
 ];
 $ignoreErrors[] = [
-    'rawMessage' => 'Class cognitive complexity is 192, keep it under 80',
+    'rawMessage' => 'Class cognitive complexity is 191, keep it under 80',
     'identifier' => 'complexity.classLike',
     'count' => 1,
     'path' => __DIR__ . '/src/Core/Framework/DataAbstractionLayer/Dbal/EntityWriteGateway.php',
@@ -3227,7 +3227,7 @@ $ignoreErrors[] = [
     'path' => __DIR__ . '/src/Core/Framework/DataAbstractionLayer/Write/Command/WriteCommandQueue.php',
 ];
 $ignoreErrors[] = [
-    'rawMessage' => 'Class cognitive complexity is 134, keep it under 80',
+    'rawMessage' => 'Class cognitive complexity is 132, keep it under 80',
     'identifier' => 'complexity.classLike',
     'count' => 1,
     'path' => __DIR__ . '/src/Core/Framework/DataAbstractionLayer/Write/EntityWriteResultFactory.php',
@@ -4487,7 +4487,7 @@ $ignoreErrors[] = [
     'path' => __DIR__ . '/src/Core/Framework/Mcp/Notification/McpAllowlistChangeSubscriber.php',
 ];
 $ignoreErrors[] = [
-    'rawMessage' => 'Class cognitive complexity is 119, keep it under 80',
+    'rawMessage' => 'Class cognitive complexity is 117, keep it under 80',
     'identifier' => 'complexity.classLike',
     'count' => 1,
     'path' => __DIR__ . '/src/Core/Framework/Mcp/Privilege/McpToolPrivilegeEnforcer.php',
@@ -6107,19 +6107,13 @@ $ignoreErrors[] = [
     'path' => __DIR__ . '/src/Elasticsearch/Admin/Indexer/ProductAdminSearchIndexer.php',
 ];
 $ignoreErrors[] = [
-    'rawMessage' => 'Class cognitive complexity is 187, keep it under 80',
+    'rawMessage' => 'Class cognitive complexity is 186, keep it under 80',
     'identifier' => 'complexity.classLike',
     'count' => 1,
     'path' => __DIR__ . '/src/Elasticsearch/Framework/DataAbstractionLayer/CriteriaParser.php',
 ];
 $ignoreErrors[] = [
     'rawMessage' => 'Cognitive complexity for "Shopware\\Elasticsearch\\Framework\\DataAbstractionLayer\\CriteriaParser::parseEqualsFilter()" is 24, keep it under 15',
-    'identifier' => 'complexity.functionLike',
-    'count' => 1,
-    'path' => __DIR__ . '/src/Elasticsearch/Framework/DataAbstractionLayer/CriteriaParser.php',
-];
-$ignoreErrors[] = [
-    'rawMessage' => 'Cognitive complexity for "Shopware\\Elasticsearch\\Framework\\DataAbstractionLayer\\CriteriaParser::parseFilterAggregation()" is 22, keep it under 15',
     'identifier' => 'complexity.functionLike',
     'count' => 1,
     'path' => __DIR__ . '/src/Elasticsearch/Framework/DataAbstractionLayer/CriteriaParser.php',
@@ -6161,13 +6155,13 @@ $ignoreErrors[] = [
     'path' => __DIR__ . '/src/Elasticsearch/Product/LanguageSubscriber.php',
 ];
 $ignoreErrors[] = [
-    'rawMessage' => 'Cognitive complexity for "Shopware\\Elasticsearch\\Product\\ProductCriteriaParser::parseFilter()" is 23, keep it under 15',
+    'rawMessage' => 'Cognitive complexity for "Shopware\\Elasticsearch\\Product\\ProductCriteriaParser::parseFilter()" is 25, keep it under 15',
     'identifier' => 'complexity.functionLike',
     'count' => 1,
     'path' => __DIR__ . '/src/Elasticsearch/Product/ProductCriteriaParser.php',
 ];
 $ignoreErrors[] = [
-    'rawMessage' => 'Cognitive complexity for "Shopware\\Storefront\\Checkout\\Customer\\CustomerGroupSubscriber::createUrls()" is 23, keep it under 15',
+    'rawMessage' => 'Cognitive complexity for "Shopware\\Storefront\\Checkout\\Customer\\CustomerGroupSubscriber::createUrls()" is 19, keep it under 15',
     'identifier' => 'complexity.functionLike',
     'count' => 1,
     'path' => __DIR__ . '/src/Storefront/Checkout/Customer/CustomerGroupSubscriber.php',
@@ -6209,12 +6203,6 @@ $ignoreErrors[] = [
     'path' => __DIR__ . '/src/Storefront/Controller/StorybookController.php',
 ];
 $ignoreErrors[] = [
-    'rawMessage' => 'Cognitive complexity for "Shopware\\Storefront\\DependencyInjection\\TwigComponentBundlePass::process()" is 17, keep it under 15',
-    'identifier' => 'complexity.functionLike',
-    'count' => 1,
-    'path' => __DIR__ . '/src/Storefront/DependencyInjection/TwigComponentBundlePass.php',
-];
-$ignoreErrors[] = [
     'rawMessage' => 'Cognitive complexity for "Shopware\\Storefront\\Framework\\Seo\\App\\SeoUrlAppFeatureDefinition::validate()" is 21, keep it under 15',
     'identifier' => 'complexity.functionLike',
     'count' => 1,
@@ -6227,7 +6215,7 @@ $ignoreErrors[] = [
     'path' => __DIR__ . '/src/Storefront/Migration/V6_3/Migration1565640170ThemeMigrateMedia.php',
 ];
 $ignoreErrors[] = [
-    'rawMessage' => 'Cognitive complexity for "Shopware\\Storefront\\Page\\Robots\\Parser\\RobotsDirectiveParser::parse()" is 36, keep it under 15',
+    'rawMessage' => 'Cognitive complexity for "Shopware\\Storefront\\Page\\Robots\\Parser\\RobotsDirectiveParser::parse()" is 32, keep it under 15',
     'identifier' => 'complexity.functionLike',
     'count' => 1,
     'path' => __DIR__ . '/src/Storefront/Page/Robots/Parser/RobotsDirectiveParser.php',
@@ -6269,7 +6257,7 @@ $ignoreErrors[] = [
     'path' => __DIR__ . '/src/Storefront/Theme/Command/ThemeMigrateTranslationsCommand.php',
 ];
 $ignoreErrors[] = [
-    'rawMessage' => 'Cognitive complexity for "Shopware\\Storefront\\Theme\\Command\\ThemePrepareIconsCommand::execute()" is 37, keep it under 15',
+    'rawMessage' => 'Cognitive complexity for "Shopware\\Storefront\\Theme\\Command\\ThemePrepareIconsCommand::execute()" is 35, keep it under 15',
     'identifier' => 'complexity.functionLike',
     'count' => 1,
     'path' => __DIR__ . '/src/Storefront/Theme/Command/ThemePrepareIconsCommand.php',
@@ -6335,7 +6323,7 @@ $ignoreErrors[] = [
     'path' => __DIR__ . '/src/Storefront/Theme/ThemeConfigValueAccessor.php',
 ];
 $ignoreErrors[] = [
-    'rawMessage' => 'Class cognitive complexity is 121, keep it under 80',
+    'rawMessage' => 'Class cognitive complexity is 119, keep it under 80',
     'identifier' => 'complexity.classLike',
     'count' => 1,
     'path' => __DIR__ . '/src/Storefront/Theme/ThemeLifecycleService.php',
@@ -6431,7 +6419,7 @@ $ignoreErrors[] = [
     'path' => __DIR__ . '/tests/integration/Core/System/UsageData/Services/EntityDefinitionServiceTest.php',
 ];
 $ignoreErrors[] = [
-    'rawMessage' => 'Class cognitive complexity is 89, keep it under 80',
+    'rawMessage' => 'Class cognitive complexity is 97, keep it under 80',
     'identifier' => 'complexity.classLike',
     'count' => 1,
     'path' => __DIR__ . '/tests/integration/Elasticsearch/Product/ElasticsearchProductTest.php',
@@ -6455,7 +6443,7 @@ $ignoreErrors[] = [
     'path' => __DIR__ . '/tests/unit/Core/Checkout/Promotion/Cart/Stub/ExclusionTraitUser.php',
 ];
 $ignoreErrors[] = [
-    'rawMessage' => 'Cognitive complexity for "Shopware\\Tests\\Unit\\Core\\Framework\\Adapter\\Cache\\Http\\CacheHeadersServiceTest::testGenerateCashHashWithItemsInCart()" is 19, keep it under 15',
+    'rawMessage' => 'Cognitive complexity for "Shopware\\Tests\\Unit\\Core\\Framework\\Adapter\\Cache\\Http\\CacheHeadersServiceTest::testGenerateCashHashWithItemsInCart()" is 16, keep it under 15',
     'identifier' => 'complexity.functionLike',
     'count' => 1,
     'path' => __DIR__ . '/tests/unit/Core/Framework/Adapter/Cache/Http/CacheHeadersServiceTest.php',

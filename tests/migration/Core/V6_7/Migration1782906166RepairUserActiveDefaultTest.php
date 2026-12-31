@@ -11,6 +11,7 @@ use Shopware\Core\Framework\Test\TestCaseBase\KernelLifecycleManager;
 use Shopware\Core\Framework\Util\Database\TableHelper;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\Migration\V6_7\Migration1782906166RepairUserActiveDefault;
+use Shopware\Core\Test\TestDefaults;
 
 /**
  * @internal
@@ -129,7 +130,7 @@ class Migration1782906166RepairUserActiveDefaultTest extends TestCase
         $data = [
             'id' => $id,
             'username' => 'migration-active-' . $suffix,
-            'password' => password_hash('password123', \PASSWORD_DEFAULT),
+            'password' => TestDefaults::HASHED_PASSWORD,
             'first_name' => 'Migration',
             'last_name' => 'Active',
             'email' => 'migration-active-' . $suffix . '@example.com',

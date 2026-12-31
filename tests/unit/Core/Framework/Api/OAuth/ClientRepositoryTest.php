@@ -14,6 +14,7 @@ use Shopware\Core\Framework\Api\OAuth\Client\PublicClientRegistry;
 use Shopware\Core\Framework\Api\OAuth\ClientRepository;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
+use Shopware\Core\Test\TestDefaults;
 use Symfony\Component\Clock\NativeClock;
 
 /**
@@ -86,7 +87,7 @@ class ClientRepositoryTest extends TestCase
             if ($clientIdentifier === 'SWUAADMIN' && $clientSecret === 'shopware') {
                 return [
                     'id' => '123',
-                    'secret_access_key' => password_hash($clientSecret, \PASSWORD_BCRYPT),
+                    'secret_access_key' => TestDefaults::HASHED_PASSWORD,
                 ];
             }
 

@@ -50,6 +50,7 @@ use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\Locale\LocaleCollection;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
 use Shopware\Core\Test\Integration\EventDispatcher\EventHookDispatcher;
+use Shopware\Core\Test\TestDefaults;
 use Shopware\Tests\Integration\Core\Framework\App\GuzzleTestClientBehaviour;
 use Symfony\Component\HttpFoundation\Response as HttpResponse;
 
@@ -1457,7 +1458,7 @@ class AppManagerTest extends TestCase
             'last_name' => '',
             'email' => 'test@example.com',
             'username' => 'userTest',
-            'password' => password_hash('123456', \PASSWORD_BCRYPT),
+            'password' => TestDefaults::HASHED_PASSWORD,
             'locale_id' => Uuid::fromHexToBytes($this->getLocaleIdOfSystemLanguage()),
             'active' => 1,
             'admin' => 1,

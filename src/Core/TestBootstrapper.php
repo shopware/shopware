@@ -13,6 +13,7 @@ use Shopware\Core\Framework\Plugin\KernelPluginLoader\DbalKernelPluginLoader;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelLifecycleManager;
 use Shopware\Core\Test\PHPUnit\CompletionGuard\CompletionGuard;
 use Shopware\Core\Test\PHPUnit\EventHook\ResetEventHooksSubscriber;
+use Shopware\Core\Test\TestDefaults;
 use Symfony\Bundle\FrameworkBundle\Console\Application;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\ArrayInput;
@@ -495,6 +496,16 @@ class TestBootstrapper
         if ($returnCode !== Command::SUCCESS) {
             throw new \RuntimeException('system:install failed');
         }
+
+        // Replace the default-cost bcrypt hash written by UserProvisioner with a low-cost
+        // hash of the same password so TestUser::getAdmin() logins stay cheap.
+        $this->getKernelContainer()->get(Connection::class)->executeStatement(
+            'UPDATE `user` SET `password` = :password WHERE `username` = :username',
+            [
+                'password' => TestDefaults::HASHED_PASSWORD,
+                'username' => 'admin',
+            ]
+        );
 
         // create new kernel after install
         KernelLifecycleManager::bootKernel(false);

@@ -769,6 +769,13 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             param('shopware.cache.twig.string_template_renderer_cache_dir'),
         ]);
 
+    $services->set('shopware.mail.string_template_renderer', StringTemplateRenderer::class)
+        ->args([
+            service('twig'),
+            param('shopware.cache.twig.string_template_renderer_cache_dir'),
+            true,
+        ]);
+
     $services->set(TemplateIterator::class)
         ->decorate('twig.template_iterator')
         ->public()

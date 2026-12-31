@@ -23,6 +23,7 @@ use Shopware\Core\Checkout\Cart\Order\OrderConverter;
 use Shopware\Core\Checkout\Cart\Order\OrderPersister;
 use Shopware\Core\Checkout\Cart\Order\RecalculationService;
 use Shopware\Core\Checkout\Cart\Price\Struct\CalculatedPrice;
+use Shopware\Core\Checkout\Cart\Price\Struct\CartPrice;
 use Shopware\Core\Checkout\Cart\Price\Struct\QuantityPriceDefinition;
 use Shopware\Core\Checkout\Cart\Processor;
 use Shopware\Core\Checkout\Cart\Tax\Struct\CalculatedTaxCollection;
@@ -599,6 +600,47 @@ class RecalculationServiceTest extends TestCase
         static::assertSame(OrderTransactionStates::STATE_OPEN, $transaction->getStateMachineState()?->getTechnicalName());
         static::assertSame($versionedOrder->getAmountTotal(), $transaction->getAmount()->getTotalPrice());
         static::assertNotSame($order['total'], $transaction->getAmount()->getTotalPrice());
+    }
+
+    #[DataProvider('movedCustomerGroupProvider')]
+    public function testRecalculationKeepsTheTaxStatusWhenTheCustomerGroupChanged(string $taxStatus, bool $newGroupIsGross, float $addedUnitPrice): void
+    {
+        $this->salesChannelContext->setTaxState($taxStatus);
+        $order = $this->persistCart($this->generateDemoCart());
+        $orderId = $order['orderId'];
+
+        $groupId = Uuid::randomHex();
+        static::getContainer()->get('customer_group.repository')->create([['id' => $groupId, 'name' => 'moved', 'displayGross' => $newGroupIsGross]], $this->context);
+        static::getContainer()->get('customer.repository')->update([['id' => $this->customerId, 'groupId' => $groupId]], $this->context);
+
+        $versionId = $this->createVersionedOrder($orderId);
+        $versionContext = $this->context->createWithVersionId($versionId);
+        static::getContainer()->get(RecalculationService::class)->recalculate($orderId, $versionContext);
+
+        $recalculated = $this->fetchOrderWithTransactions($orderId, $versionContext);
+        static::assertSame($taxStatus, $recalculated->getTaxStatus());
+        static::assertSame($order['total'], $recalculated->getAmountTotal());
+        static::assertSame($order['total'], $recalculated->getTransactions()?->first()?->getAmount()->getTotalPrice());
+
+        // a product of 119.00 gross and 100.00 net
+        $productId = $this->createProduct('added', 100.0, 19.0);
+        static::getContainer()->get(RecalculationService::class)->addProductToOrder($orderId, $productId, 1, $versionContext);
+
+        $criteria = (new Criteria([$orderId]))->addAssociation('lineItems');
+        $edited = $this->orderRepository->search($criteria, $versionContext)->getEntities()->first();
+        static::assertSame($taxStatus, $edited?->getTaxStatus());
+        $added = $edited->getLineItems()?->firstWhere(static fn (OrderLineItemEntity $item): bool => $item->getIdentifier() === $productId);
+        static::assertSame($addedUnitPrice, $added?->getPrice()?->getUnitPrice());
+    }
+
+    /**
+     * @return iterable<string, array{string, bool, float}>
+     */
+    public static function movedCustomerGroupProvider(): iterable
+    {
+        yield 'a gross order, customer moved to a net group' => [CartPrice::TAX_STATE_GROSS, false, 119.0];
+        yield 'a net order, customer moved to a gross group' => [CartPrice::TAX_STATE_NET, true, 100.0];
+        yield 'a gross order, customer still in a gross group' => [CartPrice::TAX_STATE_GROSS, true, 119.0];
     }
 
     public function testRecalculationKeepsTheAmountOfAPaidTransaction(): void

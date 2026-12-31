@@ -469,6 +469,7 @@ class RecalculationServiceTest extends TestCase
         static::assertNotNull($processor->behavior);
         static::assertSame($keepsTransaction, $processor->behavior->hasPermission(CheckoutPermissions::KEEP_ORDER_TRANSACTION));
         static::assertSame($keepsTransaction, $includesTransactions);
+        static::assertTrue($processor->behavior->hasPermission(CheckoutPermissions::KEEP_ORDER_TAX_STATE));
     }
 
     public static function primaryTransactionStateProvider(): \Generator

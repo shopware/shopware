@@ -297,6 +297,16 @@ class RecalculationService
             }
         }
 
+        /** @var array<array{id?: string}> $lineItems */
+        $lineItems = $orderData['lineItems'] ?? [];
+        foreach ($lineItems as $index => $lineItem) {
+            $original = $order->getLineItems()?->get($lineItem['id'] ?? '');
+            // the payload still names a promotion that was deleted since
+            if ($original !== null && $original->getPromotionId() === null) {
+                unset($orderData['lineItems'][$index]['promotionId']);
+            }
+        }
+
         if ($allowLineItemsDeletion) {
             $this->deleteOldLineItems($orderData, $order, $context);
         }

@@ -230,6 +230,32 @@ class PromotionCollectorTest extends TestCase
         static::assertTrue($error->isPersistent());
     }
 
+    public function testCodeOfAPinnedPromotionDoesNotAddAnotherPromotion(): void
+    {
+        $code = 'promotions-code';
+
+        $pinned = new LineItem(Uuid::randomHex(), LineItem::PROMOTION_LINE_ITEM_TYPE, $code);
+        $pinned->setPayloadValue('promotionId', Uuid::randomHex());
+
+        $cart = new Cart(Uuid::randomHex());
+        $cart->setLineItems(new LineItemCollection([
+            new LineItem(Uuid::randomHex(), LineItem::PRODUCT_LINE_ITEM_TYPE, Uuid::randomHex()),
+            $pinned,
+        ]));
+
+        $this->gateway->method('get')->willReturn(
+            new PromotionCollection([$this->createPromotion(Uuid::randomHex(), $code, [Uuid::randomHex()])]),
+        );
+
+        $cartDataCollection = new CartDataCollection();
+
+        $this->promotionCollector->collect($cartDataCollection, $cart, $this->context, new CartBehavior(OrderConverter::ADMIN_EDIT_ORDER_PERMISSIONS));
+
+        $promotions = $cartDataCollection->get(PromotionProcessor::DATA_KEY);
+        static::assertInstanceOf(LineItemCollection::class, $promotions);
+        static::assertSame([$pinned->getId()], $promotions->getKeys());
+    }
+
     public function testPromotionWithoutDiscount(): void
     {
         $code = 'promotions-code';

@@ -154,7 +154,8 @@ class PromotionCollector implements CartDataCollectorInterface
 
             $currentOrderId = $original->getExtensionOfType(OrderConverter::ORIGINAL_ID, IdStruct::class)?->getId();
 
-            $foundCodes = $discountLineItems->fmap(static fn (LineItem $item): ?string => $item->getReferencedId());
+            $pinnedCodes = $discountLineItems->fmap(static fn (LineItem $item): ?string => $item->getReferencedId());
+            $foundCodes = $pinnedCodes;
 
             // maps the id of an already applied promotion to the code that added it, so additional
             // codes referencing the same promotion can be rejected (a promotion applies once per cart)
@@ -191,6 +192,11 @@ class PromotionCollector implements CartDataCollectorInterface
 
                 $code = $tuple->getCode();
                 $promotionId = $tuple->getPromotion()->getId();
+
+                // another promotion may use the code of a pinned one by now
+                if (\in_array($code, $pinnedCodes, true) && !\array_key_exists($promotionId, $appliedPromotionCodes)) {
+                    continue;
+                }
 
                 // a promotion may only be applied once per cart. if it was already added through
                 // another code (e.g. a second individual code of the same promotion), drop the

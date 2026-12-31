@@ -29,6 +29,9 @@
                         {{ $t('sw-settings-system-check.check-row.category-line', { category: categoryName }) }}
                     </span>
 
+                    <span v-if="tags">
+                        · {{ $t('sw-settings-system-check.check-row.tags', { tags }) }}
+                    </span>
                 </span>
             </span>
 

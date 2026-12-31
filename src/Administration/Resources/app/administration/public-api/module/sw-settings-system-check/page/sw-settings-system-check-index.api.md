@@ -24,9 +24,12 @@ data
   running: any  [private]
 
 computed
+  filteredChecks: SystemCheck[]  [private]
   groups: Array<{ key: string; checks: SystemCheck[] }>  [private]
   isRunning: boolean  [private]
   summary: { variant: string; message: string } | null  [private]
+  tag: string  [private]
+  tagOptions: Array<{ value: string; label: string }>  [private]
 
 methods
   loadChecks(): Promise<void>  [private]
@@ -34,6 +37,7 @@ methods
   poll(): Promise<void>  [private]
   run(names?: string[] | null = null): Promise<void>  [private]
   schedulePoll(): void  [private]
+  setTag(tag: string | null): void  [private]
   settleRunning(): void  [private]
   stopPolling(): void  [private]
   toggleCheck(name: string): void  [private]
@@ -44,6 +48,8 @@ blocks
     sw_settings_system_check_index_content  [private]
       sw_settings_system_check_index_checks  [private]
         sw_settings_system_check_index_summary  [private]
+    sw_settings_system_check_index_sidebar  [private]
+      sw_settings_system_check_index_sidebar_filter  [private]
     sw_settings_system_check_index_smart_bar_header  [private]
 
 position-ids

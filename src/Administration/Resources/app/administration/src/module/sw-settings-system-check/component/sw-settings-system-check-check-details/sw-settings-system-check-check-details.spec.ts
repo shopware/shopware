@@ -9,6 +9,7 @@ function check(status: SystemCheckStatus): SystemCheck {
     return {
         name: 'LocalesReadiness',
         category: 'FEATURE',
+        tags: [],
         ttl: 3600,
         result: {
             name: 'LocalesReadiness',

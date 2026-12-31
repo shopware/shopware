@@ -198,6 +198,12 @@
             <tag name="kernel.event_subscriber"/>
         </service>
 
+        <service id="Shopware\Storefront\Framework\Guard\DoubleSubmitGuard">
+            <argument type="service" id="lock.factory"/>
+            <argument type="service" id="cache.double_submit"/>
+            <argument type="service" id="logger"/>
+        </service>
+
         <service id="Shopware\Storefront\Page\Navigation\NavigationPageLoader">
             <argument type="service" id="Shopware\Storefront\Page\GenericPageLoader"/>
             <argument type="service" id="event_dispatcher"/>

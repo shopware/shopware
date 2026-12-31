@@ -59,6 +59,7 @@ export default class AddToWishlistEvent extends EventAwareAnalyticsEvent
                 'item_brand': productData.brand,
                 'item_variant': productData.variant,
                 'price': productData.value,
+                'discount': productData.discount,
                 ...categories,
             }],
         });

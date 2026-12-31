@@ -34,6 +34,20 @@ describe('plugin/google-analytics/line-item.helper', () => {
             });
         });
 
+        test('returns the promotion discount per unit', () => {
+            document.body.innerHTML = `
+                <div class="hidden-line-items-information">
+                    <span class="hidden-line-item" data-id="product-1" data-price="108.9" data-discount="12.1"></span>
+                    <span class="hidden-line-item" data-id="product-2" data-price="50"></span>
+                </div>
+            `;
+
+            const [discounted, regular] = LineItemHelper.getLineItems();
+
+            expect(discounted).toMatchObject({ price: '108.9', discount: '12.1' });
+            expect(regular.discount).toBeUndefined();
+        });
+
         test('returns line items with categories', () => {
             document.body.innerHTML = `
                 <div class="hidden-line-items-information" data-currency="EUR" data-value="99.99">

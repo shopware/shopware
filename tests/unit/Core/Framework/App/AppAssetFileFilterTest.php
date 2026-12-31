@@ -17,6 +17,11 @@ use Symfony\Component\Yaml\Yaml;
 class AppAssetFileFilterTest extends TestCase
 {
     /**
+     * @var array<array-key, mixed>|null
+     */
+    private static ?array $defaultAllowedExtensions = null;
+
+    /**
      * @return iterable<string, array{string, bool}>
      */
     public static function fileProvider(): iterable
@@ -161,12 +166,16 @@ class AppAssetFileFilterTest extends TestCase
      */
     private static function getDefaultAllowedExtensions(): array
     {
+        if (self::$defaultAllowedExtensions !== null) {
+            return self::$defaultAllowedExtensions;
+        }
+
         $config = Yaml::parseFile(__DIR__ . '/../../../../../src/Core/Framework/Resources/config/packages/shopware.yaml');
         static::assertIsArray($config);
 
         $allowedExtensions = $config['shopware']['filesystem']['allowed_extensions'] ?? null;
         static::assertIsArray($allowedExtensions);
 
-        return $allowedExtensions;
+        return self::$defaultAllowedExtensions = $allowedExtensions;
     }
 }

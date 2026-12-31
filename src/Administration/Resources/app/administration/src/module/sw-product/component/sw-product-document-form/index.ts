@@ -36,20 +36,9 @@ const columns = [
 const { Context, Store, Utils } = Shopware;
 const { cloneDeep, pick } = Utils.object;
 
-const documentCopyFields = [
-    'position',
-    'title',
-    'mediaId',
-    'customFields',
-    'translated',
-] as const;
+const documentCopyFields = ['position', 'title', 'mediaId', 'customFields', 'translated'] as const;
 
-const translationCopyFields = [
-    'languageId',
-    'mediaId',
-    'title',
-    'customFields',
-] as const;
+const translationCopyFields = ['languageId', 'mediaId', 'title', 'customFields'] as const;
 
 /**
  * @private
@@ -57,13 +46,7 @@ const translationCopyFields = [
 export default Shopware.Component.wrapComponentConfig({
     template,
 
-    inject: [
-        'repositoryFactory',
-        'entityFactory',
-        'acl',
-        'productDocumentApiService',
-        'mediaDefaultFolderService',
-    ],
+    inject: ['repositoryFactory', 'entityFactory', 'acl', 'productDocumentApiService', 'mediaDefaultFolderService'],
 
     data() {
         return {

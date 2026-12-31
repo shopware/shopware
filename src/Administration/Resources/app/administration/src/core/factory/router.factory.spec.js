@@ -226,10 +226,7 @@ describe('core/factory/router.factory.js', () => {
             const route = router.resolve('/sw/does-not/exist');
 
             expect(route.name).toBe('sw.not.found.index');
-            expect(route.matched.map((record) => record.name)).toEqual([
-                'core',
-                'sw.not.found.index',
-            ]);
+            expect(route.matched.map((record) => record.name)).toEqual(['core', 'sw.not.found.index']);
             expect(route.matched[1].components.default.name).toBe('sw-not-found');
         });
 

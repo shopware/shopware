@@ -142,11 +142,7 @@ export function fixtureGitHub(
     const requests: string[] = [];
     const registry: Route = (url) =>
         url === `${RAW}/${HEAD_COMMIT}/${FEATURE_REGISTRY_IN_REPOSITORY}` ? respond(featureRegistryOf(options)) : undefined;
-    const routes = [
-        overrides,
-        registry,
-        ...ROUTES,
-    ];
+    const routes = [overrides, registry, ...ROUTES];
 
     return {
         requests,

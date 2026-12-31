@@ -252,14 +252,7 @@ describe('src/module/sw-profile/view/sw-profile-index-search-preferences', () =>
         await wrapper.find(`label[for="${checkboxes[3].attributes('id')}"]`).trigger('click');
         await wrapper.find(`label[for="${checkboxes[5].attributes('id')}"]`).trigger('click');
 
-        expect(checkboxes.map((checkbox) => checkbox.element.checked)).toEqual([
-            true,
-            true,
-            true,
-            false,
-            true,
-            false,
-        ]);
+        expect(checkboxes.map((checkbox) => checkbox.element.checked)).toEqual([true, true, true, false, true, false]);
     });
 
     it('should be able to deselect all', async () => {

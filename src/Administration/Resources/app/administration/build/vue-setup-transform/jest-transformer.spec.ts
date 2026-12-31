@@ -26,10 +26,7 @@ describe('test/transformer/shopwareSetupVueTransformer integration', () => {
         }
     });
 
-    it.each([
-        'process',
-        'getCacheKey',
-    ] as const)('formats author diagnostics for Jest through %s', (method) => {
+    it.each(['process', 'getCacheKey'] as const)('formats author diagnostics for Jest through %s', (method) => {
         const source = stripIndent`
             <template>
                 <div />

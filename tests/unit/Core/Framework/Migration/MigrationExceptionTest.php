@@ -65,4 +65,34 @@ class MigrationExceptionTest extends TestCase
         static::assertSame('Plugin "test" could not be found.', $exception->getMessage());
         static::assertSame(['pluginName' => 'test'], $exception->getParameters());
     }
+
+    public function testBaselineFileNotReadable(): void
+    {
+        $exception = MigrationException::baselineFileNotReadable('/baseline/schema.sql');
+
+        static::assertSame(Response::HTTP_INTERNAL_SERVER_ERROR, $exception->getStatusCode());
+        static::assertSame('FRAMEWORK__MIGRATION_BASELINE_FILE_NOT_READABLE', $exception->getErrorCode());
+        static::assertSame('The baseline file "/baseline/schema.sql" does not exist or is not readable.', $exception->getMessage());
+        static::assertSame(['path' => '/baseline/schema.sql'], $exception->getParameters());
+    }
+
+    public function testInvalidBaselineFile(): void
+    {
+        $exception = MigrationException::invalidBaselineFile('/baseline/seeders.php', 'Expected the file to return an array.');
+
+        static::assertSame(Response::HTTP_INTERNAL_SERVER_ERROR, $exception->getStatusCode());
+        static::assertSame('FRAMEWORK__MIGRATION_INVALID_BASELINE_FILE', $exception->getErrorCode());
+        static::assertSame('The baseline file "/baseline/seeders.php" is invalid: Expected the file to return an array.', $exception->getMessage());
+        static::assertSame(['path' => '/baseline/seeders.php', 'reason' => 'Expected the file to return an array.'], $exception->getParameters());
+    }
+
+    public function testBaselineDumpFailed(): void
+    {
+        $exception = MigrationException::baselineDumpFailed('3 migrations are not executed.');
+
+        static::assertSame(Response::HTTP_INTERNAL_SERVER_ERROR, $exception->getStatusCode());
+        static::assertSame('FRAMEWORK__MIGRATION_BASELINE_DUMP_FAILED', $exception->getErrorCode());
+        static::assertSame('The baseline can not be dumped from this database: 3 migrations are not executed.', $exception->getMessage());
+        static::assertSame(['reason' => '3 migrations are not executed.'], $exception->getParameters());
+    }
 }

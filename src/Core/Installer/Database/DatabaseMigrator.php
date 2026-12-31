@@ -7,6 +7,7 @@ use Psr\Clock\ClockInterface;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Adapter\Storage\MySQLKeyValueStorage;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Migration\Baseline\BaselineInstaller;
 use Shopware\Core\Framework\Update\Services\VersionHistory;
 use Shopware\Core\Framework\Update\Services\VersionHistoryEntryType;
 use Shopware\Core\Installer\Requirements\IniConfigReader;
@@ -23,7 +24,8 @@ class DatabaseMigrator
         private readonly MigrationCollectionFactory $migrationFactory,
         private readonly string $version,
         private readonly IniConfigReader $iniConfigReader,
-        private readonly ClockInterface $clock
+        private readonly ClockInterface $clock,
+        private readonly BaselineInstaller $baselineInstaller,
     ) {
     }
 
@@ -38,8 +40,15 @@ class DatabaseMigrator
 
         if ($offset === 0) {
             $this->adapter->initializeShopwareDb($connection);
+            // does nothing if migrations were executed before, but continues an import the last request did not finish
+            $baselineImported = $this->baselineInstaller->install($connection, $migrationLoader, $this->version);
 
             $coreMigrations->sync();
+
+            if ($baselineImported) {
+                // the migrations of the baseline are done, so the progress starts behind them
+                $offset = ($coreMigrations->getTotalMigrationCount() - \count($coreMigrations->getExecutableMigrations())) * 2;
+            }
         }
 
         // Use 7s as request cap so the UI stays responsive; 0/-1 mean unlimited PHP runtime.

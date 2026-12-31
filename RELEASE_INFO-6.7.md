@@ -1975,6 +1975,22 @@ shopware:
         enforce_release_package: true
 ```
 
+### New installations can be created from a baseline
+
+From 6.8 on, `bin/console system:install` and the web installer import a baseline of the database instead of executing all migrations since 6.0.
+The feature flag `V6_8_0_0` enables this already.
+Migrations that are not part of the baseline are executed afterwards, as before.
+In our measurement `system:install --basic-setup` took about 10 instead of 31 seconds.
+
+The ids of the base data, for example of countries, mail templates and flows, are still generated per installation.
+The base data of an installation from the baseline differs in two places:
+
+- `mail_template_type.template_data` is empty.
+- `flow_sequence.config.mailTemplateTypeId` of the default flows contains the id of the mail template type. Before, it contained an id that belongs to no mail template type.
+
+Updates of existing shops do not change.
+`bin/console system:install --no-baseline` creates the database with all migrations.
+
 ### Main product detail pages can show the URL of the displayed variant
 
 The new listing setting `core.listing.showDisplayedVariantUrl` ("Show URL of displayed variant") is disabled by default.

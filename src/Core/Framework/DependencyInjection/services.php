@@ -83,7 +83,11 @@ use Shopware\Core\Framework\Log\Monolog\SensitiveRequestProcessor;
 use Shopware\Core\Framework\Log\ScheduledTask\LogCleanupTask;
 use Shopware\Core\Framework\Log\ScheduledTask\LogCleanupTaskHandler;
 use Shopware\Core\Framework\Log\SystemActivitySubscriber;
+use Shopware\Core\Framework\Migration\Baseline\BaselineDumper;
+use Shopware\Core\Framework\Migration\Baseline\BaselineInstaller;
+use Shopware\Core\Framework\Migration\Baseline\BaselineLocator;
 use Shopware\Core\Framework\Migration\Command\CreateMigrationCommand;
+use Shopware\Core\Framework\Migration\Command\DumpBaselineCommand;
 use Shopware\Core\Framework\Migration\Command\MigrationCommand;
 use Shopware\Core\Framework\Migration\Command\MigrationDestructiveCommand;
 use Shopware\Core\Framework\Migration\Command\RefreshMigrationCommand;
@@ -322,6 +326,26 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->args([
             service('doctrine.dbal.migration_connection'),
             service('logger'),
+        ]);
+
+    $services->set(BaselineLocator::class);
+
+    $services->set(BaselineDumper::class)
+        ->args([
+            service('doctrine.dbal.migration_connection'),
+        ]);
+
+    $services->set(DumpBaselineCommand::class)
+        ->args([
+            service(BaselineDumper::class),
+            param('kernel.project_dir'),
+            service(Filesystem::class),
+        ])
+        ->tag('console.command');
+
+    $services->set(BaselineInstaller::class)
+        ->args([
+            service(BaselineLocator::class),
         ]);
 
     $services->set(MigrationCollectionLoader::class)

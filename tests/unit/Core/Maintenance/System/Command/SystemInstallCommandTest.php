@@ -10,8 +10,11 @@ use Shopware\Core\Framework\Adapter\Cache\CacheClearer;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Event\SystemInstallCompletedEvent;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Migration\Baseline\BaselineInstaller;
+use Shopware\Core\Framework\Migration\MigrationCollectionLoader;
 use Shopware\Core\Framework\Test\TestCaseBase\EnvTestBehaviour;
 use Shopware\Core\Installer\Finish\SystemLocker;
+use Shopware\Core\Kernel;
 use Shopware\Core\Maintenance\System\Command\SystemInstallCommand;
 use Shopware\Core\Maintenance\System\Service\DatabaseConnectionFactory;
 use Shopware\Core\Maintenance\System\Service\SetupDatabaseAdapter;
@@ -60,6 +63,63 @@ class SystemInstallCommandTest extends TestCase
         $result = $command->run(new ArrayInput(['--basic-setup' => true]), new BufferedOutput());
 
         static::assertSame(Command::SUCCESS, $result);
+    }
+
+    public function testBaselineIsImportedIntoAFreshDatabase(): void
+    {
+        $baselineInstaller = $this->createMock(BaselineInstaller::class);
+        $baselineInstaller->expects($this->once())
+            ->method('install')
+            ->with(static::isInstanceOf(Connection::class), static::isInstanceOf(MigrationCollectionLoader::class), Kernel::SHOPWARE_FALLBACK_VERSION)
+            ->willReturn(true);
+
+        $command = $this->prepareCommandInstanceWithDefaultInstallCommands(['assets:install'], baselineInstaller: $baselineInstaller, importedBaseSchema: true);
+
+        $output = new BufferedOutput();
+        $result = $command->run(new ArrayInput([]), $output);
+
+        static::assertSame(Command::SUCCESS, $result);
+        static::assertStringContainsString('Imported baseline', $output->fetch());
+    }
+
+    public function testVersionWithoutBaselineIsInstalledByMigrations(): void
+    {
+        $baselineInstaller = $this->createMock(BaselineInstaller::class);
+        $baselineInstaller->expects($this->once())->method('install')->willReturn(false);
+
+        $command = $this->prepareCommandInstanceWithDefaultInstallCommands(['assets:install'], baselineInstaller: $baselineInstaller, importedBaseSchema: true);
+
+        $output = new BufferedOutput();
+        $result = $command->run(new ArrayInput([]), $output);
+
+        static::assertSame(Command::SUCCESS, $result);
+        static::assertStringNotContainsString('Imported baseline', $output->fetch());
+    }
+
+    public function testExistingDatabaseIsLeftToTheBaselineInstaller(): void
+    {
+        // it continues an import that was interrupted, and does nothing if migrations were executed before
+        $baselineInstaller = $this->createMock(BaselineInstaller::class);
+        $baselineInstaller->expects($this->once())->method('install')->willReturn(true);
+
+        $command = $this->prepareCommandInstanceWithDefaultInstallCommands(['assets:install'], baselineInstaller: $baselineInstaller);
+
+        $output = new BufferedOutput();
+        static::assertSame(Command::SUCCESS, $command->run(new ArrayInput([]), $output));
+
+        $display = $output->fetch();
+        static::assertStringNotContainsString('Imported base schema.sql', $display);
+        static::assertStringContainsString('Imported baseline', $display);
+    }
+
+    public function testBaselineCanBeSkipped(): void
+    {
+        $baselineInstaller = $this->createMock(BaselineInstaller::class);
+        $baselineInstaller->expects($this->never())->method('install');
+
+        $command = $this->prepareCommandInstanceWithDefaultInstallCommands(['assets:install'], baselineInstaller: $baselineInstaller, importedBaseSchema: true);
+
+        static::assertSame(Command::SUCCESS, $command->run(new ArrayInput(['--no-baseline' => true]), new BufferedOutput()));
     }
 
     public function testAssetsInstallCanBeSkipped(): void
@@ -133,7 +193,10 @@ class SystemInstallCommandTest extends TestCase
             static::createStub(CacheClearer::class),
             $this->createSystemLocker(expectLock: false),
             new NativeClock(),
-            $dispatcher
+            $dispatcher,
+            static::createStub(BaselineInstaller::class),
+            static::createStub(MigrationCollectionLoader::class),
+            Kernel::SHOPWARE_FALLBACK_VERSION,
         );
 
         $application = new class extends Application {
@@ -190,7 +253,10 @@ class SystemInstallCommandTest extends TestCase
                 static::createStub(CacheClearer::class),
                 static::createStub(SystemLocker::class),
                 new NativeClock(),
-                new EventDispatcher()
+                new EventDispatcher(),
+                static::createStub(BaselineInstaller::class),
+                static::createStub(MigrationCollectionLoader::class),
+                Kernel::SHOPWARE_FALLBACK_VERSION,
             )
         );
         $application->setDispatcher($dispatcher);
@@ -248,14 +314,20 @@ class SystemInstallCommandTest extends TestCase
     /**
      * @param array<string> $expectedCommands
      */
-    private function prepareCommandInstance(array $expectedCommands = [], ?EventDispatcherInterface $eventDispatcher = null, ?SystemLocker $systemLocker = null): SystemInstallCommand
-    {
+    private function prepareCommandInstance(
+        array $expectedCommands = [],
+        ?EventDispatcherInterface $eventDispatcher = null,
+        ?SystemLocker $systemLocker = null,
+        ?BaselineInstaller $baselineInstaller = null,
+        bool $importedBaseSchema = false,
+    ): SystemInstallCommand {
         $connection = static::createStub(Connection::class);
         $connectionFactory = static::createStub(DatabaseConnectionFactory::class);
 
         $connectionFactory->method('getConnection')->willReturn($connection);
 
         $setupDatabaseAdapterMock = static::createStub(SetupDatabaseAdapter::class);
+        $setupDatabaseAdapterMock->method('initializeShopwareDb')->willReturn($importedBaseSchema);
 
         $systemInstallCmd = new SystemInstallCommand(
             __DIR__,
@@ -264,7 +336,10 @@ class SystemInstallCommandTest extends TestCase
             static::createStub(CacheClearer::class),
             $systemLocker ?? static::createStub(SystemLocker::class),
             new NativeClock(),
-            $eventDispatcher ?? new EventDispatcher()
+            $eventDispatcher ?? new EventDispatcher(),
+            $baselineInstaller ?? static::createStub(BaselineInstaller::class),
+            static::createStub(MigrationCollectionLoader::class),
+            Kernel::SHOPWARE_FALLBACK_VERSION,
         );
 
         $application = $this->createMock(Application::class);
@@ -283,8 +358,13 @@ class SystemInstallCommandTest extends TestCase
     /**
      * @param array<string> $additionalCommands
      */
-    private function prepareCommandInstanceWithDefaultInstallCommands(array $additionalCommands = [], ?EventDispatcherInterface $dispatcher = null, ?SystemLocker $systemLocker = null): SystemInstallCommand
-    {
+    private function prepareCommandInstanceWithDefaultInstallCommands(
+        array $additionalCommands = [],
+        ?EventDispatcherInterface $dispatcher = null,
+        ?SystemLocker $systemLocker = null,
+        ?BaselineInstaller $baselineInstaller = null,
+        bool $importedBaseSchema = false,
+    ): SystemInstallCommand {
         $defaultCommands = [
             'database:migrate',
             'database:migrate-destructive',
@@ -297,6 +377,6 @@ class SystemInstallCommandTest extends TestCase
             'cache:clear',
         ];
 
-        return $this->prepareCommandInstance(array_merge($defaultCommands, $additionalCommands), $dispatcher, $systemLocker);
+        return $this->prepareCommandInstance(array_merge($defaultCommands, $additionalCommands), $dispatcher, $systemLocker, $baselineInstaller, $importedBaseSchema);
     }
 }

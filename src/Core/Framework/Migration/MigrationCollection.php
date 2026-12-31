@@ -31,6 +31,16 @@ class MigrationCollection
         return $this->migrationSource->getName();
     }
 
+    /**
+     * @internal
+     *
+     * @return array<string, string> the migration namespaces indexed by their directory
+     */
+    public function getSourceDirectories(): array
+    {
+        return $this->migrationSource->getSourceDirectories();
+    }
+
     public function sync(): void
     {
         $insertQuery = new MultiInsertQueryQueue($this->connection, 250, true);

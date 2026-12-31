@@ -12,11 +12,13 @@ use Shopware\Core\Content\Cms\DataResolver\Element\ElementDataCollection;
 use Shopware\Core\Content\Cms\DataResolver\FieldConfig;
 use Shopware\Core\Content\Cms\DataResolver\FieldConfigCollection;
 use Shopware\Core\Content\Cms\SalesChannel\Struct\ProductSliderStruct;
+use Shopware\Core\Content\Product\Aggregate\ProductVisibility\ProductVisibilityDefinition;
 use Shopware\Core\Content\Product\Cms\ProductSlider\ProductStreamProcessor;
 use Shopware\Core\Content\Product\Events\ProductSliderStreamCriteriaEvent;
 use Shopware\Core\Content\Product\ProductCollection;
 use Shopware\Core\Content\Product\ProductDefinition;
 use Shopware\Core\Content\Product\SalesChannel\Listing\ProductListingLoader;
+use Shopware\Core\Content\Product\SalesChannel\ProductAvailableFilter;
 use Shopware\Core\Content\Product\SalesChannel\ProductCloseoutFilter;
 use Shopware\Core\Content\Product\SalesChannel\ProductCloseoutFilterFactory;
 use Shopware\Core\Content\ProductStream\ProductStreamException;
@@ -119,10 +121,16 @@ class ProductStreamProcessorTest extends TestCase
         static::assertInstanceOf(Criteria::class, $criteria);
 
         $filters = $criteria->getFilters();
-        static::assertCount(2, $filters);
+        static::assertCount(3, $filters);
 
         $filter = array_shift($filters);
         static::assertEquals($this->getFilter(), $filter);
+
+        $filter = array_shift($filters);
+        static::assertEquals(
+            new ProductAvailableFilter($resolverContext->getSalesChannelContext()->getSalesChannelId(), ProductVisibilityDefinition::VISIBILITY_ALL),
+            $filter
+        );
 
         $filter = array_shift($filters);
         $groupingFilter = new NotEqualsFilter('displayGroup', null);
@@ -154,7 +162,7 @@ class ProductStreamProcessorTest extends TestCase
         $list = $collection->all();
         $criteria = $list[ProductDefinition::class]['product-slider-entity-fallback_id'] ?? null;
         static::assertInstanceOf(Criteria::class, $criteria);
-        static::assertCount(1, $criteria->getFilters());
+        static::assertCount(2, $criteria->getFilters());
         static::assertCount(0, $criteria->getGroupFields());
         static::assertTrue($criteria->hasState(ProductListingLoader::STATE_SKIP_ADD_GROUPING));
     }
@@ -341,7 +349,10 @@ class ProductStreamProcessorTest extends TestCase
 
         $criteria = $collection->all()[ProductDefinition::class]['product-slider-entity-fallback_id'] ?? null;
         static::assertInstanceOf(Criteria::class, $criteria);
-        static::assertEquals([new NotEqualsFilter('displayGroup', null)], $criteria->getFilters());
+        static::assertEquals([
+            new ProductAvailableFilter($resolverContext->getSalesChannelContext()->getSalesChannelId(), ProductVisibilityDefinition::VISIBILITY_ALL),
+            new NotEqualsFilter('displayGroup', null),
+        ], $criteria->getFilters());
     }
 
     public function testCollectDoesNotSwallowDeprecationFromBuildFiltersFallback(): void
@@ -628,7 +639,7 @@ class ProductStreamProcessorTest extends TestCase
         $criteria = $this->collectPriceSortedCriteria(false);
 
         static::assertFalse($criteria->hasState(Criteria::STATE_SORTING_RANKED_GROUPING));
-        static::assertCount(2, $criteria->getFilters());
+        static::assertCount(3, $criteria->getFilters());
     }
 
     public function testEnrichKeepsTheRankedVariantsWhenIgnoringTheMainVariant(): void

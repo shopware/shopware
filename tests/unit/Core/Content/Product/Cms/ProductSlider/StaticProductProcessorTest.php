@@ -10,9 +10,11 @@ use Shopware\Core\Content\Cms\DataResolver\Element\ElementDataCollection;
 use Shopware\Core\Content\Cms\DataResolver\FieldConfig;
 use Shopware\Core\Content\Cms\DataResolver\FieldConfigCollection;
 use Shopware\Core\Content\Cms\SalesChannel\Struct\ProductSliderStruct;
+use Shopware\Core\Content\Product\Aggregate\ProductVisibility\ProductVisibilityDefinition;
 use Shopware\Core\Content\Product\Cms\ProductSlider\StaticProductProcessor;
 use Shopware\Core\Content\Product\Events\ProductSliderStaticCriteriaEvent;
 use Shopware\Core\Content\Product\ProductCollection;
+use Shopware\Core\Content\Product\SalesChannel\ProductAvailableFilter;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityCollection;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
@@ -90,6 +92,10 @@ class StaticProductProcessorTest extends TestCase
 
         static::assertTrue($criteria->hasAssociation('options'));
         static::assertTrue($criteria->getAssociation('options')->hasAssociation('group'));
+        static::assertEquals(
+            [new ProductAvailableFilter($resolverContext->getSalesChannelContext()->getSalesChannelId(), ProductVisibilityDefinition::VISIBILITY_ALL)],
+            $criteria->getFilters()
+        );
     }
 
     public function testCollectEventCanModifyCriteria(): void

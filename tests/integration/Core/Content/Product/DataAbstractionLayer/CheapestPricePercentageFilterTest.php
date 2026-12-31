@@ -49,7 +49,7 @@ class CheapestPricePercentageFilterTest extends TestCase
         static::assertNotContains($noListPriceId, $result->getIds());
     }
 
-    public function testPercentageLessThanOrEqual100IncludesAllProductsWithListPrice(): void
+    public function testPercentageLessThanOrEqual100IncludesProductsWithoutListPrice(): void
     {
         $heavilyDiscounted = Uuid::randomHex();
         $slightlyDiscounted = Uuid::randomHex();
@@ -69,7 +69,7 @@ class CheapestPricePercentageFilterTest extends TestCase
         static::assertContains($heavilyDiscounted, $result->getIds());
         static::assertContains($slightlyDiscounted, $result->getIds());
         static::assertContains($noDiscount, $result->getIds(), 'percentage=100 should match LTE 100');
-        static::assertNotContains($noListPrice, $result->getIds(), 'product without list price must not match');
+        static::assertContains($noListPrice, $result->getIds(), 'without a list price nothing is taken off, so the ratio is 100');
     }
 
     public function testPercentageLessThan100ExcludesNonDiscountedProducts(): void
@@ -136,7 +136,7 @@ class CheapestPricePercentageFilterTest extends TestCase
         static::assertNotContains($noListPriceId, $result->getIds());
     }
 
-    public function testPercentageEquals100MatchesNonDiscountedWithListPrice(): void
+    public function testPercentageEquals100MatchesProductsWithoutDiscount(): void
     {
         $nonDiscounted = Uuid::randomHex();
         $discounted = Uuid::randomHex();
@@ -153,7 +153,34 @@ class CheapestPricePercentageFilterTest extends TestCase
 
         static::assertContains($nonDiscounted, $result->getIds(), 'Product with price=listPrice (percentage=100) should match');
         static::assertNotContains($discounted, $result->getIds(), 'Discounted product should not match percentage=100');
-        static::assertNotContains($noListPrice, $result->getIds(), 'Product without list price should not match percentage=100');
+        static::assertContains($noListPrice, $result->getIds(), 'without a list price nothing is taken off, so the ratio is 100');
+    }
+
+    public function testParentCreatedWithItsVariantHasNoRatio(): void
+    {
+        $parentId = Uuid::randomHex();
+        $variantId = Uuid::randomHex();
+
+        static::getContainer()->get('product.repository')->create([[
+            'id' => $parentId,
+            'productNumber' => $parentId,
+            'name' => 'Percentage test ' . $parentId,
+            'stock' => 10,
+            'active' => true,
+            'price' => [['currencyId' => Defaults::CURRENCY, 'gross' => 95.0, 'net' => 95.0, 'linked' => false]],
+            'tax' => ['name' => 'test', 'taxRate' => 19],
+            'visibilities' => [['salesChannelId' => TestDefaults::SALES_CHANNEL, 'visibility' => 30]],
+            'children' => [['id' => $variantId, 'productNumber' => $variantId, 'stock' => 10]],
+        ]], $this->salesChannelContext->getContext());
+
+        $criteria = new Criteria([$parentId, $variantId]);
+        $criteria->addFilter(new EqualsFilter('product.cheapestPrice.percentage', 100));
+
+        static::assertSame(
+            [$variantId],
+            $this->searchIds($criteria)->getIds(),
+            'the parent has no cheapest price of its own, only its variant has the price without a list price'
+        );
     }
 
     public function testPriceFieldPercentageFilterExcludesProductsWithoutListPrice(): void

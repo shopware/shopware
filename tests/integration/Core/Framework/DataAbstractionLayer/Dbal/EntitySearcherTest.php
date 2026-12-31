@@ -492,6 +492,115 @@ class EntitySearcherTest extends TestCase
         static::assertSame([], $result->getIds());
     }
 
+    public function testGroupedExactTotalCountCountsEveryGroup(): void
+    {
+        $ids = $this->createSportProducts();
+
+        $criteria = new Criteria();
+        $criteria->addGroupField(new FieldGrouping('displayGroup'));
+        $criteria->addFilter(new EqualsAnyFilter('parentId', [$ids->get('parent-a'), $ids->get('parent-b')]));
+        $criteria->addSorting(new FieldSorting('name', FieldSorting::DESCENDING), new FieldSorting('id'));
+        $criteria->setLimit(1);
+        $criteria->setTotalCountMode(Criteria::TOTAL_COUNT_MODE_EXACT);
+
+        $result = $this->searchProducts($criteria);
+
+        static::assertSame(2, $result->getTotal());
+        static::assertCount(1, $result->getIds());
+        $id = $result->firstId();
+        static::assertContains($id, [$ids->get('b1'), $ids->get('b2')]);
+        static::assertArrayNotHasKey('_total', $result->getDataOfId($id));
+    }
+
+    public function testExactTotalCountKeepsTheOrderOfAGroupedPageWithoutASorting(): void
+    {
+        $ids = new IdsCollection();
+        $products = [];
+        foreach (range(1, 12) as $i) {
+            $products[] = (new ProductBuilder($ids, 'group-' . $i))->price(100)->build();
+        }
+        static::getContainer()->get('product.repository')->create($products, Context::createDefaultContext());
+
+        $criteria = new Criteria();
+        $criteria->addGroupField(new FieldGrouping('displayGroup'));
+        $criteria->addFilter(new EqualsAnyFilter('id', array_values($ids->prefixed('group-'))));
+        $criteria->setLimit(5);
+        $withoutTotal = $this->searchProducts($criteria);
+
+        $criteria->setTotalCountMode(Criteria::TOTAL_COUNT_MODE_EXACT);
+        $withTotal = $this->searchProducts($criteria);
+
+        static::assertSame(12, $withTotal->getTotal());
+        static::assertSame($withoutTotal->getIds(), $withTotal->getIds());
+    }
+
+    #[DataProvider('tiedSortingProvider')]
+    public function testExactTotalCountKeepsTheOrderOfEqualSortValues(bool $grouped): void
+    {
+        $ids = new IdsCollection();
+        $products = [];
+        foreach (range(1, 60) as $i) {
+            $products[] = (new ProductBuilder($ids, 'tied-' . $i))->price(100)->stock(5)
+                ->tag('tied-tag-a')->tag('tied-tag-b')->build();
+        }
+        static::getContainer()->get('product.repository')->create($products, Context::createDefaultContext());
+
+        $criteria = new Criteria();
+        $criteria->addFilter(new EqualsAnyFilter('id', array_values($ids->prefixed('tied-'))));
+        $criteria->addFilter(new ContainsFilter('tags.name', 'tied-tag'));
+        $criteria->addSorting(new FieldSorting('stock'));
+        $criteria->setLimit(10);
+        if ($grouped) {
+            $criteria->addGroupField(new FieldGrouping('displayGroup'));
+        }
+
+        foreach ([0, 10] as $offset) {
+            $criteria->setOffset($offset);
+            $criteria->setTotalCountMode(Criteria::TOTAL_COUNT_MODE_NONE);
+            $withoutTotal = $this->searchProducts($criteria);
+
+            $criteria->setTotalCountMode(Criteria::TOTAL_COUNT_MODE_EXACT);
+            $withTotal = $this->searchProducts($criteria);
+
+            static::assertSame(60, $withTotal->getTotal());
+            static::assertSame($withoutTotal->getIds(), $withTotal->getIds());
+        }
+    }
+
+    /**
+     * @return iterable<string, array{bool}>
+     */
+    public static function tiedSortingProvider(): iterable
+    {
+        yield 'to-many filter' => [false];
+        yield 'to-many filter with a grouping' => [true];
+    }
+
+    public function testToManyFilteredExactTotalCountCountsEveryEntity(): void
+    {
+        $ids = new IdsCollection();
+        $products = [];
+        foreach (['Charlie', 'Bravo', 'Alpha'] as $name) {
+            $products[] = (new ProductBuilder($ids, $name))->name($name)->price(100)
+                ->tag($name . '-window-a')->tag($name . '-window-b')->build();
+        }
+        $products[] = (new ProductBuilder($ids, 'Delta'))->name('Delta')->price(100)->tag('Delta-other')->build();
+        static::getContainer()->get('product.repository')->create($products, Context::createDefaultContext());
+
+        $criteria = new Criteria();
+        $criteria->addFilter(new EqualsAnyFilter('id', array_values($ids->getList(['Alpha', 'Bravo', 'Charlie', 'Delta']))));
+        $criteria->addFilter(new ContainsFilter('tags.name', 'window'));
+        $criteria->addSorting(new FieldSorting('name', FieldSorting::ASCENDING, true), new FieldSorting('id'));
+        $criteria->setLimit(2);
+        $criteria->setTotalCountMode(Criteria::TOTAL_COUNT_MODE_EXACT);
+
+        $result = $this->searchProducts($criteria);
+
+        static::assertSame(3, $result->getTotal());
+        static::assertSame([$ids->get('Alpha'), $ids->get('Bravo')], $result->getIds());
+        static::assertArrayNotHasKey('_total', $result->getDataOfId($ids->get('Alpha')));
+    }
+
     public function testScoredExactTotalCountWithAnAssociationScoreFieldSurvivesJoinBufferedPlans(): void
     {
         $ids = $this->createSportProducts();
@@ -559,6 +668,24 @@ class EntitySearcherTest extends TestCase
         $result = $this->searchProducts($criteria);
 
         static::assertSame([$ids->get('b1')], array_values($result->getIds()));
+    }
+
+    public function testSortingRankingCountsEveryGroupOfAFullPage(): void
+    {
+        $ids = $this->createSportProducts();
+
+        $criteria = $this->createScoreRankedCriteria($ids);
+        $criteria->addState(Criteria::STATE_SORTING_RANKED_GROUPING);
+        $criteria->addSorting(new FieldSorting('name', FieldSorting::ASCENDING), new FieldSorting('id'));
+        $criteria->setLimit(1);
+        $criteria->setOffset(1);
+        $criteria->setTotalCountMode(Criteria::TOTAL_COUNT_MODE_EXACT);
+
+        $result = $this->searchProducts($criteria);
+
+        static::assertSame(2, $result->getTotal());
+        static::assertSame([$ids->get('b2')], array_values($result->getIds()));
+        static::assertSame([], array_intersect(['_total', '_group_0'], array_keys($result->getDataOfId($ids->get('b2')))));
     }
 
     public function testSortingRankingOfScoredSearchesCountsEveryGroup(): void

@@ -14,7 +14,8 @@ class ProductExportPartialGeneration implements AsyncMessageInterface
     public function __construct(
         private readonly string $productExportId,
         private readonly string $salesChannelId,
-        private readonly int $offset = 0
+        private readonly int $offset = 0,
+        private readonly bool $sparse = false
     ) {
     }
 
@@ -34,5 +35,10 @@ class ProductExportPartialGeneration implements AsyncMessageInterface
     public function getSalesChannelId(): string
     {
         return $this->salesChannelId;
+    }
+
+    public function isSparse(): bool
+    {
+        return $this->sparse;
     }
 }

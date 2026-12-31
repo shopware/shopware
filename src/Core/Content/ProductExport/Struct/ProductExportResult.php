@@ -19,7 +19,8 @@ class ProductExportResult
         private readonly array $errors,
         private readonly int $total = 0,
         private readonly int $offset = 0,
-        private readonly bool $hasNextBatch = false
+        private readonly bool $hasNextBatch = false,
+        private readonly bool $sparse = false
     ) {
         if ($total !== 0) {
             Feature::triggerDeprecationOrThrow('v6.8.0.0', 'Passing $total is deprecated');
@@ -69,10 +70,15 @@ class ProductExportResult
     }
 
     /**
-     * True when the last batch returned a full buffer, i.e. another batch should follow.
+     * True when another batch should follow.
      */
     public function hasNextBatch(): bool
     {
         return $this->hasNextBatch;
+    }
+
+    public function isSparse(): bool
+    {
+        return $this->sparse;
     }
 }

@@ -67,7 +67,7 @@ final readonly class ProductExportPartialGenerationHandler
         $offset = $productExportPartialGeneration->getOffset();
         $filePath = $this->productExportFileHandler->getFilePath($productExport, true);
 
-        $exportResult = $this->runExport($productExport, $offset, $context);
+        $exportResult = $this->runExport($productExport, $offset, $productExportPartialGeneration->isSparse(), $context);
 
         if ($exportResult === null) {
             $this->finalizeExport($productExport, $filePath);
@@ -86,7 +86,8 @@ final readonly class ProductExportPartialGenerationHandler
                 new ProductExportPartialGeneration(
                     productExportId: $productExportPartialGeneration->getProductExportId(),
                     salesChannelId: $productExportPartialGeneration->getSalesChannelId(),
-                    offset: $exportResult->getOffset()
+                    offset: $exportResult->getOffset(),
+                    sparse: $exportResult->isSparse()
                 )
             );
 
@@ -128,6 +129,7 @@ final readonly class ProductExportPartialGenerationHandler
     private function runExport(
         ProductExportEntity $productExport,
         int $offset,
+        bool $sparse,
         Context $context
     ): ?ProductExportResult {
         // Mark running on every batch: this refreshes product_export.updated_at, which
@@ -152,7 +154,8 @@ final readonly class ProductExportPartialGenerationHandler
                 generateHeader: false,
                 generateFooter: false,
                 offset: $offset,
-                allowEmpty: true
+                allowEmpty: true,
+                sparse: $sparse
             )
         );
     }

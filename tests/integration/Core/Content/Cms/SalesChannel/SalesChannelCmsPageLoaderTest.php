@@ -4,6 +4,7 @@ namespace Shopware\Tests\Integration\Core\Content\Cms\SalesChannel;
 
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Category\CategoryCollection;
+use Shopware\Core\Content\Cms\CmsPageEvents;
 use Shopware\Core\Content\Cms\DataResolver\FieldConfig;
 use Shopware\Core\Content\Cms\DataResolver\FieldConfigCollection;
 use Shopware\Core\Content\Cms\SalesChannel\SalesChannelCmsPageLoader;
@@ -16,6 +17,7 @@ use Shopware\Core\Framework\Test\TestCaseBase\SalesChannelFunctionalTestBehaviou
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextService;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
+use Shopware\Core\Test\Integration\EventDispatcher\EventHookDispatcher;
 use Symfony\Component\HttpFoundation\Request;
 
 /**
@@ -278,5 +280,110 @@ class SalesChannelCmsPageLoaderTest extends TestCase
         $config = $pages->getEntities()->first()?->getSections()?->getBlocks()->getSlots()->get(self::$firstSlotId)?->getConfig();
         static::assertIsArray($config);
         static::assertSame('overwrittenByCategory', $config['content']['value']);
+    }
+
+    public function testCachedLayoutSkipsRepositorySearchAndInvalidatesOnSlotOrPageUpdate(): void
+    {
+        $pageId = self::$category['cmsPage']['id'];
+        $counter = new class {
+            public int $loads = 0;
+        };
+
+        EventHookDispatcher::fromContainer(static::getContainer())->on(
+            CmsPageEvents::PAGE_LOADED_EVENT,
+            static function () use ($counter): void {
+                ++$counter->loads;
+            }
+        );
+
+        // First load populates cache.object via cms_page.repository
+        $first = $this->salesChannelCmsPageLoader->load(
+            new Request(),
+            new Criteria([$pageId]),
+            $this->salesChannelContext,
+            [
+                self::$firstSlotId => [
+                    'content' => [
+                        'source' => 'static',
+                        'value' => 'firstOverride',
+                    ],
+                ],
+            ],
+        );
+
+        static::assertSame(1, $counter->loads);
+        static::assertSame(
+            'firstOverride',
+            $first->getEntities()->first()?->getSections()?->getBlocks()->getSlots()->get(self::$firstSlotId)?->getConfig()['content']['value'] ?? null,
+        );
+
+        // Second load hits cache without querying cms_page.repository and preserves original default config
+        $second = $this->salesChannelCmsPageLoader->load(
+            new Request(),
+            new Criteria([$pageId]),
+            $this->salesChannelContext,
+        );
+
+        static::assertSame(1, $counter->loads);
+        static::assertSame(
+            'initial',
+            $second->getEntities()->first()?->getSections()?->getBlocks()->getSlots()->get(self::$firstSlotId)?->getConfig()['content']['value'] ?? null,
+        );
+
+        // Updating a child cms_slot directly invalidates the cached layout
+        static::getContainer()->get('cms_slot.repository')->update([
+            [
+                'id' => self::$firstSlotId,
+                'config' => [
+                    'content' => [
+                        'source' => 'static',
+                        'value' => 'updatedInSlot',
+                    ],
+                ],
+            ],
+        ], $this->salesChannelContext->getContext());
+
+        $afterSlotUpdate = $this->salesChannelCmsPageLoader->load(
+            new Request(),
+            new Criteria([$pageId]),
+            $this->salesChannelContext,
+        );
+
+        static::assertSame(2, $counter->loads);
+        static::assertSame(
+            'updatedInSlot',
+            $afterSlotUpdate->getEntities()->first()?->getSections()?->getBlocks()->getSlots()->get(self::$firstSlotId)?->getConfig()['content']['value'] ?? null,
+        );
+
+        // Updating cms_page directly invalidates the cached layout
+        static::getContainer()->get('cms_page.repository')->update([
+            [
+                'id' => $pageId,
+                'name' => 'updated page name',
+            ],
+        ], $this->salesChannelContext->getContext());
+
+        $afterPageUpdate = $this->salesChannelCmsPageLoader->load(
+            new Request(),
+            new Criteria([$pageId]),
+            $this->salesChannelContext,
+        );
+
+        static::assertSame(3, $counter->loads);
+        static::assertSame('updated page name', $afterPageUpdate->getEntities()->first()?->getName());
+
+        // Deleting a child cms_slot directly invalidates the cached layout
+        static::getContainer()->get('cms_slot.repository')->delete([
+            ['id' => self::$secondSlotId],
+        ], $this->salesChannelContext->getContext());
+
+        $afterSlotDelete = $this->salesChannelCmsPageLoader->load(
+            new Request(),
+            new Criteria([$pageId]),
+            $this->salesChannelContext,
+        );
+
+        static::assertSame(4, $counter->loads);
+        static::assertNull($afterSlotDelete->getEntities()->first()?->getSections()?->getBlocks()->getSlots()->get(self::$secondSlotId));
     }
 }

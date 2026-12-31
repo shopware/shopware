@@ -151,7 +151,6 @@ export const CODEMODS: Codemod[] = [
         title: 'sw-text-editor → mt-text-editor',
         target: '6.8',
         optIn: false,
-        action: 'todo',
         group: 'Components',
         kind: 'eslint',
         rule: 'sw-deprecation-rules/no-sw-text-editor',

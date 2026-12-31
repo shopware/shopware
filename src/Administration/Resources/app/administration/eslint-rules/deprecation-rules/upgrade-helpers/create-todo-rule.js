@@ -1,7 +1,7 @@
 /**
  * @sw-package framework
  *
- * Builds an upgrade codemod that only writes TODO comments, from a data table with `id` (registry id, part of the
+ * Builds an upgrade codemod that writes TODO comments, from a data table with `id` (registry id, part of the
  * TODO tag), `description` and any of these matchers, each entry with a `message`:
  *
  * - `components: { name: message }`: template tags and `Component.override/extend/build` calls with that name or base.
@@ -22,6 +22,7 @@
  * - `events: [{ component, name }]`: `@<name>` on the component's tag and `$emit('<name>')` in its overrides.
  * - `visitors`, `templateVisitors`: extra visitors that get `api.todo(node, message, scope)`, and
  *   `api.ownsMember(node, name)` / `api.isOwnDeclaration(node)` for the own members above.
+ *   They may also report a rewrite of their own with `context.report`.
  */
 
 const { reportTodo, isTwigFile } = require('./todo-comment');

@@ -21,6 +21,8 @@ privileges
   users_and_permissions.editor  category=permissions  parent=settings
     dependency  users_and_permissions.viewer
     privilege  acl_role:update
+    privilege  acl_user_role:create
+    privilege  acl_user_role:delete
     privilege  api_action_user_mcp-allowlist
     privilege  system_config:create
     privilege  system_config:delete

@@ -15,7 +15,9 @@ use Shopware\Core\Checkout\Cart\Price\Struct\QuantityPriceDefinition;
 use Shopware\Core\Checkout\Cart\Tax\Struct\TaxRuleCollection;
 use Shopware\Core\Checkout\Customer\Aggregate\CustomerGroup\CustomerGroupEntity;
 use Shopware\Core\Checkout\Customer\CustomerEntity;
+use Shopware\Core\Content\Test\Product\ProductBuilder;
 use Shopware\Core\Defaults;
+use Shopware\Core\Framework\App\Lifecycle\AppLifecycle;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\TaxFreeConfig;
 use Shopware\Core\Framework\Log\Package;
@@ -26,6 +28,7 @@ use Shopware\Core\System\Currency\CurrencyEntity;
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextFactory;
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextService;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
+use Shopware\Core\Test\AppSystemTestBehaviour;
 use Shopware\Core\Test\Generator;
 use Shopware\Core\Test\Integration\Builder\Customer\CustomerBuilder;
 use Shopware\Core\Test\Stub\Framework\IdsCollection;
@@ -37,6 +40,7 @@ use Shopware\Core\Test\TestDefaults;
 #[Package('checkout')]
 class CartRuleLoaderTest extends TestCase
 {
+    use AppSystemTestBehaviour;
     use IntegrationTestBehaviour;
 
     #[DataProvider('taxConfigProvider')]
@@ -249,6 +253,75 @@ class CartRuleLoaderTest extends TestCase
         );
 
         static::assertSame('0', (string) $count);
+    }
+
+    public function testPersistedCartUsesProductPriceAgainAfterAppScriptIsRemoved(): void
+    {
+        $this->loadAppsFromDir(__DIR__ . '/fixtures/apps/absolute-price-change');
+        $context = $this->createPersistedProductCart(100);
+
+        static::assertSame(0.01, $this->loadPersistedUnitPrice($context));
+
+        $this->uninstallApp('absolute-price-change');
+
+        static::assertSame(100.0, $this->loadPersistedUnitPrice($context));
+    }
+
+    public function testRelativeAppPriceChangeIsAppliedOnceWhenPersistedCartIsReloaded(): void
+    {
+        $this->loadAppsFromDir(__DIR__ . '/fixtures/apps/relative-price-change');
+        $context = $this->createPersistedProductCart(100);
+
+        static::assertSame(90.0, $this->loadPersistedUnitPrice($context));
+        static::assertSame(90.0, $this->loadPersistedUnitPrice($context));
+    }
+
+    private function createPersistedProductCart(float $productPrice): SalesChannelContext
+    {
+        $ids = new IdsCollection();
+
+        static::getContainer()->get('product.repository')->create([
+            (new ProductBuilder($ids, 'product'))
+                ->price($productPrice)
+                ->visibility()
+                ->build(),
+        ], Context::createDefaultContext());
+
+        $context = $this->createSalesChannelContext(Uuid::randomHex());
+
+        $cart = new Cart($context->getToken());
+        $cart->add(new LineItem('product', LineItem::PRODUCT_LINE_ITEM_TYPE, $ids->get('product')));
+
+        $cart = static::getContainer()->get(CartRuleLoader::class)
+            ->loadByCart($context, $cart, new CartBehavior(), true)
+            ->getCart();
+
+        static::getContainer()->get(CartPersister::class)->save($cart, $context);
+
+        return $context;
+    }
+
+    /**
+     * Loads the cart like a new request, the fetched product data is not part of the persisted cart
+     */
+    private function loadPersistedUnitPrice(SalesChannelContext $context): ?float
+    {
+        return static::getContainer()->get(CartRuleLoader::class)
+            ->loadByToken($context, $context->getToken())
+            ->getCart()
+            ->get('product')
+            ?->getPrice()
+            ?->getUnitPrice();
+    }
+
+    private function uninstallApp(string $name): void
+    {
+        $id = static::getContainer()->get(Connection::class)
+            ->fetchOne('SELECT LOWER(HEX(id)) FROM app WHERE name = :name', ['name' => $name]);
+        static::assertIsString($id);
+
+        static::getContainer()->get(AppLifecycle::class)
+            ->uninstall($name, ['id' => $id], Context::createDefaultContext());
     }
 
     private function createSalesChannelContext(string $token): SalesChannelContext

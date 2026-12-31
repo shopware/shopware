@@ -6,6 +6,9 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Cart\Cart;
 use Shopware\Core\Checkout\Cart\CartBehavior;
+use Shopware\Core\Checkout\Cart\CartDataCollectorInterface;
+use Shopware\Core\Checkout\Cart\LineItem\CartDataCollection;
+use Shopware\Core\Checkout\Cart\LineItem\LineItem;
 use Shopware\Core\Checkout\Cart\Price\AmountCalculator;
 use Shopware\Core\Checkout\Cart\Price\Struct\CalculatedPrice;
 use Shopware\Core\Checkout\Cart\Price\Struct\CartPrice;
@@ -19,6 +22,7 @@ use Shopware\Core\Checkout\Cart\Validator;
 use Shopware\Core\Checkout\CheckoutPermissions;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Script\Execution\ScriptExecutor;
+use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Shopware\Core\Test\Generator;
 
 /**
@@ -63,7 +67,57 @@ class ProcessorTest extends TestCase
         static::assertSame('order-payment-method-id', $calculated->getTransactions()->first()?->getPaymentMethodId());
     }
 
-    private function getProcessor(?TransactionProcessor $transactionProcessor = null): Processor
+    public function testProcessMarksAppModifiedLineItemAsModifiedBeforeCollectorsRun(): void
+    {
+        $observed = [];
+        $collector = new class($observed) implements CartDataCollectorInterface {
+            /**
+             * @param array<string, array{modified: bool, modifiedByApp: bool}> $observed
+             */
+            public function __construct(private array &$observed)
+            {
+            }
+
+            public function collect(CartDataCollection $data, Cart $original, SalesChannelContext $context, CartBehavior $behavior): void
+            {
+                foreach ($original->getLineItems()->getFlat() as $item) {
+                    $this->observed[$item->getId()] = [
+                        'modified' => $item->isModified(),
+                        'modifiedByApp' => $item->isModifiedByApp(),
+                    ];
+                }
+            }
+        };
+
+        $processor = $this->getProcessor(collectors: [$collector]);
+
+        $appModifiedItem = new LineItem('app-modified', LineItem::PRODUCT_LINE_ITEM_TYPE, 'app-modified');
+        $appModifiedItem->markUnmodified();
+        $appModifiedItem->markModifiedByApp();
+
+        $normalItem = new LineItem('normal', LineItem::PRODUCT_LINE_ITEM_TYPE, 'normal');
+        $normalItem->markUnmodified();
+
+        $cart = new Cart('test');
+        $cart->add($appModifiedItem);
+        $cart->add($normalItem);
+
+        $processor->process($cart, Generator::generateSalesChannelContext(), new CartBehavior());
+
+        static::assertSame(
+            ['modified' => true, 'modifiedByApp' => false],
+            $observed['app-modified']
+        );
+        static::assertSame(
+            ['modified' => false, 'modifiedByApp' => false],
+            $observed['normal']
+        );
+    }
+
+    /**
+     * @param iterable<CartDataCollectorInterface> $collectors
+     */
+    private function getProcessor(?TransactionProcessor $transactionProcessor = null, iterable $collectors = []): Processor
     {
         $amountCalculator = static::createStub(AmountCalculator::class);
         $amountCalculator->method('calculate')->willReturn(
@@ -80,7 +134,7 @@ class ProcessorTest extends TestCase
             $amountCalculator,
             $transactionProcessor,
             [],
-            [],
+            $collectors,
             static::createStub(ScriptExecutor::class)
         );
     }

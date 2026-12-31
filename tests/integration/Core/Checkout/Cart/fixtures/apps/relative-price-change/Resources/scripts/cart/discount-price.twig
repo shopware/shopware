@@ -1,0 +1,4 @@
+{# @var services \Shopware\Core\Framework\Script\ServiceStubs #}
+{% for product in services.cart.products %}
+    {% do product.price.discount(10) %}
+{% endfor %}

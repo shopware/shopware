@@ -8,36 +8,47 @@
                 id="search-suggest-listbox"
                 aria-label="{{ 'header.searchDropdownTitle'|trans|striptags }}">
                 {% block layout_search_suggest_results %}
+                    {% set showVariantOptionInSearchSuggestionResult = null %}
+
                     {% for product in page.searchResult.entities %}
+                        {% set productName = product.translated['name'] %}
+                        {% if product.variation and showVariantOptionInSearchSuggestionResult is null %}
+                            {% set showVariantOptionInSearchSuggestionResult = config('core.listing.showVariantOptionInSearchSuggestionResult') %}
+                        {% endif %}
+
                         {% block layout_search_suggest_result_product %}
                             <li class="search-suggest-product js-result">
                                 {% block layout_search_suggest_result_link %}
                                     <a href="{{ seoUrl('frontend.detail.page', {productId: product.id}) }}"
-                                       title="{{ product.translated.name }}"
+                                       title="{{ productName }}"
                                        class="search-suggest-product-link">
                                         <div class="row align-items-center g-0">
                                             {% block layout_search_suggest_result_image %}
                                                 <div class="col-auto search-suggest-product-image-container">
-                                                    {% set altAttribute = product.cover.media.translated.alt ?: '' %}
-                                                    {% set titleAttribute = altAttribute ? (product.cover.media.translated.title ?: '') : '' %}
-                                                    {% set attributes = {
-                                                        class: 'search-suggest-product-image',
-                                                        title: titleAttribute
-                                                    } %}
+                                                    {% set coverMedia = product.cover.media %}
+                                                    {% set altAttribute = coverMedia.translated['alt'] ?: '' %}
+                                                    {% set titleAttribute = altAttribute ? (coverMedia.translated['title'] ?: '') : '' %}
 
-                                                    {% if product.cover.media.url and product.cover.media.isSpatialObject() == false %}
-                                                        {% if product.cover.media.getMediaType().getName() === 'VIDEO' %}
+                                                    {% if coverMedia.url and coverMedia.isSpatialObject() == false %}
+                                                        {% if coverMedia.getMediaType().getName() === 'VIDEO' %}
+                                                            {% set attributes = {
+                                                                class: 'search-suggest-product-image',
+                                                                title: titleAttribute
+                                                            } %}
+
                                                             {% sw_include '@Storefront/storefront/utilities/video.html.twig' with {
-                                                                media: product.cover.media,
+                                                                media: coverMedia,
                                                                 attributes: attributes
                                                             } %}
                                                         {% else %}
-                                                            {% set attributes = attributes|merge({
+                                                            {% set attributes = {
+                                                                class: 'search-suggest-product-image',
+                                                                title: titleAttribute,
                                                                 alt: altAttribute
-                                                            }) %}
+                                                            } %}
 
                                                             {% sw_thumbnails 'search-suggest-product-image-thumbnails' with {
-                                                                media: product.cover.media,
+                                                                media: coverMedia,
                                                                 sizes: {
                                                                     default: '100px'
                                                                 },
@@ -54,14 +65,14 @@
 
                                             {% block layout_search_suggest_result_name %}
                                                 <div class="col search-suggest-product-name">
-                                                    {{ product.translated.name }}
+                                                    {{ productName }}
 
                                                     {% block layout_search_suggest_result_variation %}
-                                                        {% if product.variation and config('core.listing.showVariantOptionInSearchSuggestionResult') %}
+                                                        {% if product.variation and (showVariantOptionInSearchSuggestionResult ?? config('core.listing.showVariantOptionInSearchSuggestionResult')) %}
                                                             <div class="search-suggest-product-variation">
                                                                 {% for variation in product.variation %}
-                                                                    {{ variation.group }}: {{ variation.option }}
-                                                                    {% if product.variation|last != variation %}
+                                                                    {{ variation['group'] }}: {{ variation['option'] }}
+                                                                    {% if not loop['last'] %}
                                                                         /
                                                                     {% endif %}
                                                                 {% endfor %}
@@ -74,7 +85,8 @@
                                             {% block layout_search_suggest_result_price %}
                                                 <div class="col-auto search-suggest-product-price">
                                                     {% set price = product.calculatedPrice %}
-                                                    {% if product.calculatedPrices.count > 0 %}
+                                                    {% set calculatedPricesCount = product.calculatedPrices.count %}
+                                                    {% if calculatedPricesCount > 0 %}
                                                         {% set price = product.calculatedPrices.last %}
                                                     {% endif %}
 
@@ -86,7 +98,7 @@
                                                     {% set referencePrice = price.referencePrice %}
 
                                                     {% block layout_search_suggest_result_price_from %}
-                                                        {% if product.calculatedPrices.count > 1 or displayFromVariants %}
+                                                        {% if calculatedPricesCount > 1 or displayFromVariants %}
                                                             {{ 'listing.listingTextFrom'|trans|sw_sanitize }}
                                                         {% endif %}
                                                     {% endblock %}
@@ -98,14 +110,15 @@
                                                     {% endblock %}
 
                                                     {% block layout_search_suggest_result_price_reference %}
-                                                        {% if price.referencePrice is not null %}
-                                                            <br><small class="search-suggest-product-reference-price">({{ price.referencePrice.price|currency }} / {{ price.referencePrice.referenceUnit }}&nbsp;{{ price.referencePrice.unitName }})</small>
+                                                        {% if referencePrice is not null %}
+                                                            <br><small class="search-suggest-product-reference-price">({{ referencePrice.price|currency }} / {{ referencePrice.referenceUnit }}&nbsp;{{ referencePrice.unitName }})</small>
                                                         {% endif %}
                                                     {% endblock %}
 
                                                     {% block layout_search_suggest_result_price_regulation %}
-                                                        {% if price.regulationPrice.price is not null %}
-                                                            <small class="search-suggest-product-list-price">{{ 'general.listPricePreviously'|trans({'%price%': price.regulationPrice.price|currency }) }}</small>
+                                                        {% set regulationPrice = price.regulationPrice %}
+                                                        {% if regulationPrice and regulationPrice.price is not null %}
+                                                            <small class="search-suggest-product-list-price">{{ 'general.listPricePreviously'|trans({'%price%': regulationPrice.price|currency }) }}</small>
                                                         {% endif %}
                                                     {% endblock %}
                                                 </div>
@@ -130,10 +143,12 @@
                             <li class="js-result search-suggest-total">
                                 <div class="row align-items-center g-0">
                                     {% block layout_search_suggest_result_total_link %}
+                                        {% set searchAllResultsTitle = 'header.searchAllResults'|trans|striptags %}
+
                                         <div class="col">
                                             <a href="{{ path('frontend.search.page') }}?search={{ page.searchTerm }}"
-                                               title="{{ 'header.searchAllResults'|trans|striptags }}"
-                                               aria-label="{{ 'header.searchAllResults'|trans|striptags }}"
+                                               title="{{ searchAllResultsTitle }}"
+                                               aria-label="{{ searchAllResultsTitle }}"
                                                class="search-suggest-total-link">
                                                 {% sw_icon 'arrow-head-right' style { size: 'sm' } %}
                                                 {{ 'header.searchAllResults'|trans|sw_sanitize }}

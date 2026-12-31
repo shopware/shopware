@@ -488,5 +488,99 @@ describe('repository.data.ts', () => {
                 code: 'FRAMEWORK__DELETE_RESTRICTED',
             });
         });
+
+        it('should reject syncDeleted when the error response has no sync result', async () => {
+            responses.addResponse({
+                method: 'POST',
+                url: '_action/sync',
+                status: 502,
+                response: '<html>502 Bad Gateway</html>',
+            });
+
+            await expect(repositoryFactory.create('tax').syncDeleted([newId])).rejects.toMatchObject({
+                response: { status: 502 },
+            });
+        });
+
+        it('should reject delete with the original error response when there is no JSON errors list', async () => {
+            responses.addResponse({
+                method: 'DELETE',
+                url: `/tax/${newId}`,
+                status: 502,
+                response: '<html>502 Bad Gateway</html>',
+            });
+
+            await expect(repositoryFactory.create('tax').delete(newId)).rejects.toMatchObject({
+                response: { status: 502 },
+            });
+        });
+    });
+
+    describe('sendChanges error handling', () => {
+        it('should reject when creating an entity fails without a JSON errors list', async () => {
+            const repository = repositoryFactory.create('category');
+            const category = repository.create();
+            category.name = 'Broken connection category';
+
+            responses.addResponse({
+                method: 'POST',
+                url: '/category',
+                status: 502,
+                response: '<html>502 Bad Gateway</html>',
+            });
+
+            await expect(repository.save(category)).rejects.toMatchObject({
+                response: { status: 502 },
+            });
+        });
+
+        it('should reject when updating an entity fails without a JSON errors list', async () => {
+            const categoryId = 'a5a4cd8fa3434cc6a8e2a7b7a9d0b3a1';
+            const repository = repositoryFactory.create('category');
+            const category = new Entity(categoryId, 'category', {
+                name: 'Original name',
+            });
+            category.name = 'Updated name';
+
+            responses.addResponse({
+                method: 'PATCH',
+                url: `/category/${categoryId}`,
+                status: 502,
+                response: '<html>502 Bad Gateway</html>',
+            });
+
+            await expect(repository.save(category)).rejects.toMatchObject({
+                response: { status: 502 },
+            });
+        });
+
+        it('should still store API errors and reject when saving fails with an errors list', async () => {
+            const categoryId = 'a5a4cd8fa3434cc6a8e2a7b7a9d0b3a2';
+            const error = {
+                code: 'c1051bb4-d103-4f74-8988-acbcafc7fdc3',
+                detail: 'This value should not be blank.',
+                source: { pointer: '/0/name' },
+            };
+            const repository = repositoryFactory.create('category');
+            const category = new Entity(categoryId, 'category', {
+                name: 'Original name',
+            });
+            category.name = '';
+
+            responses.addResponse({
+                method: 'PATCH',
+                url: `/category/${categoryId}`,
+                status: 400,
+                response: { errors: [error] },
+            });
+
+            await expect(repository.save(category)).rejects.toMatchObject({
+                response: { status: 400, data: { errors: [error] } },
+            });
+            expect(Shopware.Store.get('error').getApiError(category, 'name')).toMatchObject({
+                code: error.code,
+                detail: error.detail,
+            });
+        });
     });
 });

@@ -16,6 +16,7 @@ use Shopware\Core\Framework\Api\OAuth\OAuthResource;
 use Shopware\Core\Framework\Api\OAuth\ShopwareAuthorizationRequest;
 use Shopware\Core\Framework\Api\OAuth\User\User;
 use Shopware\Core\Framework\Context;
+use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Mcp\Authentication\McpOAuthMetadata;
 use Shopware\Core\Framework\RateLimiter\Exception\RateLimitExceededException;
@@ -84,7 +85,12 @@ class OAuthAuthorizeController extends AbstractController
         try {
             $this->rateLimiter->ensureAccepted(RateLimiter::OAUTH, RateLimitKey::getNetworkKey($request->getClientIp()));
         } catch (RateLimitExceededException $exception) {
-            throw ApiException::notificationThrottled($exception->getWaitTime(), $exception);
+            if (!Feature::isActive('v6.8.0.0')) {
+                // @deprecated tag:v6.8.0 - Remove this branch, only `ApiException::authThrottled` remains
+                Feature::silent('v6.8.0.0', static fn (): never => throw ApiException::notificationThrottled($exception->getWaitTime(), $exception));
+            }
+
+            throw ApiException::authThrottled($exception->getWaitTime(), $exception);
         }
 
         try {

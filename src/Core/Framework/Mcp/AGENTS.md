@@ -224,12 +224,19 @@ Every Admin API tool declares exactly one of two attributes on its class.
 `#[McpToolRequiresNoPrivilege(reason: '...')]` is the explicit opt-out for a tool that reads no shop data, such as the three discovery meta-tools.
 Only `#[McpToolRequires]` is enforced. The opt-out grants nothing: it is not shown in `debug:mcp` or the capabilities API, a tool with it simply has no privileges listed and nothing to check, and the DAL still checks the ACL of every repository call.
 An opt-out tool that works on one entity names its parameter with `entityParam`, such as `shopware-entity-schema`; only the tool search reads it, to match the entity a query names.
+PHP attributes are not inherited, but a subclass registered in place of a tool keeps the tool's name.
+So a subclass that declares neither attribute gets the ones of its nearest ancestor that declares one, and its own `#[McpToolRequires]` replace them.
+`#[McpToolRequiresNoPrivilege]` on the subclass drops them, and `#[McpToolDependsOn]` is inherited the same way.
+The entity parameter the tool search reads follows the same declaration.
+A subclass that overrides `__invoke()` must keep the parameters an inherited rule reads, or the container build fails and names the ancestor.
+`#[McpToolGroup]` is not inherited yet.
 
 Store API tools declare neither ACL attribute nor call `requirePrivilege()` or `requirePrivilegeResult()`, because Admin ACL privileges do not exist in a sales channel context.
+For the same reason, they do not inherit `#[McpToolRequires]` from an ancestor.
 
 PHPStan enforces this with two rules:
 
-- `shopware.mcpAdminToolMissingRequires` (`McpAdminToolRequiresPrivilegeRule`) reports an Admin API tool with neither attribute, or with both.
+- `shopware.mcpAdminToolMissingRequires` (`McpAdminToolRequiresPrivilegeRule`) reports an Admin API tool with neither attribute, on itself or an ancestor, or with both.
 - `shopware.mcpStoreApiToolAdminAcl` (`McpStoreApiToolAdminAclRule`) reports a Store API tool with `#[McpToolRequires]` or a `requirePrivilege()` or `requirePrivilegeResult()` call in its own class.
   Inherited calls are not followed. They are harmless, because `requirePrivilege()` always passes outside an Admin API context.
 
@@ -478,6 +485,7 @@ Every MCP request passes through three layers in order:
 2. **Per-principal capability allowlist** — each integration and each user stores a `mcp_allowlist` JSON object with `tools`, `resources`, and `prompts` keys. Configured via Settings → Integrations → Edit MCP Allowlist, and on the user detail page. `tools/list`, `resources/list`, and `prompts/list` responses are filtered; `tools/call`, `resources/read`, and `prompts/get` are rejected early with a clear error. Tool allowlist auto-expands transitive `#[McpToolDependsOn]` dependencies.
    **The selection must be explicit.** `McpAllowlist::restrictedFromJson()` resolves every value that is not an explicit list to an empty list, i.e. deny all: an unset column, an empty column, unparseable JSON, JSON that is not an object, a missing per-type key, an explicit `null` per-type value, and a per-type value that is not a JSON list (a string, or an object — which `json_decode` would otherwise hand over as an associative array of names). The save endpoints reject the object shape outright rather than storing a selection that reads back empty. **The only bypass is an administrator user** (`user.admin = 1`), for whom `McpAllowlistProvider::forUserId()` returns `McpAllowlist::unrestricted()`. An integration never bypasses the allowlist, not even one flagged `admin`; the `admin` flag still bypasses layer 3 (ACL).
    Note that resources are allowlisted by **URI** (`shopware://currencies`) while `resources/list` reports the **name** (`shopware-currencies`). Tools and prompts use the name for both.
+   A resource entry is a concrete URI or a resource template (`shopware://openapi/admin/entity/{entity}`). A template entry allows every concrete URI of that template, where a `{name}` placeholder matches one path segment without `/` (`McpResourceUriMatcher`, used by `resources/read`, `resources/list`, the capabilities API and the user/integration intersection). It must be the template itself, a prefix is never a template. The ACL stays the per-entity gate behind it. The capabilities API lists the templates next to the concrete resources, except `shopware://tool-result/{id}`, which is always allowed. `resources/templates/list` hides a template the allowlist allows no URI of, and `completion/complete` for the OpenAPI entity template offers only entities whose concrete URI is allowed (`McpAllowlistListRequestHandler`, `OpenApiEntityCompletionProvider`).
    **Scope**: resolved for every auth mode `McpAllowlistProvider::forCurrentRequest()` recognises — integration access key, user access key, bearer token from either grant, and a delegated `sw-app-user-id` request, where the integration and user allowlists are intersected. A request whose principal cannot be resolved at all is treated as having no selection, so the endpoint fails closed.
    **Exception**: the discovery meta-tools `shopware-tool-search`, `shopware-toolsets-list` and `shopware-toolset-enable` stay advertised and callable for every principal (`McpAllowlistListRequestHandler::DISCOVERY_META_TOOLS`). They surface only capability names the effective allowlist already permits, so for a principal with no selection they resolve to nothing.
    Parsing rules are pinned by `tests/unit/Core/Framework/Mcp/AllowList/`; the end-to-end behaviour per auth mode by `tests/integration/Core/Framework/Mcp/McpAllowlistEnforcementTest.php`.

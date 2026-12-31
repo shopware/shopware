@@ -87,9 +87,7 @@ final class ExtendsTokenParser extends AbstractTokenParser
             throw AdapterException::missingExtendsTemplate($stream->getSourceContext()->getName());
         }
 
-        if (!isset($options['scopes'])) {
-            $options['scopes'] = [TemplateScopeDetector::DEFAULT_SCOPE];
-        }
+        $options['scopes'] ??= [TemplateScopeDetector::DEFAULT_SCOPE];
 
         if (\is_string($options['scopes'])) {
             $options['scopes'] = [$options['scopes']];

@@ -9,11 +9,7 @@ import type { FlagStates } from './flag-states';
 import type { SourceLine } from './source-line';
 
 /** @private */
-export const BLOCK_ORIGINS = [
-    'inherited',
-    'replaced',
-    'keepsParent',
-] as const;
+export const BLOCK_ORIGINS = ['inherited', 'replaced', 'keepsParent'] as const;
 
 /**
  * @private

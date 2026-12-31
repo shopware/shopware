@@ -2,9 +2,10 @@
  * @sw-package framework
  */
 
+import type { Component } from 'vue';
 import { config, mount } from '@vue/test-utils';
-import { MtButton, MtDropdownMenuRoot } from '@shopware-ag/meteor-component-library';
-import createLazyMeteorStubs from './lazy-meteor-stubs';
+import { MtButton, MtDropdownMenuRoot, MtLoader } from '@shopware-ag/meteor-component-library';
+import createLazyMeteorStubs, { getLazyMeteorStubProxy } from './lazy-meteor-stubs';
 
 describe('test/_helper_/lazy-meteor-stubs', () => {
     /** @characterization */
@@ -33,29 +34,113 @@ describe('test/_helper_/lazy-meteor-stubs', () => {
     });
 
     /** @characterization */
-    it('renders real Meteor components through config.global.stubs and supports findComponent/getComponent', () => {
-        expect(config.global.stubs).toHaveProperty('mt-button');
+    it('renders __name-only Meteor components and matches them across VueWrapper and DOMWrapper finders', () => {
+        expect((MtLoader as { name?: string }).name).toBeUndefined();
+        expect(config.global.stubs).toHaveProperty('mt-loader');
 
         const wrapper = mount({
-            template: '<div><mt-button>Click me</mt-button></div>',
+            components: { DirectLoader: MtLoader as Component },
+            template: '<div class="host"><DirectLoader /><mt-loader /></div>',
         });
 
-        expect(wrapper.find('button').exists()).toBe(true);
-        expect(wrapper.text()).toContain('Click me');
-        expect(wrapper.findComponent(MtButton).exists()).toBe(true);
-        expect(wrapper.find('div').getComponent(MtButton).text()).toContain('Click me');
+        expect(getLazyMeteorStubProxy(MtLoader)).toBe(config.global.stubs['mt-loader']);
+        expect(wrapper.findComponent(MtLoader).exists()).toBe(true);
+        expect(wrapper.findAllComponents(MtLoader)).toHaveLength(2);
+        expect(wrapper.find('.host').getComponent(MtLoader).classes()).toContain('mt-loader');
+        expect(wrapper.find('.host').findAllComponents(MtLoader)).toHaveLength(2);
+
+        const stubOnly = mount({
+            template: '<div class="host"><mt-loader /></div>',
+        });
+
+        expect(stubOnly.findComponent(MtLoader).exists()).toBe(true);
+        expect(stubOnly.findAllComponents(MtLoader)).toHaveLength(1);
+        expect(stubOnly.find('.host').getComponent(MtLoader).classes()).toContain('mt-loader');
+        expect(stubOnly.find('.host').findAllComponents(MtLoader)).toHaveLength(1);
     });
 
     /** @characterization */
-    it('renders Meteor components cleanly even after jest.resetModules()', () => {
-        jest.resetModules();
+    it('does not overwrite the global stub lookup when creating a local stub map', () => {
+        mount({ template: '<mt-loader />' });
+        const globalProxy = getLazyMeteorStubProxy(MtLoader);
 
-        const wrapper = mount({
-            template: '<mt-banner title="Info">Body</mt-banner>',
+        const localStubs = createLazyMeteorStubs();
+        expect({ ...localStubs['mt-loader'] }).toEqual({ ...MtLoader });
+        expect(getLazyMeteorStubProxy(MtLoader)).toBe(globalProxy);
+    });
+
+    /** @characterization */
+    it('forwards property writes, defines, and deletes through the stub proxy', () => {
+        const fakeButton: Record<string, unknown> = { name: 'MtButton' };
+        const stubs = createLazyMeteorStubs(() => fakeButton);
+
+        stubs['mt-button'].customFlag = true;
+        expect(fakeButton.customFlag).toBe(true);
+        expect({ ...stubs['mt-button'] }).toMatchObject({ customFlag: true });
+
+        delete stubs['mt-button'].customFlag;
+        expect('customFlag' in fakeButton).toBe(false);
+        expect('customFlag' in stubs['mt-button']).toBe(false);
+    });
+
+    /** @characterization */
+    it('throws a clear error without poisoning resolution when the loader returns a non-object', () => {
+        let shouldReturnUndefined = true;
+        const fakeButton = { name: 'MtButton', template: '<button />' };
+        const stubs = createLazyMeteorStubs(() => {
+            if (shouldReturnUndefined) {
+                return undefined as unknown as Record<string, unknown>;
+            }
+
+            return fakeButton;
         });
 
-        expect(wrapper.text()).toContain('Info');
-        expect(wrapper.text()).toContain('Body');
+        expect(() => ({ ...stubs['mt-button'] })).toThrow(
+            'Lazy Meteor stub "MtButton" resolved to an invalid component (undefined).',
+        );
+
+        shouldReturnUndefined = false;
+        expect({ ...stubs['mt-button'] }).toEqual(fakeButton);
+    });
+
+    /** @characterization */
+    it('shares Meteor provide/inject context after jest.resetModules(), inside isolateModules(), and preserves spec mocks', () => {
+        const customI18n = { mockedBySpec: true };
+        jest.doMock('vue-i18n', () => customI18n);
+        jest.resetModules();
+
+        try {
+            const resetWrapper = mount({
+                template: `
+                    <mt-radio-group-root model-value="a">
+                        <mt-radio-group-list>
+                            <mt-radio-group-item value="a" label="Option A" />
+                            <mt-radio-group-custom-item value="b">
+                                <mt-radio-group-indicator />
+                                Option B
+                            </mt-radio-group-custom-item>
+                        </mt-radio-group-list>
+                    </mt-radio-group-root>
+                `,
+            });
+
+            expect(resetWrapper.text()).toContain('Option A');
+            expect(resetWrapper.text()).toContain('Option B');
+
+            let isolatedText = '';
+            jest.isolateModules(() => {
+                const isolatedWrapper = mount({
+                    template: '<mt-banner title="Isolated">Body</mt-banner>',
+                });
+                isolatedText = isolatedWrapper.text();
+            });
+
+            expect(isolatedText).toContain('Isolated');
+            expect(isolatedText).toContain('Body');
+            expect(jest.requireMock('vue-i18n')).toBe(customI18n);
+        } finally {
+            jest.dontMock('vue-i18n');
+        }
     });
 
     /** @characterization */

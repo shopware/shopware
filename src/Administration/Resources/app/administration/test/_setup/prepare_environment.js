@@ -128,12 +128,19 @@ const installLazyMeteorFinders = (wrapper) => {
     const originalFindAllComponents = wrapper.findAllComponents.bind(wrapper);
     wrapper.findAllComponents = (selector) => {
         const results = originalFindAllComponents(selector);
-        if (results.length > 0) {
+        const proxy = getLazyMeteorStubProxy(selector);
+        if (!proxy) {
             return results;
         }
 
-        const proxy = getLazyMeteorStubProxy(selector);
-        return proxy ? originalFindAllComponents(proxy) : results;
+        const proxyResults = originalFindAllComponents(proxy);
+        if (proxyResults.length === 0) {
+            return results;
+        }
+
+        const seen = new Set(results.map((match) => match.vm ?? match.element));
+
+        return [...results, ...proxyResults.filter((match) => !seen.has(match.vm ?? match.element))];
     };
 };
 
@@ -296,7 +303,7 @@ config.global.stubs = {
     'mt-popover-deprecated': {
         template: `<div class="mt-popover-deprecated"><slot/></div>`,
     },
-    ...createLazyMeteorStubs(),
+    ...createLazyMeteorStubs(undefined, { registerGlobal: true }),
     ...config.global.stubs,
 };
 

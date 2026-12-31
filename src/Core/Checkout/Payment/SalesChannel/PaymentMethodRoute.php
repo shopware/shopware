@@ -82,7 +82,7 @@ class PaymentMethodRoute extends AbstractPaymentMethodRoute
 
         $criteria
             ->addFilter(new EqualsFilter('active', true))
-            ->addSorting(new FieldSorting('position'))
+            ->addSorting(new FieldSorting('position'), new FieldSorting('name', FieldSorting::ASCENDING))
             ->addAssociation('media');
 
         $result = $this->paymentMethodRepository->search($criteria, $context);

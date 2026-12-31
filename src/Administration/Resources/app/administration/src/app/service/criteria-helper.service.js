@@ -44,13 +44,7 @@ export default function createCriteriaFromArray(params) {
 function parseFilters(filters) {
     return filters.reduce((parsed, filter) => {
         if (
-            [
-                'contains',
-                'prefix',
-                'suffix',
-                'equalsAny',
-                'equals',
-            ].includes(filter.type) &&
+            ['contains', 'prefix', 'suffix', 'equalsAny', 'equals'].includes(filter.type) &&
             (!filter.field || !filter.value)
         ) {
             return parsed;

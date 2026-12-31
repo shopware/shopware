@@ -10,6 +10,11 @@ This restores Administration login when assets are hosted on a separate S3 or CD
 Rebuild custom Administration bundles to apply this fix.
 Rebuilt bundles receive new filenames to invalidate cached worker URL handling.
 
+### Extension store Admin API routes require `system.plugin_maintain`
+
+The routes `/api/_action/store/login`, `/api/_action/store/updates`, `/api/_action/store/license-violations` and `/api/_action/store/plugin/search` now require the `system.plugin_maintain` privilege, like the other extension store routes.
+Users and integrations without this privilege receive HTTP 403.
+
 ### Authentication and form rate limits
 
 Login and recovery limits now group equivalent identifier spellings and respect sales channel binding for customer accounts.
@@ -890,6 +895,18 @@ From 6.8, the `event_dispatcher` service is no longer a `TraceableEventDispatche
 If your tests use it as one, for example to call `getCalledListeners()`, get the `debug.event_dispatcher` service instead.
 This already works in 6.7.
 
+### SEO URLs of deleted entities are cleaned up
+
+The new scheduled task `seo_url.cleanup` runs weekly and removes the SEO URLs of products, categories and landing pages that no longer exist.
+It also covers every entity for which an extension or app registers a SEO URL route.
+The first run follows directly after the update.
+SEO URLs of existing entities are kept, also when the entity is inactive or hidden.
+If an integration deletes entities and creates them again with the same IDs, manually edited SEO URLs and redirects of these entities are lost if the task runs in between.
+Update the entities instead, or turn the task off with `bin/console scheduled-task:deactivate seo_url.cleanup`.
+
+If your extension registers a SEO URL route, the `foreign_key` of its SEO URLs must be the ID of the entity in the route config.
+Otherwise, the task treats these SEO URLs as orphaned.
+
 ## API
 
 ### Throttled Admin API logins will return `FRAMEWORK__AUTH_THROTTLED` with 6.8
@@ -1084,6 +1101,26 @@ A `translated` block without any listed field is dropped, and listing `translate
 MCP tools in extensions that use the experimental `McpEntityIncludes` trait get the same behaviour by passing the return value of `applyDefaultIncludes()` and each encoded entity to `narrowTranslated()`.
 A tool that only calls `applyDefaultIncludes()` keeps returning the whole `translated` block.
 
+### Store API search suggest computes no listing aggregations with the next major
+
+With the next major, `/store-api/search-suggest` computes the listing aggregations only when the request sends `no-aggregations` with the value `0` or `only-aggregations` with the value `1`.
+A search suggestion does not show them, but every suggest request pays for an aggregation query and for loading the manufacturers and property options of the buckets.
+Aggregations sent in the criteria are still computed.
+Clients that read the listing aggregations from the suggest response can send `no-aggregations` with the value `0` now, which does not change the response in 6.7.
+Clients that do not need them can send `no-aggregations` with the value `1` now to skip them.
+
+### Product stream preview requires `product:read`
+
+`POST /api/_admin/product-stream-preview/{salesChannelId}` now returns HTTP 403 for users and integrations without the `product:read` privilege.
+Add `product:read` to custom roles that use this route.
+The optional query parameter `ignoreVisibility` lists the products of every sales channel and is `false` by default.
+
+### Unreachable external media URLs return HTTP 400
+
+`POST /api/_action/media/external-link` now returns HTTP 400 with code `CONTENT__MEDIA_CANNOT_OPEN_SOURCE_STREAM_TO_READ` when the external URL redirects, returns an error or is unreachable.
+Before, these requests failed with HTTP 500.
+Send the final URL of the file, because redirects are not followed.
+
 ## App System
 
 ### Send mails from custom flow events triggered through the API
@@ -1244,6 +1281,13 @@ this.userVerificationService.verify()
 Extensions that render `sw-verify-user-modal` themselves keep working: on an SSO session the modal offers the identity provider instead of the password and emits `verified` after the sign-in.
 New code should request the verification through the service.
 The core pages for users, roles and the profile no longer render the modal in their templates; the Twig blocks that held it stay in place.
+
+### Axios updated to 1.22.0
+
+The Administration `httpClient` uses Axios 1.22.0, which fixes security issues in requests sent with the fetch adapter and in requests with a slash-only `baseURL`.
+Extensions that set default headers per method, such as `httpClient.defaults.headers.post`, must assign a plain object or an `AxiosHeaders` instance.
+An instance of any other class is now sent as a header with that name.
+Request parameters with circular references are rejected with `ERR_BAD_OPTION_VALUE`.
 
 ### Captions for videos in the Media module
 

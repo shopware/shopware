@@ -747,27 +747,15 @@ describe('module/sw-import-export/components/sw-import-export-entity-path-select
             path: '',
         };
 
-        [
-            'id',
-            'price',
-            'parent',
-            'cover',
-            'name',
-            'manufacturer',
-            'translations',
-            'visibilities',
-        ].forEach((property) => expect(data.properties).toContain(property));
+        ['id', 'price', 'parent', 'cover', 'name', 'manufacturer', 'translations', 'visibilities'].forEach((property) =>
+            expect(data.properties).toContain(property),
+        );
 
         data = wrapper.vm.processTranslations(data);
 
-        [
-            'id',
-            'price',
-            'parent',
-            'cover',
-            'manufacturer',
-            'visibilities',
-        ].forEach((property) => expect(data.properties).toContain(property));
+        ['id', 'price', 'parent', 'cover', 'manufacturer', 'visibilities'].forEach((property) =>
+            expect(data.properties).toContain(property),
+        );
         expect(data.options).toEqual(
             expect.arrayContaining([
                 {
@@ -857,13 +845,9 @@ describe('module/sw-import-export/components/sw-import-export-entity-path-select
 
         data = wrapper.vm.processVisibilities(data);
 
-        [
-            'id',
-            'price',
-            'parent',
-            'cover',
-            'manufacturer',
-        ].forEach((property) => expect(data.properties).toContain(property));
+        ['id', 'price', 'parent', 'cover', 'manufacturer'].forEach((property) =>
+            expect(data.properties).toContain(property),
+        );
         expectOptionsToEqual(data.options, [
             {
                 label: 'translations.DEFAULT.metaDescription',
@@ -953,12 +937,7 @@ describe('module/sw-import-export/components/sw-import-export-entity-path-select
 
         data = wrapper.vm.processPrice(data);
 
-        [
-            'id',
-            'parent',
-            'cover',
-            'manufacturer',
-        ].forEach((property) => expect(data.properties).toContain(property));
+        ['id', 'parent', 'cover', 'manufacturer'].forEach((property) => expect(data.properties).toContain(property));
         expectOptionsToEqual(data.options, [
             {
                 label: 'translations.DEFAULT.metaDescription',

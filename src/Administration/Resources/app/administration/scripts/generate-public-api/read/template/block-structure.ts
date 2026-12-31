@@ -62,11 +62,7 @@ function loopVariables(element: ElementNode): ScopeVariable[] {
 
     const source = onOneLine(contentOf(loop.source) ?? '');
 
-    return [
-        loop.value,
-        loop.key,
-        loop.index,
-    ]
+    return [loop.value, loop.key, loop.index]
         .flatMap((alias) => declaredNames(contentOf(alias) ?? ''))
         .map((name) => ({ name, kind: 'v-for', source }));
 }
@@ -93,10 +89,7 @@ function slotVariables(element: ElementNode, parentTag: string): ScopeVariable[]
 }
 
 function conditionsWith(condition: DirectiveNode, earlier: OpenChain | null): string[] {
-    return [
-        ...(earlier?.conditions ?? []),
-        onOneLine(contentOf(condition.exp) ?? ''),
-    ];
+    return [...(earlier?.conditions ?? []), onOneLine(contentOf(condition.exp) ?? '')];
 }
 
 class StructureReader {
@@ -176,10 +169,7 @@ class StructureReader {
     private visitElement(element: ElementNode, parentTag: string): void {
         const opens = this.currentBlock();
 
-        this.scopes.push([
-            ...loopVariables(element),
-            ...slotVariables(element, parentTag),
-        ]);
+        this.scopes.push([...loopVariables(element), ...slotVariables(element, parentTag)]);
         this.visit(element.children, element.tag);
         this.scopes.pop();
 

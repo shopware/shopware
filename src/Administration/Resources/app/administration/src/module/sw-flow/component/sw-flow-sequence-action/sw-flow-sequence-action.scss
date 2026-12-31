@@ -45,8 +45,7 @@
         margin-right: var(--scale-size-32);
         background: var(--color-elevation-surface-raised);
         border-radius: var(--border-radius-card);
-        border: 1px solid var(--color-border-secondary-default);
-        box-shadow: 0 3px 6px 0 var(--color-elevation-shadow-default);
+        box-shadow: var(--shadow-ring), var(--shadow-card);
         overflow: hidden;
     }
 

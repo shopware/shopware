@@ -307,7 +307,11 @@
         }
 
         &:hover .sw-data-grid__cell {
-            background-color: var(--color-background-brand-default);
+            background-color: var(--color-interaction-secondary-hover);
+
+            :where([data-theme="dark"]) & {
+                background-color: var(--color-elevation-surface-raised);
+            }
 
             a {
                 color: var(--color-text-brand-default);

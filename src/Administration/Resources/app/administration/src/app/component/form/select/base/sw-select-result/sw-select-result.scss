@@ -41,7 +41,7 @@ $sw-select-result-disabled-color-text: var(--color-text-primary-disabled);
     }
 
     &.is--active {
-        background: var(--color-background-brand-default);
+        background: var(--color-interaction-secondary-hover);
         color: var(--color-text-primary-default);
 
         .sw-select-result__result-item-text {

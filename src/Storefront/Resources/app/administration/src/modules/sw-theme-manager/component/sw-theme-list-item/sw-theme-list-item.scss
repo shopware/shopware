@@ -5,21 +5,20 @@
     grid-auto-rows: 120px 40px;
     padding: 10px 10px 0 10px;
     background: var(--color-elevation-surface-raised);
-    border: 1px solid var(--color-border-secondary-default);
+    box-shadow: var(--shadow-ring), var(--shadow-card);
     border-radius: 4px;
     position: relative;
+    transition: box-shadow 0.05s;
 
     &.is--disabled {
         &:hover {
-            border: 1px solid var(--color-border-secondary-default);
-            box-shadow: none;
+            box-shadow: var(--shadow-ring), var(--shadow-card);
             cursor: not-allowed;
         }
     }
 
     &:hover {
-        border-color: var(--color-border-brand-default);
-        box-shadow: 0 0 4px 0 var(--color-elevation-shadow-default);
+        box-shadow: 0 0 0 1px var(--color-border-primary-default), var(--shadow-card-hover);
         cursor: pointer;
 
         .sw-theme-list-item__options {
@@ -64,7 +63,7 @@
         background: var(--color-background-tertiary-default);
 
         &.is--active {
-            background: var(--color-green-700);
+            background: var(--color-icon-positive-default);
         }
     }
 

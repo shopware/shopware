@@ -84,6 +84,30 @@ class EntityTemplateLoader implements LoaderInterface, EventSubscriberInterface,
     }
 
     /**
+     * @return list<string> sorted names of all active app templates, such as `@MyApp/storefront/base.html.twig`
+     */
+    public function getActiveTemplateNames(): array
+    {
+        if ($this->environment === 'dev') {
+            return [];
+        }
+
+        $templateNames = [];
+        $templatesByNamespaceByPath = $this->loadDatabaseTemplates();
+        foreach ($templatesByNamespaceByPath as $path => $templatesByNamespace) {
+            foreach ($templatesByNamespace as $namespace => $template) {
+                if ($template !== null) {
+                    $templateNames[] = '@' . $namespace . '/' . $path;
+                }
+            }
+        }
+
+        sort($templateNames);
+
+        return $templateNames;
+    }
+
+    /**
      * @return array{template: string, hash: string, updatedAt: \DateTimeInterface|null}|null
      */
     private function findDatabaseTemplate(string $name): ?array
@@ -100,42 +124,54 @@ class EntityTemplateLoader implements LoaderInterface, EventSubscriberInterface,
         $namespace = $templateName['namespace'];
         $path = $templateName['path'];
 
-        if ($this->databaseTemplateCache === null) {
-            $this->databaseTemplateCache = [];
+        $templatesByNamespaceByPath = $this->loadDatabaseTemplates();
 
-            if (MySQLFactory::hasNoDatabaseAvailable()) {
-                return null;
-            }
-
-            /** @var list<array{path: string, template: string, updatedAt: string|null, namespace: string, hash: string}> $templates */
-            $templates = $this->connection->fetchAllAssociative('
-                SELECT
-                    `app_template`.`path` AS `path`,
-                    `app_template`.`template` AS `template`,
-                    `app_template`.`hash` AS `hash`,
-                    `app_template`.`updated_at` AS `updatedAt`,
-                    `app`.`name` AS `namespace`
-                FROM `app_template`
-                INNER JOIN `app` ON `app_template`.`app_id` = `app`.`id`
-                WHERE `app_template`.`active` = 1 AND `app`.`active` = 1
-            ');
-
-            foreach ($templates as $template) {
-                $this->databaseTemplateCache[$template['path']][$template['namespace']] = [
-                    'template' => $template['template'],
-                    'updatedAt' => $template['updatedAt'] ? new \DateTimeImmutable($template['updatedAt']) : null,
-                    'hash' => $template['hash'],
-                ];
-            }
-        }
-
-        if (\array_key_exists($path, $this->databaseTemplateCache) && \array_key_exists($namespace, $this->databaseTemplateCache[$path])) {
-            return $this->databaseTemplateCache[$path][$namespace];
+        if (\array_key_exists($path, $templatesByNamespaceByPath) && \array_key_exists($namespace, $templatesByNamespaceByPath[$path])) {
+            return $templatesByNamespaceByPath[$path][$namespace];
         }
 
         // we have already loaded all DB templates
         // if the namespace is not included return null
         return $this->databaseTemplateCache[$path][$namespace] = null;
+    }
+
+    /**
+     * @return array<string, array<string, array{template: string, hash: string, updatedAt: \DateTimeInterface|null}|null>>
+     */
+    private function loadDatabaseTemplates(): array
+    {
+        if ($this->databaseTemplateCache !== null) {
+            return $this->databaseTemplateCache;
+        }
+
+        $this->databaseTemplateCache = [];
+
+        if (MySQLFactory::hasNoDatabaseAvailable()) {
+            return $this->databaseTemplateCache;
+        }
+
+        /** @var list<array{path: string, template: string, updatedAt: string|null, namespace: string, hash: string}> $templates */
+        $templates = $this->connection->fetchAllAssociative('
+            SELECT
+                `app_template`.`path` AS `path`,
+                `app_template`.`template` AS `template`,
+                `app_template`.`hash` AS `hash`,
+                `app_template`.`updated_at` AS `updatedAt`,
+                `app`.`name` AS `namespace`
+            FROM `app_template`
+            INNER JOIN `app` ON `app_template`.`app_id` = `app`.`id`
+            WHERE `app_template`.`active` = 1 AND `app`.`active` = 1
+        ');
+
+        foreach ($templates as $template) {
+            $this->databaseTemplateCache[$template['path']][$template['namespace']] = [
+                'template' => $template['template'],
+                'updatedAt' => $template['updatedAt'] ? new \DateTimeImmutable($template['updatedAt']) : null,
+                'hash' => $template['hash'],
+            ];
+        }
+
+        return $this->databaseTemplateCache;
     }
 
     /**

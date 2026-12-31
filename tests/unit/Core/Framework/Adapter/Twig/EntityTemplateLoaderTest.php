@@ -235,4 +235,97 @@ class EntityTemplateLoaderTest extends TestCase
 
         static::assertFalse($loader->exists('@TestApp/storefront/page/index.html.twig'));
     }
+
+    public function testGetActiveTemplateNamesReturnsSortedNamesFromTheRowsLoadedForExists(): void
+    {
+        $connection = $this->createMock(Connection::class);
+        $connection->expects($this->once())
+            ->method('fetchAllAssociative')
+            ->willReturn([
+                [
+                    'path' => 'storefront/page/index.html.twig',
+                    'template' => '<div>Second</div>',
+                    'hash' => 'def456',
+                    'updatedAt' => null,
+                    'namespace' => 'TestApp',
+                ],
+                [
+                    'path' => 'storefront/base.html.twig',
+                    'template' => '<div>Third</div>',
+                    'hash' => 'ghi789',
+                    'updatedAt' => null,
+                    'namespace' => 'AnotherApp',
+                ],
+                [
+                    'path' => 'storefront/base.html.twig',
+                    'template' => '<div>First</div>',
+                    'hash' => 'abc123',
+                    'updatedAt' => null,
+                    'namespace' => 'TestApp',
+                ],
+            ]);
+
+        $loader = new EntityTemplateLoader($connection, 'prod');
+
+        static::assertFalse($loader->exists('@TestApp/storefront/page/missing.html.twig'));
+        static::assertSame(
+            [
+                '@AnotherApp/storefront/base.html.twig',
+                '@TestApp/storefront/base.html.twig',
+                '@TestApp/storefront/page/index.html.twig',
+            ],
+            $loader->getActiveTemplateNames(),
+            'A template that was looked up but does not exist must not be listed'
+        );
+    }
+
+    public function testGetActiveTemplateNamesReloadsAfterReset(): void
+    {
+        $connection = $this->createMock(Connection::class);
+        $connection->expects($this->exactly(2))
+            ->method('fetchAllAssociative')
+            ->willReturnOnConsecutiveCalls(
+                [
+                    [
+                        'path' => 'storefront/base.html.twig',
+                        'template' => '<div>First</div>',
+                        'hash' => 'abc123',
+                        'updatedAt' => null,
+                        'namespace' => 'TestApp',
+                    ],
+                ],
+                [],
+            );
+
+        $loader = new EntityTemplateLoader($connection, 'prod');
+
+        static::assertSame(['@TestApp/storefront/base.html.twig'], $loader->getActiveTemplateNames());
+
+        $loader->reset();
+
+        static::assertSame([], $loader->getActiveTemplateNames());
+    }
+
+    public function testGetActiveTemplateNamesIsEmptyInDevEnvironment(): void
+    {
+        $connection = $this->createMock(Connection::class);
+        $connection->expects($this->never())
+            ->method('fetchAllAssociative');
+
+        $loader = new EntityTemplateLoader($connection, 'dev');
+
+        static::assertSame([], $loader->getActiveTemplateNames());
+    }
+
+    public function testGetActiveTemplateNamesIsEmptyWithoutDatabase(): void
+    {
+        $this->setEnvVars(['DATABASE_URL' => MySQLFactory::PLACEHOLDER_DATABASE_URL]);
+
+        $connection = $this->createMock(Connection::class);
+        $connection->expects($this->never())->method('fetchAllAssociative');
+
+        $loader = new EntityTemplateLoader($connection, 'prod');
+
+        static::assertSame([], $loader->getActiveTemplateNames());
+    }
 }

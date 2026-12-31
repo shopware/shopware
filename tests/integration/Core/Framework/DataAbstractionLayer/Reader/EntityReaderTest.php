@@ -3182,6 +3182,67 @@ class EntityReaderTest extends TestCase
         })));
     }
 
+    /**
+     * @param list<string> $expectedParent
+     * @param list<string> $expectedOwn
+     */
+    #[DataProvider('casesOneToManyPaginationWithOwnAndInheritedItems')]
+    public function testOneToManyPaginationInheritsOnlyWithoutOwnItems(int $limit, ?int $offset, array $expectedParent, array $expectedOwn): void
+    {
+        $ids = new IdsCollection();
+
+        $product = (new ProductBuilder($ids, 'parent'))
+            ->price(50, 50)
+            ->media('m-1', 1)
+            ->media('m-2', 2)
+            ->media('m-3', 3)
+            ->variant(
+                (new ProductBuilder($ids, 'own'))
+                    ->media('v-1', 1)
+                    ->media('v-2', 2)
+                    ->build()
+            )
+            ->variant((new ProductBuilder($ids, 'inheriting'))->build());
+
+        $context = Context::createDefaultContext();
+        $this->productRepository->create([$product->build()], $context);
+        $context->setConsiderInheritance(true);
+
+        $criteria = new Criteria($ids->getList(['parent', 'own', 'inheriting']));
+        $criteria->getAssociation('media')
+            ->addAssociation('media')
+            ->addSorting(new FieldSorting('position'))
+            ->setLimit($limit)
+            ->setOffset($offset);
+
+        $products = $this->productRepository->search($criteria, $context)->getEntities();
+
+        $getFileNames = static function (string $key) use ($products, $ids): array {
+            $productMedia = $products->get($ids->get($key))?->getMedia();
+            static::assertNotNull($productMedia);
+
+            return array_values($productMedia->map(static fn (ProductMediaEntity $media): ?string => $media->getMedia()?->getFileName()));
+        };
+
+        static::assertSame($expectedParent, $getFileNames('parent'));
+        static::assertSame($expectedOwn, $getFileNames('own'), 'A variant with own media must never get the media of its parent');
+        static::assertSame($expectedParent, $getFileNames('inheriting'), 'A variant without own media inherits the page of its parent');
+    }
+
+    /**
+     * @return iterable<string, array{int, ?int, list<string>, list<string>}>
+     */
+    public static function casesOneToManyPaginationWithOwnAndInheritedItems(): iterable
+    {
+        yield 'page behind the last own item stays empty' => [2, 2, ['m-3'], []];
+        yield 'page behind the last item of parent and variant is empty for all' => [2, 4, [], []];
+        yield 'first page without offset' => [2, null, ['m-1', 'm-2'], ['v-1', 'v-2']];
+        yield 'first page with offset 0' => [2, 0, ['m-1', 'm-2'], ['v-1', 'v-2']];
+        yield 'first item is not part of a page starting at the second item' => [2, 1, ['m-2', 'm-3'], ['v-2']];
+        yield 'page of one item starting at the second item' => [1, 1, ['m-2'], ['v-2']];
+        yield 'limit 0 does not return the first item' => [0, 0, [], []];
+    }
+
     public function testOneToManyPaginationRespectsCrossEntitySort(): void
     {
         $ids = new IdsCollection();

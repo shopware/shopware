@@ -183,6 +183,8 @@ class CacheStore implements StoreInterface
             }
         }
 
+        $cacheResponse->headers->remove('Server-Timing');
+
         if ($this->softPurge) {
             $item = CacheCompressor::compress($item, [
                 'response' => $cacheResponse,

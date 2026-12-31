@@ -2,6 +2,7 @@
 
 namespace Shopware\Core\Profiling\DependencyInjection;
 
+use Shopware\Core\Framework\Adapter\Cache\Event\HttpCacheHitEvent;
 use Shopware\Core\Framework\Adapter\Command\CacheWatchDelayedCommand;
 use Shopware\Core\Profiling\Integration\Datadog;
 use Shopware\Core\Profiling\Integration\ServerTiming;
@@ -36,8 +37,12 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->tag('shopware.profiler', ['integration' => 'Datadog']);
 
     $services->set(ServerTiming::class)
+        ->args([
+            param('shopware.profiler.integrations'),
+        ])
         ->tag('shopware.profiler', ['integration' => 'ServerTiming'])
-        ->tag('kernel.event_listener', ['event' => 'kernel.response', 'method' => 'onResponseEvent']);
+        ->tag('kernel.event_listener', ['event' => 'kernel.response', 'method' => 'onResponseEvent'])
+        ->tag('kernel.event_listener', ['event' => HttpCacheHitEvent::class, 'method' => 'onHttpCacheHit']);
 
     $services->set(Profiler::class)
         ->public()

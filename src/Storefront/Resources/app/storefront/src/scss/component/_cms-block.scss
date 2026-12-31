@@ -25,6 +25,7 @@ specific styling for elements dependent on their parent block
 
         &.media-mode--contain {
             object-fit: contain;
+            @include media-ai-origin-letterboxed;
         }
 
         &.media-mode--cover {

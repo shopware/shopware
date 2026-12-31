@@ -26,12 +26,14 @@ use Shopware\Core\Test\Generator;
 use Shopware\Core\Test\Stub\Framework\BundleFixture;
 use Shopware\Storefront\Framework\Twig\Extension\ConfigExtension;
 use Shopware\Storefront\Framework\Twig\Extension\UrlEncodingTwigFilter;
+use Shopware\Storefront\Framework\Twig\IconExtension;
 use Shopware\Storefront\Framework\Twig\TemplateConfigAccessor;
 use Shopware\Storefront\Framework\Twig\ThumbnailExtension;
 use Shopware\Storefront\Storefront;
 use Shopware\Storefront\Theme\AbstractResolvedConfigLoader;
 use Shopware\Storefront\Theme\ThemeConfigValueAccessor;
 use Shopware\Storefront\Theme\ThemeScripts;
+use Symfony\Bridge\Twig\Extension\TranslationExtension;
 use Twig\Environment;
 use Twig\Error\LoaderError;
 use Twig\Error\RuntimeError;
@@ -338,6 +340,10 @@ class ThumbnailExtensionTest extends TestCase
         // url encoder and theme_config are used inside the thumbnail.html.twig template
         $twig->addExtension(new ConfigExtension($templateConfigAccessor));
         $twig->addExtension(new UrlEncodingTwigFilter());
+
+        // trans and sw_icon are used inside the included media-ai-origin.html.twig template
+        $twig->addExtension(new TranslationExtension());
+        $twig->addExtension(new IconExtension());
 
         return [$twig, $templateFinder];
     }

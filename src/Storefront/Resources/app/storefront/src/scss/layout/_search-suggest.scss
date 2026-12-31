@@ -105,6 +105,7 @@ Contains styles for the search suggest popover in the shop header.
     max-width: 35px;
     max-height: 35px;
     display: block;
+    @include media-ai-origin-letterboxed;
 }
 
 .search-suggest-total {

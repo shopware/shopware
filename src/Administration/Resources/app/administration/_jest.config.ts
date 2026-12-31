@@ -55,16 +55,106 @@ const deprecationBaselineReporter: [string, Record<string, unknown>] = [
     },
 ];
 
-const config: Config = shopwareAdminJest({
+// Build and script specs that rely on the JSDOM/Shopware runtime harness rather than plain Node.
+const TOOLING_HARNESS_SPECS = [
+    'build/vite-plugins/shopware-setup-hmr/index.spec.ts',
+    'build/vite-plugins/twigjs-plugin/index.spec.js',
+    'build/vite-plugins/virtual-shopware-modules/definitions.spec.ts',
+    'build/vue-setup-transform/jest-transformer.spec.ts',
+    'scripts/codemods/sfc-migration/runtime-equivalence.spec.ts',
+    'scripts/generate-public-api/compare-page/browser-report-store.spec.ts',
+    'scripts/generate-public-api/compare-page/view/**/*.spec.ts',
+    'scripts/generate-public-api/read/registries/runtime-registries.spec.ts',
+    'scripts/generate-public-api/read/options/option-members.spec/runtime.spec.ts',
+    'scripts/generate-public-api/read/admin-modules/runtime-routes.spec/**/*.spec.ts',
+];
+
+const sharedTestPathIgnorePatterns = [
+    '/node_modules/',
+    ...(runExtensionToolingE2e ? [] : ['<rootDir>/scripts/extensionTooling/e2e\\.spec/']),
+];
+
+function globToTestPathIgnorePattern(specGlob: string): string {
+    const pattern = specGlob
+        .replace(/[.+?^${}()|[\]\\]/g, '\\$&')
+        .replace(/\*\*\//g, '(?:.*/)?')
+        .replace(/\*/g, '[^/]*');
+
+    return `<rootDir>/${pattern}$`;
+}
+
+const adminProject: Config = shopwareAdminJest({
+    displayName: 'admin',
     rootDir: __dirname,
-    roots: [
-        '<rootDir>',
-        '<rootDir>/../../../../Storefront/Resources/app/administration',
-    ],
+    roots: ['<rootDir>', '<rootDir>/../../../../Storefront/Resources/app/administration'],
     cacheDirectory: process.env.JEST_CACHE_DIR,
     globals: {
         projectRoot: process.env.PROJECT_ROOT,
     },
+    clearMocks: true,
+    restoreMocks: true,
+    cache: true,
+    extensionsToTreatAsEsm: ['.ts'],
+
+    // Platform-only mappings, matched before the harness mappings of the factory.
+    moduleNameMapper: {
+        '^lodash-es/debounce$': '<rootDir>/test/_mocks_/lodash-es-debounce.js',
+        '^@contentauth/c2pa-web/resources/c2pa\\.wasm\\?url$': '<rootDir>/test/_mocks_/c2pa-wasm-url.js',
+        '^test(.*)$': '<rootDir>/test$1',
+    },
+
+    testMatch: [
+        '<rootDir>/src/**/*.spec.js',
+        '<rootDir>/src/**/*.spec.ts',
+        '<rootDir>/src/**/*.spec/*.spec.js',
+        '<rootDir>/src/**/*.spec/*.spec.ts',
+        '<rootDir>/../../../../Storefront/Resources/app/administration/src/**/*.spec.js',
+        '<rootDir>/../../../../Storefront/Resources/app/administration/src/**/*.spec.ts',
+        '<rootDir>/../../../../Storefront/Resources/app/administration/src/**/*.spec/*.spec.js',
+        '<rootDir>/../../../../Storefront/Resources/app/administration/src/**/*.spec/*.spec.ts',
+        '<rootDir>/test/_helper_/**/*.spec.ts',
+        '<rootDir>/test/_setup/**/*.spec.ts',
+        '<rootDir>/test/transformer/**/*.spec.ts',
+        '!<rootDir>/src/**/*.spec.vue2.js',
+        ...TOOLING_HARNESS_SPECS.map((spec) => `<rootDir>/${spec}`),
+    ],
+
+    testPathIgnorePatterns: sharedTestPathIgnorePatterns,
+});
+
+// Pure Node project for eslint-rules, build plugins, and scripts that do not need JSDOM or Shopware setup.
+const toolingProject: Config = {
+    displayName: 'tooling',
+    rootDir: __dirname,
+    testEnvironment: 'node',
+    resolver: adminProject.resolver,
+    moduleFileExtensions: adminProject.moduleFileExtensions,
+    moduleDirectories: adminProject.moduleDirectories,
+    moduleNameMapper: adminProject.moduleNameMapper,
+    transform: adminProject.transform,
+    transformIgnorePatterns: adminProject.transformIgnorePatterns,
+    cache: true,
+    cacheDirectory: process.env.JEST_CACHE_DIR,
+    clearMocks: true,
+    restoreMocks: true,
+    extensionsToTreatAsEsm: ['.ts'],
+    globals: {
+        projectRoot: process.env.PROJECT_ROOT,
+    },
+    setupFilesAfterEnv: [require.resolve('jest-expect-message')],
+    testMatch: [
+        '<rootDir>/eslint-rules/**/*.spec.js',
+        '<rootDir>/eslint-rules/**/*.spec.ts',
+        '<rootDir>/build/vite-plugins/**/*.spec.ts',
+        '<rootDir>/build/vite-plugins/**/*.spec.js',
+        '<rootDir>/build/vue-setup-transform/**/*.spec.ts',
+        '<rootDir>/scripts/**/*.spec.ts',
+    ],
+    testPathIgnorePatterns: [...sharedTestPathIgnorePatterns, ...TOOLING_HARNESS_SPECS.map(globToTestPathIgnorePattern)],
+};
+
+const config: Config = {
+    rootDir: __dirname,
 
     // Worker configuration - prevent OOM kills while maximizing parallelism
     // Memory limit per worker to prevent SIGSEGV crashes from memory pressure
@@ -73,17 +163,9 @@ const config: Config = shopwareAdminJest({
     maxWorkers: process.env.JEST_MAX_WORKERS || (isDocker ? '100%' : '50%'),
     testTimeout: process.env.JEST_TEST_TIMEOUT ? Number(process.env.JEST_TEST_TIMEOUT) : isCi || isDocker ? 10000 : 5000,
     collectCoverage: isCi,
-    clearMocks: true,
-    restoreMocks: true,
 
-    // Performance optimizations
-    // Cache transformed files aggressively
-    cache: true,
-    // Use native ESM where possible for faster execution
-    extensionsToTreatAsEsm: ['.ts'],
     // CI runs the suite in shards, see the `admin` job in `.github/workflows/admin.yml`.
     // Example: npm run unit -- --shard=1/4
-
     coverageDirectory: join(process.env.PROJECT_ROOT, '/build/artifacts/jest'),
 
     collectCoverageFrom: [
@@ -114,23 +196,7 @@ const config: Config = shopwareAdminJest({
     ],
 
     // CI only uploads the Cobertura report, the HTML report is for local runs.
-    coverageReporters: isCi
-        ? [
-              'text-summary',
-              'cobertura',
-          ]
-        : [
-              'text',
-              'cobertura',
-              'html-spa',
-          ],
-
-    // Platform-only mappings, matched before the harness mappings of the factory.
-    moduleNameMapper: {
-        '^lodash-es/debounce$': '<rootDir>/test/_mocks_/lodash-es-debounce.js',
-        '^@contentauth/c2pa-web/resources/c2pa\\.wasm\\?url$': '<rootDir>/test/_mocks_/c2pa-wasm-url.js',
-        '^test(.*)$': '<rootDir>/test$1',
-    },
+    coverageReporters: isCi ? ['text-summary', 'cobertura'] : ['text', 'cobertura', 'html-spa'],
 
     reporters: isCi
         ? [
@@ -152,37 +218,9 @@ const config: Config = shopwareAdminJest({
               ],
               deprecationBaselineReporter,
           ]
-        : [
-              'default',
-              '<rootDir>/test/_helper_/failedSpecFileReporter.js',
-              deprecationBaselineReporter,
-          ],
+        : ['default', '<rootDir>/test/_helper_/failedSpecFileReporter.js', deprecationBaselineReporter],
 
-    testMatch: [
-        '<rootDir>/src/**/*.spec.js',
-        '<rootDir>/src/**/*.spec.ts',
-        '<rootDir>/src/**/*.spec/*.spec.js',
-        '<rootDir>/src/**/*.spec/*.spec.ts',
-        '<rootDir>/../../../../Storefront/Resources/app/administration/src/**/*.spec.js',
-        '<rootDir>/../../../../Storefront/Resources/app/administration/src/**/*.spec.ts',
-        '<rootDir>/../../../../Storefront/Resources/app/administration/src/**/*.spec/*.spec.js',
-        '<rootDir>/../../../../Storefront/Resources/app/administration/src/**/*.spec/*.spec.ts',
-        '<rootDir>/eslint-rules/**/*.spec.js',
-        '<rootDir>/eslint-rules/**/*.spec.ts',
-        '<rootDir>/build/vite-plugins/**/*.spec.ts',
-        '<rootDir>/build/vite-plugins/**/*.spec.js',
-        '<rootDir>/build/vue-setup-transform/**/*.spec.ts',
-        '<rootDir>/test/_helper_/**/*.spec.ts',
-        '<rootDir>/test/_setup/**/*.spec.ts',
-        '<rootDir>/test/transformer/**/*.spec.ts',
-        '!<rootDir>/src/**/*.spec.vue2.js',
-        '<rootDir>/scripts/**/*.spec.ts',
-    ],
-
-    testPathIgnorePatterns: [
-        '/node_modules/',
-        ...(runExtensionToolingE2e ? [] : ['<rootDir>/scripts/extensionTooling/e2e\\.spec/']),
-    ],
-});
+    projects: [adminProject, toolingProject],
+};
 
 export default config;

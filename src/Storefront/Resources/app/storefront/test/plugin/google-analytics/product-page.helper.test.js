@@ -290,6 +290,29 @@ describe('plugin/google-analytics/product-page.helper', () => {
         });
     });
 
+    describe.each([false, true])('product value, JSON-LD: %s', (jsonLd) => {
+        beforeEach(() => {
+            Feature.init({ JSON_LD_DATA: jsonLd });
+            document.body.innerHTML = `
+                <meta property="product:price:amount" content="12.1">
+                <script type="application/ld+json">{"@type":"Product","offers":{"lowPrice":"12.1"}}</script>
+                <div class="product-detail-buy" data-product-prices='[{"quantity":10,"price":20},{"quantity":11,"price":30}]'></div>
+            `;
+        });
+
+        test('is the public price of the page product, whatever the buy boxes on the page sell', () => {
+            expect(ProductPageHelper.getValue()).toBe('12.1');
+            expect(ProductPageHelper.getProductDetailData().value).toBe('12.1');
+        });
+
+        test('is the analytics price of the page product when the page renders it', () => {
+            document.querySelector('meta').setAttribute('data-analytics-price', '10');
+
+            expect(ProductPageHelper.getValue()).toBe('10');
+            expect(ProductPageHelper.getProductDetailData().value).toBe('10');
+        });
+    });
+
     describe('graduated prices', () => {
         const tiers = JSON.stringify([
             { quantity: 10, price: 20 },

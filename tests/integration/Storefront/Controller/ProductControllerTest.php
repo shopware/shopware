@@ -673,6 +673,22 @@ class ProductControllerTest extends TestCase
         static::assertStringContainsString('/ 1000 Milliliter', $referencePrice->text());
     }
 
+    public function testAnalyticsPriceIsTheCheapestPriceOfTheProductWithoutTax(): void
+    {
+        $crawler = $this->requestProductWithRisingPrices();
+
+        $price = $crawler->filter('meta[property="product:price:amount"]');
+        static::assertSame('23.8', $price->attr('content'));
+        static::assertSame(Feature::isActive('v6.8.0.0') ? '10' : null, $price->attr('data-analytics-price'));
+
+        [$first, $last] = Feature::isActive('v6.8.0.0') ? [10, 20] : [11.9, 23.8];
+        static::assertEqualsWithDelta(
+            [['quantity' => 4, 'price' => $first], ['quantity' => 5, 'price' => $last]],
+            json_decode((string) $crawler->filter('[data-product-prices]')->attr('data-product-prices'), true, 512, \JSON_THROW_ON_ERROR),
+            0.001,
+        );
+    }
+
     public function testProductQuickViewWidgetLoadedHookScriptsAreExecuted(): void
     {
         $productId = $this->createProduct();
@@ -765,6 +781,41 @@ class ProductControllerTest extends TestCase
         }
 
         static::assertStringContainsString(self::TEST_CONTENT, $content);
+    }
+
+    private function requestProductWithRisingPrices(): Crawler
+    {
+        static::getContainer()->get('sales_channel.repository')->update([[
+            'id' => $this->getSalesChannelId(),
+            'analytics' => ['trackingId' => 'G-TEST', 'active' => true],
+        ]], Context::createDefaultContext());
+
+        $ruleId = Uuid::randomHex();
+        $productId = $this->createProduct([
+            'prices' => [
+                [
+                    'quantityStart' => 1,
+                    'quantityEnd' => 4,
+                    'rule' => [
+                        'id' => $ruleId,
+                        'priority' => 1,
+                        'name' => 'Always valid',
+                        'conditions' => [['type' => 'alwaysValid', 'position' => 0]],
+                    ],
+                    'price' => [['currencyId' => Defaults::CURRENCY, 'gross' => 11.9, 'net' => 10, 'linked' => false]],
+                ],
+                [
+                    'quantityStart' => 5,
+                    'ruleId' => $ruleId,
+                    'price' => [['currencyId' => Defaults::CURRENCY, 'gross' => 23.8, 'net' => 20, 'linked' => false]],
+                ],
+            ],
+        ]);
+
+        $response = $this->request('GET', '/my-product/' . $productId, []);
+        $this->checkStatusCode($response);
+
+        return new Crawler((string) $response->getContent());
     }
 
     private function createDetailRequest(SalesChannelContext $context, string $productId): Request

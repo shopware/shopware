@@ -247,6 +247,7 @@ export default class AddToCartEvent extends EventAwareAnalyticsEvent
                     // the cart can hold more of the product than the reorder added
                     'quantity': orderItem.getAttribute('data-quantity'),
                     'price': element.getAttribute('data-price'),
+                    'discount': element.getAttribute('data-discount'),
                     'item_brand': orderItem.getAttribute('data-brand') || element.getAttribute('data-brand'),
                     'item_variant': orderItem.getAttribute('data-variant') || element.getAttribute('data-variant'),
                     ...(Object.keys(categories).length > 0 ? categories : LineItemHelper.getCategoriesFromElement(element)),

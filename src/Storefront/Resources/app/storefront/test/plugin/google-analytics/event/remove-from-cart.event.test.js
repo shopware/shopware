@@ -50,6 +50,24 @@ describe('plugin/google-analytics/events/remove-from-cart.event', () => {
         });
     });
 
+    test('reports the discounted price and the discount per unit', () => {
+        document.body.innerHTML = `
+            <button class="line-item-remove-button" data-product-id="product-123"></button>
+            <div class="hidden-line-items-information" data-currency="EUR">
+                <span class="hidden-line-item" data-id="product-123" data-quantity="2" data-price="90" data-discount="10"></span>
+            </div>
+        `;
+
+        new RemoveFromCart().execute();
+        document.querySelector('.line-item-remove-button').click();
+
+        expect(window.gtag).toHaveBeenCalledWith('event', 'remove_from_cart', {
+            'currency': 'EUR',
+            'value': 180,
+            'items': [{ 'item_id': 'product-123', 'quantity': 2, 'price': 90, 'discount': 10 }],
+        });
+    });
+
     test('does not report a line item that is not a product', () => {
         document.body.innerHTML = `
             <button class="line-item-remove-button" data-product-id="promotion-line-item"></button>

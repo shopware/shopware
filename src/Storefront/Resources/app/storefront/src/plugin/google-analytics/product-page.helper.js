@@ -64,7 +64,7 @@ export default class ProductPageHelper {
                 // JSON-LD has no field for the selected options, so the variant is read from the DOM on both paths
                 variant: ProductPageHelper.getVariant(),
                 currency: productData.currency || window.currencyIsoCode,
-                value: productData.value,
+                value: ProductPageHelper.getValue(productData),
             };
         }
 
@@ -200,12 +200,18 @@ export default class ProductPageHelper {
     }
 
     /**
-     * Gets product value/price from meta tag
-     * @returns {string|undefined}
+     * Gets the product value/price without tax, or the public price if the page does not render it
+     * @param {Object|null} jsonLdProductData - Optional result of an earlier `getJsonLdProductData()` call
+     * @returns {number|string|undefined}
      */
-    static getValue() {
+    static getValue(jsonLdProductData = null) {
+        const analyticsPrice = document.querySelector('[data-analytics-price]')?.getAttribute('data-analytics-price');
+        if (analyticsPrice) {
+            return analyticsPrice;
+        }
+
         if (Feature.isActive('JSON_LD_DATA')) {
-            return ProductPageHelper.getJsonLdProductData().value;
+            return (jsonLdProductData ?? ProductPageHelper.getJsonLdProductData()).value;
         }
 
         return document.querySelector('meta[property="product:price:amount"]')?.content;

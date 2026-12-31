@@ -36,8 +36,14 @@
     {% if page.product.calculatedPrices.count > 0 %}
         {% set metaPrice = page.product.calculatedPrices.last %}
     {% endif %}
+    {# `content` is for search engines and contains tax for customers with gross prices, `data-analytics-price` never does #}
+    {# @deprecated tag:v6.8.0 - The feature check will be removed #}
     <meta property="product:price:amount"
-          content="{{ metaPrice.unitPrice|round(context.currency.itemRounding.decimals) }}">
+          content="{{ metaPrice.unitPrice|round(context.currency.itemRounding.decimals) }}"
+          {% if feature('v6.8.0.0') and storefrontAnalytics and storefrontAnalytics.isActive() %}
+              {% set analyticsPrices = (page.product.calculatedPrices.count > 0 ? page.product.calculatedPrices : [page.product.calculatedPrice])|map(price => sw_analytics_amount(price.unitPrice, price, context.taxState)) %}
+              data-analytics-price="{{ min(analyticsPrices) }}"
+          {% endif %}>
     <meta property="product:price:currency"
           content="{{ context.currency.isoCode }}">
     <meta property="product:product_link"

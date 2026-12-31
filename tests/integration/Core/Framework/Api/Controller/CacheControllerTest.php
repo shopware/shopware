@@ -74,7 +74,7 @@ class CacheControllerTest extends TestCase
         static::assertArrayHasKey('httpCache', $decodedContent);
         static::assertIsBool($decodedContent['httpCache']);
         static::assertArrayHasKey('cacheAdapter', $decodedContent);
-        static::assertSame('Filesystem', $decodedContent['cacheAdapter']);
+        static::assertSame('ResetSafeArray', $decodedContent['cacheAdapter']);
         static::assertArrayHasKey('indexers', $decodedContent);
         static::assertIsArray($decodedContent['indexers']);
         static::assertArrayHasKey('category.indexer', $decodedContent['indexers']);

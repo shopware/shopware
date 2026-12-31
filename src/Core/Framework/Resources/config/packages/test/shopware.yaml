@@ -15,6 +15,7 @@ shopware:
                 root: ~
 
     cache:
+        compress: false
         invalidation:
             delay_enabled: false
             tag_invalidation_log_enabled: false

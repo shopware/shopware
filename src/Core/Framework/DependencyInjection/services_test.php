@@ -19,6 +19,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Read\EntityReaderInterface;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\EntitySearcherInterface;
 use Shopware\Core\Framework\Test\Api\Acl\fixtures\AclTestController;
 use Shopware\Core\Framework\Test\App\StaticTrustedUrlResolverFactory;
+use Shopware\Core\Framework\Test\Cache\ResetSafeArrayAdapter;
 use Shopware\Core\Framework\Test\DataAbstractionLayer\Field\TestDefinition\CustomFieldTestDefinition;
 use Shopware\Core\Framework\Test\DataAbstractionLayer\Field\TestDefinition\CustomFieldTestTranslationDefinition;
 use Shopware\Core\Framework\Test\DataAbstractionLayer\Field\TestDefinition\DateTimeDefinition;
@@ -201,11 +202,22 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->public()
         ->tag('kernel.reset', ['method' => 'reset']);
 
+    $services->set('shopware.test.cache.adapter.reset_safe_array', ResetSafeArrayAdapter::class)
+        ->abstract()
+        ->args([
+            '', // namespace
+            0, // default lifetime
+        ])
+        ->call('setLogger', [service('logger')->ignoreOnInvalid()])
+        ->tag('cache.pool', ['clearer' => 'cache.default_clearer'])
+        ->tag('monolog.logger', ['channel' => 'cache']);
+
     $services->set(TestCacheClearer::class)
         ->args([
             [
                 service('cache.object'),
                 service('cache.http'),
+                service('cache.tags'),
                 service('cache.rate_limiter'),
             ],
             service('cache_clearer'),

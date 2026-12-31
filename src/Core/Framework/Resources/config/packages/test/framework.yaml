@@ -17,15 +17,20 @@ framework:
         system: cache.adapter.array
         pools:
             # These pools must survive a kernel service reset (e.g. worker mode
-            # runtimes), so they cannot be stored in process memory.
+            # runtimes), so they use a reset-safe in-memory adapter instead of
+            # cache.adapter.array (which clears on ResetInterface::reset()).
             cache.object:
-                adapter: cache.adapter.filesystem
+                adapter: shopware.test.cache.adapter.reset_safe_array
+                provider: ~
             cache.http:
-                adapter: cache.adapter.filesystem
+                adapter: shopware.test.cache.adapter.reset_safe_array
+                provider: ~
             cache.tags:
-                adapter: cache.adapter.filesystem
+                adapter: shopware.test.cache.adapter.reset_safe_array
+                provider: ~
             cache.rate_limiter:
-                adapter: cache.adapter.filesystem
+                adapter: shopware.test.cache.adapter.reset_safe_array
+                provider: ~
             cache.serializer:
                 adapter: cache.adapter.array
             cache.annotations:

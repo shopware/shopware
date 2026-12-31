@@ -18,6 +18,7 @@ use Shopware\Core\PlatformRequest;
 use Symfony\Bundle\FrameworkBundle\Routing\AttributeRouteControllerLoader;
 use Symfony\Component\Cache\Adapter\NullAdapter;
 use Symfony\Component\Clock\NativeClock;
+use Symfony\Component\Clock\Test\ClockSensitiveTrait;
 use Symfony\Component\DependencyInjection\ServiceLocator;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\Lock\LockFactory;
@@ -34,6 +35,8 @@ use Symfony\Component\Messenger\Transport\Receiver\ReceiverInterface;
 #[CoversClass(ConsumeMessagesController::class)]
 class ConsumeMessagesControllerTest extends TestCase
 {
+    use ClockSensitiveTrait;
+
     public function testInvalidReceiver(): void
     {
         $controller = new ConsumeMessagesController(
@@ -94,6 +97,8 @@ class ConsumeMessagesControllerTest extends TestCase
 
     public function testWorkerDoesNotBusyPollReceiverDuringLongPollAfterHandlingMessage(): void
     {
+        $clock = self::mockTime('2026-01-01 00:00:00');
+
         $receiver = new class implements ReceiverInterface {
             public int $getCalls = 0;
 
@@ -155,7 +160,8 @@ class ConsumeMessagesControllerTest extends TestCase
         $response = $controller->consumeMessages($request);
 
         static::assertSame('{"handledMessages":1}', $response->getContent());
-        static::assertLessThan(100, $receiver->getCalls);
+        static::assertSame(2, $receiver->getCalls);
+        static::assertSame('2026-01-01 00:00:01', $clock->now()->format('Y-m-d H:i:s'));
     }
 
     private function createMessageQueueStatsSubscriber(): MessageQueueStatsSubscriber

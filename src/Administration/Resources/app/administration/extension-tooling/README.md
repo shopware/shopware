@@ -253,7 +253,8 @@ Spec files (`**/*.spec.{ts,tsx,js}`) are type-checked by a **dedicated program**
 types, separate from the runtime program. The runtime config still excludes specs — its
 preset sets `types: []` so the runtime globals stay runtime-only — and the check runs a
 second `vue-tsc` pass over a generated spec tsconfig (`.shopware/tsconfig.specs.json`) that
-composes the runtime bridge, injects `spec-types.d.ts` (jest `describe`/`it`/`expect`, …),
+composes the runtime bridge, injects `spec-types.d.ts` (jest `describe`/`it`/`expect`, … and the harness's
+`it.deprecated()`, `it.activeFeatureFlags()` and `toHaveTriggered()`),
 and includes only the specs. Spec findings appear on their own `TS (specs)` line.
 
 ESLint lints specs syntactically with the jest globals available (`describe`, `it`, `expect`,
@@ -360,6 +361,75 @@ bin/console administration:generate-entity-schema-types                 # test/_
 the entity schema and a stale import map still need the commands above.
 When a file is still missing, the factory fails with the command that generates it.
 
+### Deprecation baseline
+
+On this Jest config, a deprecation your specs run into fails the test unless the test asserts it, as in the Administration's own run:
+
+```js
+import { deprecations } from 'test/_helper_/deprecations';
+
+expect(deprecations).toHaveTriggered('Shopware.State is deprecated');
+```
+
+A deprecation baseline lists the ones you cannot fix yet, so they pass;
+once the major flag is active, they also no longer throw while a spec file imports your modules.
+Create it with a full run in update mode, once per run, and commit it:
+
+```bash
+DEPRECATION_BASELINE=update composer admin:test-extensions -- --only=MyPlugin                              # platform checkout
+DEPRECATION_BASELINE=update composer admin:test-extensions -- --only=MyPlugin --target=6.8
+DEPRECATION_BASELINE=update bin/console administration:test-extensions -- --only=MyPlugin                  # Composer install
+DEPRECATION_BASELINE=update bin/console administration:test-extensions -- --only=MyPlugin --target=6.8
+```
+
+This writes `.shopware-admin-deprecation-baseline.json` beside your Jest config, in its `rootDir`.
+It lists each deprecation message, the usage site, either a component path or a file relative to the baseline, and the runs that need it:
+
+```json
+{
+    "Shopware.State is deprecated. Use Shopware.Store instead.": {
+        "src/legacy-state.js": ["default", "major"],
+        "sw-my-plugin-detail": ["major"]
+    }
+}
+```
+
+A new usage fails until you fix it, assert it, or run the update again.
+A full run without filters fails on usages the baseline lists that no spec needs anymore;
+fix a usage, then run the update again to drop it.
+Deprecations the Administration's own baseline lists are its own debt: they pass and stay out of yours.
+Run each Jest config on its own: in Jest `projects`, every project checks against the baseline of the config loaded last,
+and neither the update nor the check for usages no spec needs runs.
+
+A run split with `--shard` cannot tell such a usage from one that another shard needs, so a shard skips that check.
+To check across the shards, let each passing shard write the usages it needed to `DEPRECATION_BASELINE_SHARD_DIRECTORY`,
+then check each baseline against the files of all shards:
+
+```bash
+# platform checkout
+DEPRECATION_BASELINE_SHARD_DIRECTORY=build/deprecation-baseline composer admin:test-extensions -- --only=MyPlugin -- --shard=1/2 --passWithNoTests
+DEPRECATION_BASELINE_SHARD_DIRECTORY=build/deprecation-baseline composer admin:test-extensions -- --only=MyPlugin -- --shard=2/2 --passWithNoTests
+# Composer install
+DEPRECATION_BASELINE_SHARD_DIRECTORY=build/deprecation-baseline bin/console administration:test-extensions -- --only=MyPlugin -- --shard=1/2 --passWithNoTests
+DEPRECATION_BASELINE_SHARD_DIRECTORY=build/deprecation-baseline bin/console administration:test-extensions -- --only=MyPlugin -- --shard=2/2 --passWithNoTests
+# both, once per Jest config, with the rootDir of the config
+node <administration>/test/_helper_/checkDeprecationBaselineShards.js <rootDir>/build/deprecation-baseline <rootDir>/.shopware-admin-deprecation-baseline.json
+```
+
+`--passWithNoTests` lets a shard that gets no spec file pass and write its file.
+`test-extensions` runs every Jest config of the extension, and each config has its own baseline, so run the check once per baseline.
+A relative `DEPRECATION_BASELINE_SHARD_DIRECTORY` is resolved against the folder of the baseline, so each config writes to a folder of its own.
+An absolute folder is shared by all configs: each shard file names its baseline, and the check reads only the files of the baseline it gets.
+The check has to read the files from the folder the shards wrote them to, at the same path relative to the baseline.
+A file names its baseline by its path relative to that folder, so read from any other place it matches no baseline, and the check fails.
+In CI, where each shard runs in its own job, collect the files there, for example as job artifacts.
+With a relative folder, that is one folder per baseline.
+Give the run with `--target` a folder of its own too: the check fails on a folder that holds the files of both runs.
+The check also fails when the file of a shard is missing, because a failed shard writes none,
+and when the baseline is missing: commit it, even when the update run leaves it empty.
+
+The decision is in `adr/2026-12-15-administration-extension-deprecation-baseline.md`.
+
 ## From JavaScript to TypeScript
 
 A `.js` plugin is linted immediately, but TypeScript checks nothing — `checkJs` is off, so
@@ -387,6 +457,9 @@ per-file, developer-driven step. `--fix` still applies the ESLint autofixes and 
 deprecation codemods on whatever files exist.
 
 ## Baseline
+
+This baseline covers the TypeScript and ESLint findings of `check-extensions`.
+Deprecations your specs run into have their own, see [Deprecation baseline](#deprecation-baseline).
 
 A big plugin adopting the tooling can produce hundreds of findings at once, which makes an
 exit-1 check useless. Record the current findings as a baseline; the check then reports them
@@ -441,6 +514,7 @@ re-running setup restores them.
 | `<plugin>/…/tsconfig.json` + `eslint.config.mjs` (scaffolded when absent) | plugin config | **yes** under `custom/plugins/` | Small files that extend/compose the bridge. Edit freely; keep the `extends`/import. |
 | `<plugin>/tsconfig.aliases.json` | plugin config | **yes** | Your path aliases; merged into the bridge. |
 | `<plugin>/.shopware-admin-baseline.json` | committable plugin data | **yes** | Findings baseline; travels with the plugin. |
+| `<plugin>/…/.shopware-admin-deprecation-baseline.json` | committable plugin data | **yes** | Deprecation baseline of the Jest config beside it; see "Deprecation baseline". |
 
 Every run labels the files it lists by that lifecycle — `[commit this]`,
 `[local — restored by re-running setup]`, `[project-root projection — git-ignored]`,

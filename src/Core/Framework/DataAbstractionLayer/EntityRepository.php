@@ -27,7 +27,6 @@ use Shopware\Core\Framework\Util\DryRunScope;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\Profiling\Profiler;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
-use Symfony\Component\VarExporter\LazyGhostTrait;
 
 /**
  * @final
@@ -37,7 +36,8 @@ use Symfony\Component\VarExporter\LazyGhostTrait;
 #[Package('framework')]
 class EntityRepository
 {
-    use LazyGhostTrait;
+    // @deprecated tag:v6.8.0 - the lazy ghost methods of Symfony's `LazyGhostTrait` will be removed, use native lazy objects instead
+    use SymfonyLazyGhostTrait;
 
     /**
      * @internal
@@ -220,6 +220,8 @@ class EntityRepository
     /**
      * Announces a write to the listeners. A dry-run is rolled back, so nothing was written that listeners
      * could react to: cache invalidation, indexing, search cluster updates and plugin listeners must not run.
+     * The indexers would also keep derived data (tree path, child count, inheritance) correct inside the transaction,
+     * so later writes of the same dry-run see that data as it was before, unlike a real run.
      */
     private function dispatchWritten(EntityWrittenContainerEvent $event, Context $context): void
     {

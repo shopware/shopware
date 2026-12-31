@@ -52,13 +52,7 @@ export default {
         },
     },
 
-    emits: [
-        'error',
-        'loading-change',
-        'reload-entity-data',
-        'save-and-reload',
-        'save-and-recalculate',
-    ],
+    emits: ['error', 'loading-change', 'reload-entity-data', 'save-and-reload', 'save-and-recalculate'],
 
     mixins: ['notification'],
 
@@ -351,7 +345,7 @@ export default {
             Shopware.Store.get('swOrderDetail').setLoading(['recalculation', false]);
 
             if (this.swOrderDetailOnError) {
-                this.swOrderDetailOnError(error);
+                this.swOrderDetailOnError(error, true);
             } else {
                 this.$emit('error', error);
             }

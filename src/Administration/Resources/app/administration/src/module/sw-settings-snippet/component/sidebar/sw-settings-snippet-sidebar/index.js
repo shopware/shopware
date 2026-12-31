@@ -8,13 +8,7 @@ import './sw-settings-snippet-sidebar.scss';
 export default {
     template,
 
-    emits: [
-        'sw-sidebar-close',
-        'sw-sidebar-open',
-        'change',
-        'sw-sidebar-collaps-refresh-grid',
-        'sidebar-reset-all',
-    ],
+    emits: ['sw-sidebar-close', 'sw-sidebar-open', 'change', 'sw-sidebar-collaps-refresh-grid', 'sidebar-reset-all'],
 
     props: {
         filterItems: {

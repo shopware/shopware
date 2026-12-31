@@ -33,6 +33,9 @@ use Shopware\Core\Framework\DataAbstractionLayer\EntityCollection;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\FieldVisibility;
 use Shopware\Core\Framework\DataAbstractionLayer\PartialEntity;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\AggregationResult\AggregationResultCollection;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\AggregationResult\Bucket\Bucket;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\AggregationResult\Bucket\TermsResult;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\EntitySearchResult;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
@@ -672,6 +675,62 @@ class ProductCrossSellingRouteTest extends TestCase
 
         static::assertCount(1, $result);
         static::assertSame(1, $result->first()?->getTotal());
+    }
+
+    public function testLoadByIdsChecksVariantAvailabilityOfParentsOnElasticsearch(): void
+    {
+        $productId = Uuid::randomHex();
+        $parentId = Uuid::randomHex();
+
+        $assignedProduct = new ProductCrossSellingAssignedProductsEntity();
+        $assignedProduct->setUniqueIdentifier(Uuid::randomHex());
+        $assignedProduct->setProductId($parentId);
+        $assignedProduct->setPosition(1);
+
+        $crossSelling = new ProductCrossSellingEntity();
+        $crossSelling->setUniqueIdentifier(Uuid::randomHex());
+        $crossSelling->setType(ProductCrossSellingDefinition::TYPE_PRODUCT_LIST);
+        $crossSelling->setProductId($productId);
+        $crossSelling->setLimit(10);
+        $crossSelling->setSortBy('name');
+        $crossSelling->setSortDirection('ASC');
+        $crossSelling->setAssignedProducts(new ProductCrossSellingAssignedProductsCollection([$assignedProduct]));
+
+        $this->crossSellingRepository->method('search')->willReturn(
+            new EntitySearchResult('product_cross_selling', 1, new ProductCrossSellingCollection([$crossSelling]), null, new Criteria(), Context::createDefaultContext())
+        );
+
+        $parent = new ProductEntity();
+        $parent->setUniqueIdentifier($parentId);
+        $parent->setId($parentId);
+        $parent->setChildCount(2);
+
+        $productRepository = $this->createMock(SalesChannelRepository::class);
+        $productRepository->method('search')->willReturnCallback(
+            static fn (Criteria $criteria): EntitySearchResult => new EntitySearchResult('product', 1, new ProductCollection([$parent]), null, $criteria, Context::createDefaultContext())
+        );
+
+        $parentCheckCriteria = null;
+        $productRepository->expects($this->once())
+            ->method('aggregate')
+            ->willReturnCallback(static function (Criteria $criteria) use (&$parentCheckCriteria, $parentId): AggregationResultCollection {
+                $parentCheckCriteria = $criteria;
+
+                return new AggregationResultCollection([new TermsResult('parentIds', [new Bucket($parentId, 1, null)])]);
+            });
+
+        $element = $this->createRoute(productRepository: $productRepository)
+            ->load($productId, new Request(), Generator::generateSalesChannelContext(), new Criteria())
+            ->getResult()
+            ->first();
+
+        static::assertNotNull($element);
+        static::assertSame([$parentId], array_values($element->getProducts()->getIds()), 'A parent with an available variant stays in the cross-selling');
+        static::assertInstanceOf(Criteria::class, $parentCheckCriteria);
+        static::assertTrue(
+            $parentCheckCriteria->hasState(Criteria::STATE_ELASTICSEARCH_AWARE),
+            'The variant availability check of parents runs on every product detail page and must be allowed to use Elasticsearch'
+        );
     }
 
     public function testLoadByMultipleStreamsFetchesRootProductIdOnlyOnce(): void

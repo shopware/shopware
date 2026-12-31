@@ -14,6 +14,9 @@ component sw-product-deliverability-downloadable-form  private  js  [private]
 mixins
   placeholder  [private]
 
+inject
+  feature  [private]
+
 props
   disabled?: boolean  default=false  [private]
 
@@ -23,6 +26,7 @@ data
   showOrderQuantitySetting: any  [private]
 
 computed
+  deprecatedShowModeSetting: any  [deprecated tag:v6.8.0] [private] [private]
   isLimitedToOneUnit: any  [private]
   parentProduct: any  [private]
   product: any  [private]
@@ -32,7 +36,7 @@ computed
   productMinPurchaseError: any  [private]
   productPurchaseStepsError: any  [private]
   productStockError: any  [private]
-  showModeSetting: any  [private]
+  showModeSetting: any  [deprecated tag:v6.8.0] [private]
   showStockSetting: any  [private]
 
 methods

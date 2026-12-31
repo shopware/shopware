@@ -194,6 +194,15 @@ keys
   global.entities.unit  plural/2
   global.entities.user  plural/2
   global.entities.webhook  plural/2
+  global.entity-change.buttonReload
+  global.entity-change.messageChanged  {app, entityInSentence}
+  global.entity-change.messageChangedByAnApp  {entityInSentence}
+  global.entity-change.messageDeleted  {app, entityInSentence}
+  global.entity-change.messageDeletedByAnApp  {entityInSentence}
+  global.entity-change.titleChanged  {app}
+  global.entity-change.titleChangedByAnApp
+  global.entity-change.titleDeleted  {app}
+  global.entity-change.titleDeletedByAnApp
   global.entity-components.deleteMessage  {count}  plural/2
   global.entity-components.deleteTitle
   global.entity-components.labelRemoveAssociation
@@ -225,6 +234,7 @@ keys
   global.error-codes.THEME__INVALID_SCSS_VAR  {type, value}
   global.error-codes.USER__USERNAME_NOT_UNIQUE
   global.error-codes.USER__USERNAME_WHITESPACE
+  global.error-codes.ZIP_CODE_INVALID
   global.error-codes.c1051bb4-d103-4f74-8988-acbcafc7fdc3
   global.notification-center.deleteModal.textConfirm
   global.notification-center.deleteModal.title

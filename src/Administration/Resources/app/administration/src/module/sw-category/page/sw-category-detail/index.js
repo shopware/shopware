@@ -1,3 +1,4 @@
+import useDetailPageEntityChange from 'src/app/composables/use-detail-page-entity-change';
 import './store';
 import template from './sw-category-detail.html.twig';
 import './sw-category-detail.scss';
@@ -366,6 +367,27 @@ export default {
             this.checkViewport();
             this.registerListener();
 
+            const { closeChangedNotification } = useDetailPageEntityChange({
+                entity: 'category',
+                getId: () => this.categoryId,
+                reload: () => {
+                    this.discardSeoUrlEdits();
+                    return this.setCategory();
+                },
+                hasUnsavedChanges: () =>
+                    (!!this.category && this.categoryRepository.hasChanges(this.category)) ||
+                    this.unsavedSeoUrls().length > 0,
+                // Waits for the page's loads too, so a reload never runs next to one of them.
+                isSaving: () => this.isLoading,
+                listingRoute: { name: 'sw.category.index' },
+                // The deleted category's edits can't be saved anymore, so the leave guard must not keep them.
+                onDeleted: () => {
+                    this.forceDiscardChanges = true;
+                },
+            });
+            // A notification about the category shown before must not offer to reload the next one.
+            this.$watch('categoryId', closeChangedNotification);
+
             if (this.categoryId !== null) {
                 this.setCategory();
 
@@ -518,23 +540,48 @@ export default {
                 return;
             }
 
-            Shopware.Store.get('shopwareApps').selectedIds = [this.categoryId];
-            Shopware.Store.get('swCategoryDetail')
+            const categoryId = this.categoryId;
+            Shopware.Store.get('shopwareApps').selectedIds = [categoryId];
+            return Shopware.Store.get('swCategoryDetail')
                 .loadActiveCategory({
                     repository: this.categoryRepository,
                     apiContext: Shopware.Context.api,
-                    id: this.categoryId,
+                    id: categoryId,
                     criteria: this.categoryCriteria,
                 })
                 .then(() => {
+                    if (!this.category) {
+                        if (categoryId === this.categoryId) {
+                            this.onCategoryNotFound();
+                        }
+
+                        return Promise.resolve();
+                    }
+
                     this.cmsPageState.resetCmsPageState();
-                    return Promise.resolve();
+                    return this.getAssignedCmsPage().then(this.loadCustomFieldSet);
                 })
-                .then(this.getAssignedCmsPage)
-                .then(this.loadCustomFieldSet)
-                .then(() => {
+                .catch(() => {
+                    this.createNotificationError({
+                        message: this.$t('global.notification.notificationLoadingDataErrorMessage'),
+                    });
+                })
+                .finally(() => {
                     this.isLoading = false;
                 });
+        },
+
+        /**
+         * Tells the merchant that the opened category does not exist anymore and opens the category listing.
+         *
+         * @private
+         */
+        onCategoryNotFound() {
+            this.createNotificationError({
+                message: this.$t('sw-category.general.messageCategoryNotFound'),
+            });
+
+            this.resetCategory();
         },
 
         loadCustomFieldSet() {
@@ -884,6 +931,34 @@ export default {
                         });
                     });
                 });
+            });
+        },
+
+        /**
+         * The SEO URLs of the category that the merchant edited without saving them.
+         *
+         * @private
+         */
+        unsavedSeoUrls() {
+            if (!Shopware.Store.list().includes('swSeoUrl')) {
+                return [];
+            }
+
+            return Shopware.Store.get('swSeoUrl').newOrModifiedUrls.filter(
+                (seoUrl) => seoUrl.foreignKey === this.categoryId,
+            );
+        },
+
+        /**
+         * Puts the SEO URLs of the category that the merchant edited back to their saved paths.
+         * The SEO URL component only resets them on a reload while it is shown.
+         *
+         * @private
+         */
+        discardSeoUrlEdits() {
+            this.unsavedSeoUrls().forEach((seoUrl) => {
+                const savedUrl = Shopware.Store.get('swSeoUrl').originalSeoUrls.find(({ id }) => id === seoUrl.id);
+                seoUrl.seoPathInfo = savedUrl?.seoPathInfo ?? null;
             });
         },
 

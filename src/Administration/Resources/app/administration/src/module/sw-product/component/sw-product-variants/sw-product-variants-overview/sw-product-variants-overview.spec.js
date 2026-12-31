@@ -411,7 +411,6 @@ describe('src/module/sw-product/component/sw-product-variants/sw-product-variant
     it('should add the downloads column when the product type is equal "digital"', async () => {
         const wrapper = await createWrapper(
             {
-                productStates: ['is-download'],
                 productType: 'digital',
             },
             {
@@ -457,7 +456,7 @@ describe('src/module/sw-product/component/sw-product-variants/sw-product-variant
         };
 
         const wrapper = await createWrapper(
-            { productStates: ['is-download'], productType: 'digital' },
+            { productType: 'digital' },
             {
                 create: () => ({
                     search: () => Promise.resolve([item]),
@@ -502,7 +501,7 @@ describe('src/module/sw-product/component/sw-product-variants/sw-product-variant
         };
 
         const wrapper = await createWrapper(
-            { productStates: ['is-download'], productType: 'digital' },
+            { productType: 'digital' },
             {
                 create: () => ({
                     search: () => Promise.resolve([item]),
@@ -573,6 +572,52 @@ describe('src/module/sw-product/component/sw-product-variants/sw-product-variant
         wrapper.vm.onInheritanceRestore(variant, currency);
 
         expect(variant.price).toBeNull();
+    });
+
+    /**
+     * Restoring the inheritance of a currency price left a hole in the price array.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/23827
+     */
+    it('should remove only the restored currency price without leaving a hole', async () => {
+        global.activeAclRoles = ['product.editor'];
+
+        const variant = {
+            id: 1,
+            productNumber: '1',
+            options: [],
+            price: [
+                { currencyId: 'eurCurrencyId', gross: '10', net: '10' },
+                { currencyId: 'chfCurrencyId', gross: '123', net: '123' },
+                { currencyId: 'gbpCurrencyId', gross: '20', net: '20' },
+            ],
+        };
+
+        const currency = { id: 'eurCurrencyId', isoCode: 'EUR', isSystemDefault: true, translated: { name: 'Euro' } };
+        const store = Shopware.Store.get('swProductDetail');
+        const chfCurrency = {
+            id: 'chfCurrencyId',
+            isoCode: 'CHF',
+            isSystemDefault: true,
+            translated: { name: 'Swiss franc' },
+        };
+        store.currencies = [currency, chfCurrency];
+        store.defaultCurrency = currency;
+        store.variants = [variant];
+
+        const wrapper = await createWrapper();
+        await flushPromises();
+
+        const chfCell = wrapper.find('.sw-data-grid__body .sw-data-grid__cell--price-chfCurrencyId-net');
+        await chfCell.trigger('dblclick');
+
+        const inheritanceSwitch = chfCell.findComponent('.sw-product-detail-context-prices__inherited-icon');
+        await inheritanceSwitch.vm.$emit('inheritance-restore');
+
+        expect(variant.price).toEqual([
+            { currencyId: 'eurCurrencyId', gross: '10', net: '10' },
+            { currencyId: 'gbpCurrencyId', gross: '20', net: '20' },
+        ]);
     });
 
     it('buildSearchQuery modifies criteria correctly', async () => {

@@ -44,9 +44,7 @@ describe('scripts/generate-public-api/break-check/break-check flag delta', () =>
             {% endblock %}
         `;
 
-        expect(delta(exampleTree({ card }))).toEqual([
-            'Break  ref_target_changed  sw-example-card/ref:select  major',
-        ]);
+        expect(delta(exampleTree({ card }))).toEqual(['Break  ref_target_changed  sw-example-card/ref:select  major']);
     });
 
     /** @characterization */
@@ -78,9 +76,7 @@ describe('scripts/generate-public-api/break-check/break-check flag delta', () =>
             [MAIN]: mainFile(`if (!Shopware.Feature.isActive('v6.8.0.0')) {\n${REGISTRATION}\n}`),
         });
 
-        expect(delta(tree)).toEqual([
-            'Break  service_missing  service:exampleService  major',
-        ]);
+        expect(delta(tree)).toEqual(['Break  service_missing  service:exampleService  major']);
     });
 
     /** @characterization */

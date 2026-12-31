@@ -161,12 +161,10 @@ class CustomerGroupSubscriber implements EventSubscriberInterface
                         continue;
                     }
 
-                    if (!isset($buildUrls[$languageId])) {
-                        $buildUrls[$languageId] = [
-                            'urls' => [],
-                            'salesChannel' => $registrationSalesChannel,
-                        ];
-                    }
+                    $buildUrls[$languageId] ??= [
+                        'urls' => [],
+                        'salesChannel' => $registrationSalesChannel,
+                    ];
 
                     $buildUrls[$languageId]['urls'][] = [
                         'salesChannelId' => $registrationSalesChannel->getId(),

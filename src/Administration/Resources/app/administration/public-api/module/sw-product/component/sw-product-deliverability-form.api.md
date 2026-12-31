@@ -13,10 +13,14 @@ component sw-product-deliverability-form  public  js
 mixins
   placeholder
 
+inject
+  feature
+
 props
   allowEdit?: boolean  default=true
 
 computed
+  deprecatedShowModeSetting: any  [deprecated tag:v6.8.0] [private]
   loading: any
   parentProduct: any
   product: any
@@ -28,7 +32,7 @@ computed
   productRestockTimeError: any
   productShippingFreeError: any
   productStockError: any
-  showModeSetting: any
+  showModeSetting: any  [deprecated tag:v6.8.0]
 
 methods
   createdComponent(): any

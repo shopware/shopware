@@ -2,6 +2,7 @@
  * @sw-package inventory
  */
 import { shallowMount, type VueWrapper } from '@vue/test-utils';
+import { routerKey } from 'vue-router';
 
 const openInStorefrontModalStub = {
     name: 'sw-product-open-in-storefront-modal',
@@ -50,6 +51,7 @@ async function createWrapper({
             },
             mocks: { $route: { name: 'sw.product.detail.base', params: { id: productId } } },
             provide: {
+                [routerKey]: { push: jest.fn() },
                 repositoryFactory: { create: () => repository },
                 mediaService: {},
                 numberRangeService: {},

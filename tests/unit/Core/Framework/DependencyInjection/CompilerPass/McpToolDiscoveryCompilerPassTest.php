@@ -216,6 +216,17 @@ class McpToolDiscoveryCompilerPassTest extends TestCase
         static::assertSame([], $container->getParameter('shopware.mcp.tool_argument_defaults'));
     }
 
+    public function testEntityParamsWithoutPrivilegeParameterIsAlwaysInitialized(): void
+    {
+        $container = new ContainerBuilder();
+
+        $pass = new McpToolDiscoveryCompilerPass();
+        $pass->process($container);
+
+        static::assertSame([], $container->getParameter('shopware.mcp.tool_entity_params_without_privilege'));
+        static::assertSame([], $container->getParameter('shopware.store_api_mcp.tool_entity_params_without_privilege'));
+    }
+
     public function testAdvertisedToolsParameterIsAlwaysInitialized(): void
     {
         $container = new ContainerBuilder();
@@ -412,6 +423,7 @@ class McpToolDiscoveryCompilerPassTest extends TestCase
     {
         yield 'prompt' => ['shopware.store_api_mcp.prompt', 'mcp.prompt', 'prompts'];
         yield 'resource' => ['shopware.store_api_mcp.resource', 'mcp.resource', 'resources'];
+        yield 'resource template' => ['shopware.store_api_mcp.resource_template', 'mcp.resource_template', 'resource_templates'];
     }
 
     /**

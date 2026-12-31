@@ -172,7 +172,9 @@
         "messageMissingSections": "This layout does not contain sections.",
         "messageRedundantElements": "There are blocks that may only exist once. ({names})",
         "messageMissingBlocks": "You cannot save an empty page. Please add at least one block first.",
-        "messageMissingElements": "Configuration required. Please configure all elements of your layout."
+        "messageMissingElements": "Configuration required. Please configure all elements of your layout.",
+        "messageLayoutNotFound": "The layout could not be found. It may have been deleted.",
+        "messageLayoutNotLoaded": "The layout could not be loaded."
       },
       "placeholder": {
         "demoEntity": "Select an entity to preview..."

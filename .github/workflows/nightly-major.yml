@@ -33,11 +33,15 @@ jobs:
     secrets: inherit
     if: github.repository == 'shopware/shopware' || github.event_name == 'workflow_dispatch'
 
-  # Commercial arm: dispatch the plugin's integration-major workflow so the upcoming major's
+  # Commercial arm: dispatch the plugin's major workflows so the upcoming major's
   # feature flags are also exercised with SwagCommercial installed (the regular downstream's
   # major arm only runs whatever ref dispatched it; this one is pinned to the major schedule).
   commercial-major:
-    name: Commercial (major)
+    name: Commercial (major, ${{ matrix.workflow }})
+    strategy:
+      fail-fast: false
+      matrix:
+        workflow: [integration-major.yaml, php-major.yaml]
     permissions:
       actions: write
       contents: read
@@ -58,7 +62,7 @@ jobs:
           NEW_LOGIC: 1
         with:
           repo: shopware/SwagCommercial
-          workflow: integration-major.yaml
+          workflow: ${{ matrix.workflow }}
           ref: .auto
           timeout: 60m
           poll_interval: 1m

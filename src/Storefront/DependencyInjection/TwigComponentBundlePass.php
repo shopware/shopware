@@ -71,12 +71,10 @@ final class TwigComponentBundlePass implements CompilerPassInterface
             // which can be overridden for non-standard directory structures.
             $componentNamespace = $bundleClass::getTwigComponentNamespace();
 
-            if (!isset($defaults[$componentNamespace])) {
-                $defaults[$componentNamespace] = [
-                    'template_directory' => '@' . $bundleName . '/components',
-                    'name_prefix' => $bundleName,
-                ];
-            }
+            $defaults[$componentNamespace] ??= [
+                'template_directory' => '@' . $bundleName . '/components',
+                'name_prefix' => $bundleName,
+            ];
         }
 
         $container->setParameter('ux.twig_component.component_defaults', $defaults);

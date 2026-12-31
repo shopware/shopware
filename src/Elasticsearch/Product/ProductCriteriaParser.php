@@ -67,9 +67,12 @@ class ProductCriteriaParser extends CriteriaParser
                 }
             }
 
-            $query->add(
-                new RangeQuery('visibility_' . $filter->getSalesChannelId(), [RangeFilter::GTE => $filter->getVisibility()]),
-            );
+            // The same preview removes all queries to list the products of every sales channel
+            if ($filter->getQueries() !== []) {
+                $query->add(
+                    new RangeQuery('visibility_' . $filter->getSalesChannelId(), [RangeFilter::GTE => $filter->getVisibility()]),
+                );
+            }
 
             return $query;
         }

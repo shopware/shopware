@@ -235,11 +235,7 @@ function buildNativeExtensionTargetsCall(block: ShopwareSetupBlock, templateAnal
     const blockNames = Array.from(new Set(templateAnalysis.extendedBlockNames));
     const blocksProperty =
         blockNames.length > 0
-            ? [
-                  '    blocks: [',
-                  ...blockNames.map((blockName) => `        '${escapeSingleQuoted(blockName)}',`),
-                  '    ],',
-              ]
+            ? ['    blocks: [', ...blockNames.map((blockName) => `        '${escapeSingleQuoted(blockName)}',`), '    ],']
             : [];
 
     return [

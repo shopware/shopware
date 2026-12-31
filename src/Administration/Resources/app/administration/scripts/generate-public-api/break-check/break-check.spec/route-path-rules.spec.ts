@@ -28,24 +28,9 @@ describe('scripts/generate-public-api/break-check/break-check route path rules',
     });
 
     it.each([
-        [
-            'becomes required',
-            'detail/:id?',
-            'detail/:id',
-            'the parameter id',
-        ],
-        [
-            'becomes required with a pattern',
-            'detail/:id([0-9a-f]+)*',
-            'detail/:id([0-9a-f]+)+',
-            'the parameter id',
-        ],
-        [
-            'is new',
-            'detail/:id',
-            'detail/:id/:tab',
-            'the parameter tab',
-        ],
+        ['becomes required', 'detail/:id?', 'detail/:id', 'the parameter id'],
+        ['becomes required with a pattern', 'detail/:id([0-9a-f]+)*', 'detail/:id([0-9a-f]+)+', 'the parameter id'],
+        ['is new', 'detail/:id', 'detail/:id/:tab', 'the parameter tab'],
     ])(
         'reports a path parameter that %s as a break, because the router no longer resolves the route without it',
         (_change, from, to, required) => {

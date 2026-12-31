@@ -118,7 +118,6 @@ class ProductSearchTermInterpreter implements ProductSearchTermInterpreterInterf
             // is too short
             if ($length <= 2) {
                 $slops['normal'][] = $token . '%';
-                $slops['reversed'][] = $token . '%';
                 $tokenSlops[$token] = $slops;
 
                 continue;

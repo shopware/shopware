@@ -4,13 +4,16 @@ namespace Shopware\Core\Content\Product\SearchKeyword;
 
 use Doctrine\DBAL\Connection;
 use Shopware\Core\Framework\Context;
-use Shopware\Core\Framework\DataAbstractionLayer\Dbal\QueryBuilder;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
 
 #[Package('inventory')]
 class KeywordLoader
 {
+    private const TITLE = '-- search::detect-keywords' . \PHP_EOL;
+
+    private const KEYWORD_LENGTH = 500;
+
     /**
      * @internal
      */
@@ -26,38 +29,134 @@ class KeywordLoader
      */
     public function fetch(array $tokenSlops, Context $context): array
     {
-        $query = new QueryBuilder($this->connection);
-        $query->select('keyword');
-        $query->from('product_keyword_dictionary');
+        $params = ['language' => Uuid::fromHexToBytes($context->getLanguageId())];
 
-        $query->setTitle('search::detect-keywords');
+        if (array_filter(array_column($tokenSlops, 'reversed')) === []) {
+            $select = $this->buildSelect('keyword', 'keyword', 'uniq.language_id_keyword', ['' => array_column($tokenSlops, 'normal')], $params);
 
-        $counter = 0;
-        $wheres = [];
-        $index = 0;
-
-        foreach ($tokenSlops as $slops) {
-            $slopsWheres = [];
-            foreach ($slops['normal'] as $slop) {
-                ++$counter;
-                $slopsWheres[] = 'keyword LIKE :reg' . $counter;
-                $query->setParameter('reg' . $counter, $slop);
-            }
-            foreach ($slops['reversed'] as $slop) {
-                ++$counter;
-                $slopsWheres[] = 'reversed LIKE :reg' . $counter;
-                $query->setParameter('reg' . $counter, $slop);
-            }
-            $query->addSelect('IF (' . implode(' OR ', $slopsWheres) . ', 1, 0) as \'' . $index++ . '\'');
-            $wheres = array_merge($wheres, $slopsWheres);
+            return $this->connection->fetchAllNumeric(self::TITLE . $select . ' ORDER BY keyword', $params);
         }
 
-        $query->andWhere('language_id = :language');
-        $query->andWhere('(' . implode(' OR ', $wheres) . ')');
-        $query->addOrderBy('keyword', 'ASC');
+        $exactSlops = $this->getExactSlops($tokenSlops);
+        $selects = [
+            $this->buildSelect(
+                'keyword',
+                'WEIGHT_STRING(CONCAT(keyword, \' \')), keyword',
+                'idx.product_keyword_dictionary.typo_tolerant_keyword',
+                ['typo_tolerant = 1' => array_column($tokenSlops, 'normal'), 'typo_tolerant = 0' => array_column($exactSlops, 'normal')],
+                $params
+            ),
+            $this->buildSelect(
+                'reversed',
+                'WEIGHT_STRING(CONCAT(REVERSE(reversed), \' \')), REVERSE(reversed)',
+                'idx.product_keyword_dictionary.typo_tolerant_reversed',
+                ['typo_tolerant = 1' => array_column($tokenSlops, 'reversed'), 'typo_tolerant = 0' => array_column($exactSlops, 'reversed')],
+                $params
+            ),
+        ];
 
-        $query->setParameter('language', Uuid::fromHexToBytes($context->getLanguageId()));
+        $rows = [];
+        foreach ($this->connection->iterateNumeric(self::TITLE . implode(' UNION ALL ', $selects), $params) as $row) {
+            $sortKey = array_shift($row);
+            $rows[$sortKey] = isset($rows[$sortKey]) ? array_map(max(...), $rows[$sortKey], $row) : $row;
+        }
+        ksort($rows, \SORT_STRING);
 
-        return $query->executeQuery()->fetchAllNumeric();
+        return array_values($rows);
+    }
+
+    /**
+     * @param array<array{normal: list<string>, reversed: list<string>}> $tokenSlops
+     *
+     * @return list<array{normal: list<string>, reversed: list<string>}>
+     */
+    private function getExactSlops(array $tokenSlops): array
+    {
+        $exactSlops = [];
+        foreach ($tokenSlops as $token => $slops) {
+            $exactSlops[] = $slops['reversed'] === [] ? $slops : [
+                'normal' => [$token . '%'],
+                'reversed' => [implode('', array_reverse(mb_str_split((string) $token))) . '%'],
+            ];
+        }
+
+        return $exactSlops;
+    }
+
+    /**
+     * @param array<string, list<list<string>>> $slopsByScope
+     * @param array<string, string> $params
+     */
+    private function buildSelect(string $column, string $fields, string $index, array $slopsByScope, array &$params): string
+    {
+        $ranges = [];
+        $conditions = [];
+        foreach ($slopsByScope as $scope => $tokenSlops) {
+            foreach ($tokenSlops as $token => $slops) {
+                $conditions[$token] ??= [];
+                if ($slops === []) {
+                    continue;
+                }
+
+                $range = array_filter([$scope, $this->buildRange($column, $slops, $params)]);
+                $likes = [];
+                foreach ($slops as $slop) {
+                    $likes[] = $column . ' LIKE ' . $this->addParameter($slop, $params);
+                }
+
+                $ranges[] = implode(' AND ', $range) ?: 'TRUE';
+                $conditions[$token][] = implode(' AND ', [...$range, '(' . implode(' OR ', $likes) . ')']);
+            }
+        }
+        $conditions = array_map(static fn (array $scopes): string => '(' . (implode(' OR ', $scopes) ?: 'FALSE') . ')', $conditions);
+
+        $filter = '(' . implode(' OR ', $conditions) . ')';
+        if (!\in_array('TRUE', $ranges, true)) {
+            $filter = \sprintf('(%s) AND IF (%s, 1, 0)', implode(' OR ', $ranges), $filter);
+        }
+
+        return \sprintf(
+            'SELECT %s, %s FROM product_keyword_dictionary FORCE INDEX (`%s`) WHERE language_id = :language AND %s',
+            $fields,
+            implode(', ', $conditions),
+            $index,
+            $filter
+        );
+    }
+
+    /**
+     * @param non-empty-list<string> $slops
+     * @param array<string, string> $params
+     */
+    private function buildRange(string $column, array $slops, array &$params): string
+    {
+        $prefix = substr($slops[0], 0, strcspn($slops[0], '%_\\'));
+        foreach ($slops as $slop) {
+            while (!str_starts_with($slop, $prefix)) {
+                $prefix = mb_substr($prefix, 0, -1);
+            }
+        }
+
+        if ($prefix === '') {
+            return '';
+        }
+
+        return \sprintf(
+            '%s BETWEEN %s AND %s',
+            $column,
+            $this->addParameter($prefix . str_repeat("\t", self::KEYWORD_LENGTH), $params),
+            $this->addParameter($prefix . str_repeat("\u{10FFFF}", self::KEYWORD_LENGTH), $params)
+        );
+    }
+
+    /**
+     * @param array<string, string> $params
+     */
+    private function addParameter(string $value, array &$params): string
+    {
+        $name = 'param' . \count($params);
+        $params[$name] = $value;
+
+        return ':' . $name;
     }
 }

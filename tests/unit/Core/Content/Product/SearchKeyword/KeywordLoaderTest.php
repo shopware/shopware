@@ -3,7 +3,6 @@
 namespace Shopware\Tests\Unit\Core\Content\Product\SearchKeyword;
 
 use Doctrine\DBAL\Connection;
-use Doctrine\DBAL\Platforms\MySQLPlatform;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Product\SearchKeyword\KeywordLoader;
@@ -17,27 +16,35 @@ use Shopware\Core\Framework\Log\Package;
 #[CoversClass(KeywordLoader::class)]
 class KeywordLoaderTest extends TestCase
 {
-    public function testFetch(): void
+    private const WORD = ['foo' => ['normal' => ['foo%'], 'reversed' => ['oof%']]];
+
+    private const NUMBER = [123 => ['normal' => ['%123%'], 'reversed' => []]];
+
+    public function testFetchMergesTheMatchesOfBothIndexesInSortKeyOrder(): void
     {
-        $slops = ['foo', 'bar'];
+        $connection = static::createStub(Connection::class);
+        $connection->method('iterateNumeric')->willReturn(new \ArrayIterator([
+            ['3', 'foo 123', '0', '1'],
+            ['1', 'abc 123', '0', '1'],
+            ['3', 'foo 123', '1', '0'],
+            ['2', 'barfoo', '1', '0'],
+        ]));
 
-        $tokenSlops = [[
-            'normal' => [$slops[0]],
-            'reversed' => [$slops[1]],
-        ]];
+        static::assertSame(
+            [['abc 123', '0', '1'], ['barfoo', '1', '0'], ['foo 123', '1', '1']],
+            (new KeywordLoader($connection))->fetch(self::WORD + self::NUMBER, Context::createDefaultContext())
+        );
+    }
 
-        $connection = static::createMock(Connection::class);
-        $connection->method('getDatabasePlatform')->willReturn(new MySQLPlatform());
-        $connection->expects($this->once())
-            ->method('executeQuery')
-            ->with(static::anything(), static::callback(static function (array $params) use ($slops): bool {
-                foreach ($slops as $slop) {
-                    static::assertContains($slop, $params);
-                }
+    public function testFetchReturnsTheRowsOfTheDatabaseWhenOnlyTheKeywordIndexIsRead(): void
+    {
+        $connection = static::createStub(Connection::class);
+        $connection->method('iterateNumeric')->willReturn(new \ArrayIterator([]));
+        $connection->method('fetchAllNumeric')->willReturn([['foo 123', '1']]);
 
-                return true;
-            }));
-
-        (new KeywordLoader($connection))->fetch($tokenSlops, Context::createDefaultContext());
+        static::assertSame(
+            [['foo 123', '1']],
+            (new KeywordLoader($connection))->fetch(self::NUMBER, Context::createDefaultContext())
+        );
     }
 }

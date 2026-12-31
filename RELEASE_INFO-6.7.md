@@ -625,6 +625,19 @@ Keywords with a ranking of 0 never added to the score, so for them the search re
 Keywords with a negative ranking no longer lower the score, so a negative ranking in the search configuration no longer moves products down or out of the search result.
 A custom keyword analyzer that writes rankings between 0 and 1 must scale them to at least 1, or the search no longer finds products by those keywords.
 
+### Storefront search applies typo tolerance only to words
+
+When the product search runs on MySQL, a search word no longer finds product numbers and similar keywords through typo tolerance.
+This applies to every keyword that is a single word with a digit.
+For example, `saw` no longer finds products whose number starts with `SW`.
+The exact start or end of such a keyword still matches: `sw` finds `SW10001`, and `kabel` finds `usb3-kabel`.
+Search words with a digit, for example an EAN or a product number, work as before.
+
+Search words of one or two letters only match the start of keywords.
+Before, `kl` also found "milk".
+
+You do not need to rebuild the search keywords.
+
 ### Twig `set` values with a ternary or fallback resolve each path separately
 
 The Twig variable parser for product export and SEO URL templates joined all paths of a `{% set %}` value into one path.

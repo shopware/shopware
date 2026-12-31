@@ -4,6 +4,7 @@ namespace Shopware\Core\Framework\DependencyInjection;
 
 use Doctrine\DBAL\Connection;
 use Psr\Clock\ClockInterface;
+use Shopware\Core\Content\Product\SearchKeyword\AvailableKeywordLoader;
 use Shopware\Core\Content\Product\SearchKeyword\KeywordLoader;
 use Shopware\Core\Content\Product\SearchKeyword\ProductSearchTermInterpreter;
 use Shopware\Core\Framework\Api\Acl\AclCriteriaValidator;
@@ -266,10 +267,16 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(TokenFilter::class),
             service(KeywordLoader::class),
             service(SearchConfigLoader::class),
+            service(AvailableKeywordLoader::class),
             param('shopware.product.search_keyword.relevant_keyword_count'),
         ]);
 
     $services->set(KeywordLoader::class)
+        ->args([
+            service(Connection::class),
+        ]);
+
+    $services->set(AvailableKeywordLoader::class)
         ->args([
             service(Connection::class),
         ]);

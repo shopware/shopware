@@ -6,6 +6,7 @@ use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use Psr\Log\LoggerInterface;
 use Shopware\Core\Defaults;
+use Shopware\Core\Framework\Api\Context\SalesChannelApiSource;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\SearchConfigLoader;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Term\Filter\AbstractTokenFilter;
@@ -21,6 +22,8 @@ class ProductSearchTermInterpreter implements ProductSearchTermInterpreterInterf
 {
     private const RELEVANT_KEYWORD_COUNT = 8;
 
+    private const AVAILABILITY_BATCH_FACTORS = [1, 8, 64];
+
     /**
      * @internal
      */
@@ -31,6 +34,7 @@ class ProductSearchTermInterpreter implements ProductSearchTermInterpreterInterf
         private readonly AbstractTokenFilter $tokenFilter,
         private readonly KeywordLoader $keywordLoader,
         private readonly SearchConfigLoader $configLoader,
+        private readonly AvailableKeywordLoader $availableKeywordLoader,
         private readonly int $relevantKeywordCount = self::RELEVANT_KEYWORD_COUNT,
     ) {
     }
@@ -68,7 +72,7 @@ class ProductSearchTermInterpreter implements ProductSearchTermInterpreterInterf
 
         $scoring = $this->score($tokens, $originalTokens, ArrayNormalizer::flatten($matches), $minSearchLength);
         // only use the configured best matches, otherwise the query might explode
-        $scoring = \array_slice($scoring, 0, $this->relevantKeywordCount, true);
+        $scoring = $this->limitToRelevantKeywords($scoring, $context);
 
         foreach ($scoring as $keyword => $score) {
             $this->logger->info('Search match: ' . $keyword . ' with score ' . (float) $score);
@@ -223,6 +227,38 @@ class ProductSearchTermInterpreter implements ProductSearchTermInterpreterInterf
         uasort($scoring, static fn ($a, $b): int => $b <=> $a);
 
         return $scoring;
+    }
+
+    /**
+     * @param array<string, float> $scoring
+     *
+     * @return array<string, float>
+     */
+    private function limitToRelevantKeywords(array $scoring, Context $context): array
+    {
+        $source = $context->getSource();
+        if (!$source instanceof SalesChannelApiSource || \count($scoring) <= $this->relevantKeywordCount) {
+            return \array_slice($scoring, 0, $this->relevantKeywordCount, true);
+        }
+
+        $relevant = [];
+        $offset = 0;
+
+        foreach (self::AVAILABILITY_BATCH_FACTORS as $factor) {
+            $size = $this->relevantKeywordCount * $factor;
+            $candidates = \array_slice($scoring, $offset, $size, true);
+            if ($candidates === [] || \count($relevant) >= $this->relevantKeywordCount) {
+                break;
+            }
+
+            $keywords = array_map(strval(...), array_keys($candidates));
+            $available = $this->availableKeywordLoader->fetch($keywords, $source->getSalesChannelId(), $context);
+            $relevant += array_intersect_key($candidates, array_flip($available));
+
+            $offset += $size;
+        }
+
+        return \array_slice($relevant, 0, $this->relevantKeywordCount, true);
     }
 
     private function getConfigBooleanClause(Context $context): bool

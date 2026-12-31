@@ -59,10 +59,10 @@ readonly class GetDataAndSendRequestResolver extends AbstractMailTemplateRequest
             mailPayload: $this->mailPayloadFactory->make(
                 $request,
                 [
-                    'contentHtml' => $mailTemplate->getContentHtml(),
-                    'contentPlain' => $mailTemplate->getContentPlain(),
-                    'subject' => $mailTemplate->getSubject(),
-                    'senderName' => $mailTemplate->getSenderName(),
+                    'contentHtml' => $mailTemplate->getTranslation('contentHtml'),
+                    'contentPlain' => $mailTemplate->getTranslation('contentPlain'),
+                    'subject' => $mailTemplate->getTranslation('subject'),
+                    'senderName' => $mailTemplate->getTranslation('senderName'),
                 ],
             ),
         );

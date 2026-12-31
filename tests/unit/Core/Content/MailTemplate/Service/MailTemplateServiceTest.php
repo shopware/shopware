@@ -278,6 +278,38 @@ class MailTemplateServiceTest extends TestCase
         static::assertSame('rendered:raw:plain', $rendered['contentPlain']->getContent());
     }
 
+    public function testPreviewUsesContentInheritedFromParentLanguage(): void
+    {
+        $context = Context::createDefaultContext();
+        $mailTemplate = new MailTemplateEntity();
+        $mailTemplate->setId(Uuid::randomHex());
+        $mailTemplate->setSubject('own subject');
+        $mailTemplate->setTranslated([
+            'subject' => 'own subject',
+            'senderName' => 'inherited sender',
+            'contentHtml' => '<p>inherited html</p>',
+            'contentPlain' => 'inherited plain',
+        ]);
+        $request = new PreviewRequest(
+            mailTemplate: $mailTemplate,
+            entityMapping: [],
+            templateData: [],
+        );
+
+        $this->mailDataProvider->expects($this->once())->method('getTemplateData')->willReturn([]);
+        $this->mailDataSimulator->expects($this->never())->method('getTemplateData');
+        $this->templateRenderer->expects($this->exactly(4))
+            ->method('render')
+            ->willReturnCallback(static fn (string $value): string => $value);
+
+        $rendered = $this->createService()->preview($request, $context);
+
+        static::assertSame('own subject', $rendered['subject']->getContent());
+        static::assertSame('inherited sender', $rendered['senderName']->getContent());
+        static::assertSame('<p>inherited html</p>', $rendered['contentHtml']->getContent());
+        static::assertSame('inherited plain', $rendered['contentPlain']->getContent());
+    }
+
     public function testPreviewDoesNotUseTestModeInStrictMode(): void
     {
         $context = Context::createDefaultContext();

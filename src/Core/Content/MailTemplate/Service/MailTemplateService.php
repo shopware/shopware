@@ -264,11 +264,19 @@ class MailTemplateService
     private function getTemplateContent(MailTemplateEntity $mailTemplate): array
     {
         return [
-            'subject' => $mailTemplate->getSubject() ?? '',
-            'senderName' => $mailTemplate->getSenderName() ?? '',
-            'contentHtml' => $mailTemplate->getContentHtml() ?? '',
-            'contentPlain' => $mailTemplate->getContentPlain() ?? '',
+            'subject' => $this->translatedOrOwn($mailTemplate->getTranslation('subject'), $mailTemplate->getSubject()),
+            'senderName' => $this->translatedOrOwn($mailTemplate->getTranslation('senderName'), $mailTemplate->getSenderName()),
+            'contentHtml' => $this->translatedOrOwn($mailTemplate->getTranslation('contentHtml'), $mailTemplate->getContentHtml()),
+            'contentPlain' => $this->translatedOrOwn($mailTemplate->getTranslation('contentPlain'), $mailTemplate->getContentPlain()),
         ];
+    }
+
+    /**
+     * The translated value includes content inherited from the parent or system language.
+     */
+    private function translatedOrOwn(mixed $translated, ?string $own): string
+    {
+        return \is_string($translated) ? $translated : ($own ?? '');
     }
 
     private function injectTranslator(Context $context, string $salesChannelId): void

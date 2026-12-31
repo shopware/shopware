@@ -155,6 +155,7 @@ describe('test/_helper_/deprecationBaselineReporter', () => {
             ['--testPathIgnorePatterns', {}, ['--testPathIgnorePatterns', 'sw-order']],
             ['--test-path-ignore-patterns=', {}, ['--test-path-ignore-patterns=sw-order']],
             ['--selectProjects', {}, ['--selectProjects', 'administration']],
+            ['--ignoreProjects', {}, ['--ignoreProjects', 'admin']],
         ])('does not report stale usages of a run filtered by %s', (_filter, override, argv: string[] = []) => {
             expect(run([], { globalConfig: { ...fullRun, ...override }, argv })).toBeUndefined();
         });

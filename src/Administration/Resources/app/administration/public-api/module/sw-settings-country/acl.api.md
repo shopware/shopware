@@ -30,8 +30,8 @@ privileges
     privilege  custom_field:read
     privilege  custom_field_set:read
     privilege  custom_field_set_relation:read
-    privilege  customer:read
-    privilege  customer_address:read
-    privilege  salutation:read
+    privilege  customer:read  [deprecated tag:v6.8.0]
+    privilege  customer_address:read  [deprecated tag:v6.8.0]
+    privilege  salutation:read  [deprecated tag:v6.8.0]
     privilege  user_config:read
 ```

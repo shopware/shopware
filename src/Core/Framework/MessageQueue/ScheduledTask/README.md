@@ -93,6 +93,7 @@ The system consists of several key components:
 - **Custom Intervals**: Define any interval in seconds
 - **Conditional Execution**: `shouldRun()` method allows environment-based execution control
 - **Dynamic Scheduling**: Runtime modification of intervals and scheduling
+- **Maintenance Window**: Daily or less frequent tasks listed in `shopware.messenger.scheduled_task.maintenance_tasks` are moved to the next `maintenance_window_start` hour (UTC) at or after their regular next execution time
 
 ### Administrative Control
 - **Manual Execution**: Force immediate execution via `TaskRunner::runSingleTask()`

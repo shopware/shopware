@@ -1982,6 +1982,25 @@ When it is enabled, the detail page of a main product that displays a variant, f
 Query string and hash are kept, and the response itself does not change.
 The URL is replaced by the new storefront plugin `DisplayedVariantUrl` from the new block `page_product_detail_displayed_variant_url` in `storefront/page/content/product-detail.html.twig`.
 
+### Maintenance window for scheduled tasks
+
+Resource-intensive scheduled tasks can now run at a time of low usage.
+List their names in `shopware.messenger.scheduled_task.maintenance_tasks` and set the hour in UTC with `maintenance_window_start` (default `1`):
+
+```yaml
+shopware:
+    messenger:
+        scheduled_task:
+            maintenance_window_start: 2
+            maintenance_tasks:
+                - shopware.sitemap_generate
+                - product_stream.mapping.update
+```
+
+After each run, and when the scheduler skips it, a listed task is scheduled for the next window start at or after its regular next execution time, so a weekly task keeps running weekly.
+Tasks that run more often than once a day are not moved, and the list is empty by default.
+Handlers whose `DynamicallyScheduledTaskHandler::getNextExecutionTime()` returns a time, or that override the deprecated `ScheduledTaskHandler::rescheduleTask()`, keep their own timing.
+
 # 6.7.17.1
 
 ## Security Fixes

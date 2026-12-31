@@ -145,11 +145,15 @@ abstract class ScheduledTaskHandler
     {
         $now = $this->now();
 
-        $nextExecutionTimeString = $taskEntity->getNextExecutionTime()->format(Defaults::STORAGE_DATE_TIME_FORMAT);
-        $newNextExecutionTime = (new \DateTimeImmutable($nextExecutionTimeString))->modify(\sprintf('+%d seconds', $taskEntity->getRunInterval()));
+        if ($this->scheduledTaskExecutor !== null) {
+            $newNextExecutionTime = $this->scheduledTaskExecutor->calculateNextExecutionTime($taskEntity);
+        } else {
+            $nextExecutionTimeString = $taskEntity->getNextExecutionTime()->format(Defaults::STORAGE_DATE_TIME_FORMAT);
+            $newNextExecutionTime = (new \DateTimeImmutable($nextExecutionTimeString))->modify(\sprintf('+%d seconds', $taskEntity->getRunInterval()));
 
-        if ($newNextExecutionTime < $now) {
-            $newNextExecutionTime = $now;
+            if ($newNextExecutionTime < $now) {
+                $newNextExecutionTime = $now;
+            }
         }
 
         $this->scheduledTaskRepository->update([

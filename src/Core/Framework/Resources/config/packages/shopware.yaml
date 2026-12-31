@@ -848,6 +848,8 @@ shopware:
         message_max_kib_size: 1024 # in KiB
         scheduled_task:
             requeue_timeout: 12 # requeue stuck messages after 12 hours
+            maintenance_window_start: 1 # hour in UTC (0-23) at which the maintenance tasks run
+            maintenance_tasks: [] # names of daily or less frequent scheduled tasks to run in the maintenance window, e.g. shopware.sitemap_generate
         routing_overwrite:
         stats:
 

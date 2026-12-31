@@ -505,6 +505,21 @@
                             "type": "integer",
                             "title": "The timeout in hours after which a scheduled task is considered to be stuck and will be re-queued",
                             "default": 12
+                        },
+                        "maintenance_window_start": {
+                            "type": "integer",
+                            "title": "The hour in UTC at which the maintenance tasks run",
+                            "minimum": 0,
+                            "maximum": 23,
+                            "default": 1
+                        },
+                        "maintenance_tasks": {
+                            "type": "array",
+                            "title": "Names of daily or less frequent scheduled tasks that run in the maintenance window",
+                            "items": {
+                                "type": "string"
+                            },
+                            "default": []
                         }
                     }
                 }

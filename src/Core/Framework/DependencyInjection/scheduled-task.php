@@ -70,6 +70,8 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service('scheduled_task.repository'),
             service('logger'),
             service(ClockInterface::class),
+            param('shopware.messenger.scheduled_task.maintenance_window_start'),
+            param('shopware.messenger.scheduled_task.maintenance_tasks'),
         ]);
 
     $services->set(TaskScheduler::class)
@@ -80,6 +82,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service('logger'),
             param('shopware.messenger.scheduled_task.requeue_timeout'),
             service(ClockInterface::class),
+            service(ScheduledTaskExecutor::class),
         ]);
 
     $services->set(TaskRegistry::class)

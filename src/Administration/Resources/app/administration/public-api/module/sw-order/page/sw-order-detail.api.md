@@ -70,18 +70,18 @@ computed
   versionContext: any
 
 methods
+  abortOnLanguageChange(): any
   askAndSaveEdits(reason?: any = 'status'): Promise<any>
   beforeDestroyComponent(useKeepalive?: any = false): any
   convertMissingProductLineItems(): any
   createNewVersionId(): any
   createdComponent(): any
-  deprecatedOnChangeLanguage(languageId: any): any  [deprecated tag:v6.8.0] [private]
   handleCartErrors(response: any): any
   handleOrderAddressUpdate(addressMappings: any): Promise<any>
   onAskAndSaveEditsCancel(): any
   onAskAndSaveEditsConfirm(): Promise<any>
   onCancelEditing(): Promise<any>
-  onChangeLanguage(): any  [deprecated tag:v6.8.0]
+  onChangeLanguage(): any
   onError(error: any, isRecalculation?: any = false): any
   onLeaveModalClose(): any
   onLeaveModalConfirm(): any
@@ -94,8 +94,10 @@ methods
   onUpdateEditing(editingValue: any): any  [deprecated tag:v6.8.0]
   onUpdateLoading(loadingValue: any): any  [deprecated tag:v6.8.0]
   reloadEntityData(isSaved?: any = true): Promise<any>
+  restartEditing(): any  [private]
   saveAndReload(afterSaveFn?: any = null): Promise<any>
   saveEditsFinish(): any
+  saveOnLanguageChange(): Promise<any>
   updateCreatedById(createdById: any): any  [deprecated tag:v6.8.0]
   updateEditing(value: any): any
   updateOrderAddresses(mappings: any): any

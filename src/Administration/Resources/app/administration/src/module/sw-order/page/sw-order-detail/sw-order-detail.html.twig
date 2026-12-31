@@ -35,15 +35,11 @@
 
     {% block sw_order_detail_language_switch %}
     <template #language-switch>
-        {# @deprecated tag:v6.8.0 - The `v-if` template will be removed and only the content of the `v-else` template stays, `onChangeLanguage()` will be removed without replacement #}
-        <template v-if="!feature.isActive('v6.8.0.0')">
-            <sw-language-switch
-                @on-change="deprecatedOnChangeLanguage"
-            />
-        </template>
-        <template v-else>
-            <sw-language-switch />
-        </template>
+        <sw-language-switch
+            :abort-change-function="abortOnLanguageChange"
+            :save-changes-function="saveOnLanguageChange"
+            @on-change="onChangeLanguage"
+        />
     </template>
     {% endblock %}
 

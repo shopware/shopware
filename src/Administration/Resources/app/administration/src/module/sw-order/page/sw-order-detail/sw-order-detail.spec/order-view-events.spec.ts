@@ -149,34 +149,4 @@ describe('src/module/sw-order/page/sw-order-detail order view events', () => {
             expect(wrapper.find('.order-view').isVisible()).toBe(true);
         },
     );
-
-    describe('core use of the deprecated onChangeLanguage() member', () => {
-        afterEach(() => {
-            Shopware.Component.getOverrideRegistry().delete('sw-order-detail');
-        });
-
-        /**
-         * @characterization
-         * @deprecated tag:v6.8.0 - Test will be removed together with `onChangeLanguage()`.
-         */
-        it.deprecated('v6.8.0.0')('runs an override of onChangeLanguage() when the language switches', async () => {
-            const onChangeLanguage = jest.fn();
-            Shopware.Feature.silence('V6_8_0_0', () =>
-                Shopware.Component.override('sw-order-detail', {
-                    methods: {
-                        onChangeLanguage(this: { $super: (name: string, ...args: unknown[]) => void }, languageId: string) {
-                            onChangeLanguage(languageId);
-                            this.$super('onChangeLanguage', languageId);
-                        },
-                    },
-                }),
-            );
-            const wrapper = await createWrapper();
-
-            await clickButton(wrapper, 'Switch language');
-
-            expect(onChangeLanguage).toHaveBeenCalledWith('language-id');
-            expect(deprecations).not.toHaveTriggered('sw-order-detail.onChangeLanguage() is deprecated');
-        });
-    });
 });

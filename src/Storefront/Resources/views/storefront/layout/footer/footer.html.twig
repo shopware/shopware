@@ -1,9 +1,14 @@
 {% block layout_footer_inner_container %}
     <div class="container">
         {% block layout_footer_navigation %}
+            {% set isV68 = false %}
+            {% if feature('v6.8.0.0') %}
+                {% set isV68 = true %}
+            {% endif %}
+
             {# @deprecated tag:v6.8.0 - The footer columns wrapper will be a `<ul>` element. The `<div role="list">` fallback will be removed. #}
             {# `role="list"` is kept on the semantic `<ul>` on purpose: Safari/VoiceOver drops list semantics when the markers are removed (`list-unstyled`). #}
-            {% if feature('v6.8.0.0') %}
+            {% if isV68 %}
                 <ul
                     id="footerColumns"
                     class="row footer-columns list-unstyled"
@@ -21,7 +26,7 @@
 
                 {% block layout_footer_navigation_hotline %}
                     {# @deprecated tag:v6.8.0 - The footer column will be a `<li>` element. The `<div role="listitem">` fallback will be removed. #}
-                    {% if feature('v6.8.0.0') %}
+                    {% if isV68 %}
                         <li class="col-md-4 footer-column js-footer-column pb-4 pb-md-0" role="listitem">
                     {% else %}
                         <div class="col-md-4 footer-column js-footer-column pb-4 pb-md-0" role="listitem">
@@ -29,7 +34,7 @@
 
                         {% block layout_footer_navigation_hotline_headline %}
                             {# @deprecated tag:v6.8.0 - The footer column headline will always be a `<h2>` element. The `<div role="heading">` fallback will be removed. #}
-                            {% if feature('v6.8.0.0') %}
+                            {% if isV68 %}
                                 <h2 class="footer-column-headline footer-headline js-footer-column-headline"
                                      id="collapseFooterHotlineTitle">
                             {% else %}
@@ -58,7 +63,7 @@
                                     </button>
                                 {% endblock %}
 
-                            {% if feature('v6.8.0.0') %}
+                            {% if isV68 %}
                                 </h2>
                             {% else %}
                                 </div>
@@ -83,26 +88,28 @@
                                     {% set contactCmsPageId = config('core.basicInformation.contactPage') %}
                                     {% set contactUrl = contactCmsPageId ? path(cmsPath, { id: contactCmsPageId }) : '#' %}
 
-                                    {# Check for seoUrl and use it if present #}
-                                    {% for serviceMenuItem in footer.serviceMenu %}
-                                        {% if serviceMenuItem.cmsPageId == contactCmsPageId and serviceMenuItem.seoUrl %}
-                                            {% set contactUrl = serviceMenuItem.seoUrl %}
-                                        {% endif %}
-                                    {% endfor %}
-
-                                    {# Check footer navigation #}
-                                    {% if footer.navigation and footer.navigation.tree %}
-                                        {% for root in footer.navigation.tree %}
-                                            {% if root.category.cmsPageId == contactCmsPageId and root.category.seoUrl %}
-                                                {% set contactUrl = root.category.seoUrl %}
+                                    {% if contactCmsPageId %}
+                                        {# Check for seoUrl and use it if present #}
+                                        {% for serviceMenuItem in footer.serviceMenu %}
+                                            {% if serviceMenuItem.cmsPageId == contactCmsPageId and serviceMenuItem.seoUrl %}
+                                                {% set contactUrl = serviceMenuItem.seoUrl %}
                                             {% endif %}
-
-                                            {% for footerItem in root.children %}
-                                                {% if footerItem.category.cmsPageId == contactCmsPageId and footerItem.category.seoUrl %}
-                                                    {% set contactUrl = footerItem.category.seoUrl %}
-                                                {% endif %}
-                                            {% endfor %}
                                         {% endfor %}
+
+                                        {# Check footer navigation #}
+                                        {% if footer.navigation and footer.navigation.tree %}
+                                            {% for root in footer.navigation.tree %}
+                                                {% if root.category.cmsPageId == contactCmsPageId and root.category.seoUrl %}
+                                                    {% set contactUrl = root.category.seoUrl %}
+                                                {% endif %}
+
+                                                {% for footerItem in root.children %}
+                                                    {% if footerItem.category.cmsPageId == contactCmsPageId and footerItem.category.seoUrl %}
+                                                        {% set contactUrl = footerItem.category.seoUrl %}
+                                                    {% endif %}
+                                                {% endfor %}
+                                            {% endfor %}
+                                        {% endif %}
                                     {% endif %}
 
                                     {{ contactSnippetKey|trans({
@@ -150,7 +157,7 @@
                             {% endblock %}
                         {% endblock %}
 
-                    {% if feature('v6.8.0.0') %}
+                    {% if isV68 %}
                         </li>
                     {% else %}
                         </div>
@@ -159,9 +166,13 @@
 
                 {% block layout_footer_navigation_columns %}
                     {% for root in footer.navigation.tree %}
+                        {% set rootCategory = root.category %}
+                        {% set rootName = rootCategory.translated['name'] %}
+                        {% set columnIndex = loop['index'] %}
+
                         {% block layout_footer_navigation_column %}
                             {# @deprecated tag:v6.8.0 - The footer column will be a `<li>` element. The `<div role="listitem">` fallback will be removed. #}
-                            {% if feature('v6.8.0.0') %}
+                            {% if isV68 %}
                                 <li class="col-md-4 footer-column js-footer-column" role="listitem">
                             {% else %}
                                 <div class="col-md-4 footer-column js-footer-column" role="listitem">
@@ -169,33 +180,33 @@
 
                                 {% block layout_footer_navigation_information_headline %}
                                     {# @deprecated tag:v6.8.0 - The footer column headline will always be a `<h2>` element. The `<div role="heading">` fallback will be removed. #}
-                                    {% if feature('v6.8.0.0') %}
+                                    {% if isV68 %}
                                         <h2 class="footer-column-headline footer-headline js-footer-column-headline"
-                                             id="collapseFooterTitle{{ loop.index }}">
+                                             id="collapseFooterTitle{{ columnIndex }}">
                                     {% else %}
                                         <div class="footer-column-headline footer-headline js-footer-column-headline"
-                                             id="collapseFooterTitle{{ loop.index }}"
+                                             id="collapseFooterTitle{{ columnIndex }}"
                                              role="heading"
                                              aria-level="2">
                                     {% endif %}
 
-                                        {% if root.category.type == 'folder' %}
-                                            {{ root.category.translated.name }}
+                                        {% if rootCategory.type == 'folder' %}
+                                            {{ rootName }}
                                         {% else %}
-                                            <a href="{{ root.category.seoUrl }}"
-                                               {% if root.category.shouldOpenInNewTab %}target="_blank"{% endif %}
-                                               title="{{ root.category.translated.name }}">
-                                                {{ root.category.translated.name }}
+                                            <a href="{{ rootCategory.seoUrl }}"
+                                               {% if rootCategory.shouldOpenInNewTab %}target="_blank"{% endif %}
+                                               title="{{ rootName }}">
+                                                {{ rootName }}
                                             </a>
                                         {% endif %}
 
                                         {% block layout_footer_navigation_information_icons %}
                                             {% if root.children|length > 0 %}
                                                 <button class="footer-column-toggle btn btn-link btn-link-inline js-collapse-footer-column-trigger"
-                                                        data-bs-target="#collapseFooter{{ loop.index }}"
+                                                        data-bs-target="#collapseFooter{{ columnIndex }}"
                                                         data-bs-toggle="collapse"
-                                                        aria-controls="collapseFooter{{ loop.index }}"
-                                                        aria-labelledby="collapseFooterTitle{{ loop.index }}"
+                                                        aria-controls="collapseFooter{{ columnIndex }}"
+                                                        aria-labelledby="collapseFooterTitle{{ columnIndex }}"
                                                         aria-expanded="true">
 
                                                     {% sw_icon 'plus' style {
@@ -209,7 +220,7 @@
                                             {% endif %}
                                         {% endblock %}
 
-                                    {% if feature('v6.8.0.0') %}
+                                    {% if isV68 %}
                                         </h2>
                                     {% else %}
                                         </div>
@@ -217,16 +228,16 @@
                                 {% endblock %}
 
                                 {% block layout_footer_navigation_information_content %}
-                                    <div id="collapseFooter{{ loop.index }}"
+                                    <div id="collapseFooter{{ columnIndex }}"
                                          class="footer-column-content collapse js-footer-column-content"
-                                         aria-labelledby="collapseFooterTitle{{ loop.index }}">
+                                         aria-labelledby="collapseFooterTitle{{ columnIndex }}">
 
                                         <div class="footer-column-content-inner">
                                             {% block layout_footer_navigation_information_links %}
                                                 <ul class="list-unstyled">
                                                     {% for treeItem in root.children %}
                                                         {% set category = treeItem.category %}
-                                                        {% set name = category.translated.name %}
+                                                        {% set name = category.translated['name'] %}
 
                                                         {% block layout_footer_navigation_information_link_item %}
                                                             <li class="footer-link-item">
@@ -251,7 +262,7 @@
                                     </div>
                                 {% endblock %}
 
-                            {% if feature('v6.8.0.0') %}
+                            {% if isV68 %}
                                 </li>
                             {% else %}
                                 </div>
@@ -260,7 +271,7 @@
                     {% endfor %}
                 {% endblock %}
 
-            {% if feature('v6.8.0.0') %}
+            {% if isV68 %}
                 </ul>
             {% else %}
                 </div>
@@ -273,6 +284,7 @@
                     {% for paymentMethod in footer.paymentMethods %}
                         {% block layout_footer_payment_logo %}
                             {% if paymentMethod.media %}
+                                {% set paymentMethodName = paymentMethod.translated['name'] %}
                                 <div class="footer-logo is-payment">
                                     {% sw_thumbnails 'footer-payment-image-thumbnails' with {
                                         media: paymentMethod.media,
@@ -281,8 +293,8 @@
                                         },
                                         attributes: {
                                             class: 'img-fluid footer-logo-image',
-                                            alt: (paymentMethod.media.translated.alt ?: paymentMethod.translated.name),
-                                            title: (paymentMethod.media.translated.title ?: paymentMethod.translated.name)
+                                            alt: (paymentMethod.media.translated['alt'] ?: paymentMethodName),
+                                            title: (paymentMethod.media.translated['title'] ?: paymentMethodName)
                                         }
                                     } %}
                                 </div>
@@ -295,6 +307,7 @@
                     {% for shippingMethod in footer.shippingMethods %}
                         {% block layout_footer_shipping_logo %}
                             {% if shippingMethod.media %}
+                                {% set shippingMethodName = shippingMethod.translated['name'] %}
                                 <div class="footer-logo is-shipping">
                                     {% sw_thumbnails 'footer-shipping-image-thumbnails' with {
                                         media: shippingMethod.media,
@@ -303,8 +316,8 @@
                                         },
                                         attributes: {
                                             class: 'img-fluid footer-logo-image',
-                                            alt: (shippingMethod.media.translated.alt ?: shippingMethod.translated.name),
-                                            title: (shippingMethod.media.translated.title ?: shippingMethod.translated.name)
+                                            alt: (shippingMethod.media.translated['alt'] ?: shippingMethodName),
+                                            title: (shippingMethod.media.translated['title'] ?: shippingMethodName)
                                         }
                                     } %}
                                 </div>
@@ -323,13 +336,15 @@
                     {% block layout_footer_service_menu_content %}
                         <ul class="footer-service-menu-list list-unstyled d-flex flex-wrap justify-content-center">
                             {%- for serviceMenuItem in footer.serviceMenu -%}
+                                {% set serviceMenuName = serviceMenuItem.translated['name'] %}
+
                                 {% block layout_footer_service_menu_item %}
                                     <li class="footer-service-menu-item">
                                         <a class="footer-service-menu-link"
                                            href="{{ serviceMenuItem.seoUrl }}"
                                            {% if serviceMenuItem.shouldOpenInNewTab %}target="_blank"{% endif %}
-                                           title="{{ serviceMenuItem.translated.name }}">
-                                            {{ serviceMenuItem.translated.name }}
+                                           title="{{ serviceMenuName }}">
+                                            {{ serviceMenuName }}
                                         </a>
                                     </li>
                                 {% endblock %}
@@ -349,26 +364,28 @@
                         {% set shippingCmsPageId = config('core.basicInformation.shippingPaymentInfoPage') %}
                         {% set shippingUrl = shippingCmsPageId ? path(cmsPath, { id: shippingCmsPageId }) : '#' %}
 
-                        {# Check for seoUrl and use it if present #}
-                        {% for serviceMenuItem in footer.serviceMenu %}
-                            {% if serviceMenuItem.cmsPageId == shippingCmsPageId and serviceMenuItem.seoUrl %}
-                                {% set shippingUrl = serviceMenuItem.seoUrl %}
-                            {% endif %}
-                        {% endfor %}
-
-                        {# Check footer navigation #}
-                        {% if footer.navigation and footer.navigation.tree %}
-                            {% for root in footer.navigation.tree %}
-                                {% if root.category.cmsPageId == shippingCmsPageId and root.category.seoUrl %}
-                                    {% set shippingUrl = root.category.seoUrl %}
+                        {% if shippingCmsPageId %}
+                            {# Check for seoUrl and use it if present #}
+                            {% for serviceMenuItem in footer.serviceMenu %}
+                                {% if serviceMenuItem.cmsPageId == shippingCmsPageId and serviceMenuItem.seoUrl %}
+                                    {% set shippingUrl = serviceMenuItem.seoUrl %}
                                 {% endif %}
-
-                                {% for footerItem in root.children %}
-                                    {% if footerItem.category.cmsPageId == shippingCmsPageId and footerItem.category.seoUrl %}
-                                        {% set shippingUrl = footerItem.category.seoUrl %}
-                                    {% endif %}
-                                {% endfor %}
                             {% endfor %}
+
+                            {# Check footer navigation #}
+                            {% if footer.navigation and footer.navigation.tree %}
+                                {% for root in footer.navigation.tree %}
+                                    {% if root.category.cmsPageId == shippingCmsPageId and root.category.seoUrl %}
+                                        {% set shippingUrl = root.category.seoUrl %}
+                                    {% endif %}
+
+                                    {% for footerItem in root.children %}
+                                        {% if footerItem.category.cmsPageId == shippingCmsPageId and footerItem.category.seoUrl %}
+                                            {% set shippingUrl = footerItem.category.seoUrl %}
+                                        {% endif %}
+                                    {% endfor %}
+                                {% endfor %}
+                            {% endif %}
                         {% endif %}
 
                         <p>

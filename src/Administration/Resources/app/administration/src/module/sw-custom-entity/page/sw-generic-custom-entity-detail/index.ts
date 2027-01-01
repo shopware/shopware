@@ -27,12 +27,7 @@ type GenericCustomEntityDetailData = {
 export default Shopware.Component.wrapComponentConfig({
     template,
 
-    inject: [
-        'customEntityDefinitionService',
-        'repositoryFactory',
-        'acl',
-        'feature',
-    ],
+    inject: ['customEntityDefinitionService', 'repositoryFactory', 'acl', 'feature'],
 
     mixins: [Mixin.getByName('placeholder'), Mixin.getByName('notification')],
 

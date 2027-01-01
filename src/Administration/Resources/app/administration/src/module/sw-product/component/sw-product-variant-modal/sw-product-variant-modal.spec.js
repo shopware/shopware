@@ -386,12 +386,7 @@ async function createWrapper(repositoryOverrides = {}) {
                 'sw-inheritance-switch': true,
                 'sw-price-preview': {
                     name: 'sw-price-preview',
-                    props: [
-                        'value',
-                        'defaultPrice',
-                        'taxRate',
-                        'currency',
-                    ],
+                    props: ['value', 'defaultPrice', 'taxRate', 'currency'],
                     template: '<div class="sw-price-preview"></div>',
                 },
                 'sw-color-badge': true,

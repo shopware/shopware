@@ -78,7 +78,7 @@ const handleMtTextarea = (context, node) => {
     if (updateValueEvent) {
         context.report({
             node: updateValueEvent,
-            message: `[${mtComponentName}] The "update:value" event is deprecated. Use "update:mode-value" instead.`,
+            message: `[${mtComponentName}] The "update:value" event is deprecated. Use "update:model-value" instead.`,
             *fix(fixer)  {
                 if (context.options.includes('disableFix')) return;
 
@@ -207,7 +207,7 @@ const mtTextareaInvalidTests = [
         }]
     },
     {
-        name: '"mt-textarea" wrong "update:value" event usage should be replaced with "update:mode-value"',
+        name: '"mt-textarea" wrong "update:value" event usage should be replaced with "update:model-value"',
         filename: 'test.html.twig',
         code: `
             <template>
@@ -218,11 +218,11 @@ const mtTextareaInvalidTests = [
                 <mt-textarea @update:model-value="updateValue" />
             </template>`,
         errors: [{
-            message: '[mt-textarea] The "update:value" event is deprecated. Use "update:mode-value" instead.',
+            message: '[mt-textarea] The "update:value" event is deprecated. Use "update:model-value" instead.',
         }],
     },
     {
-        name: '"mt-textarea" wrong "update:value" event usage should be replaced with "update:mode-value" [disableFix]',
+        name: '"mt-textarea" wrong "update:value" event usage should be replaced with "update:model-value" [disableFix]',
         filename: 'test.html.twig',
         options: ['disableFix'],
         code: `
@@ -230,7 +230,7 @@ const mtTextareaInvalidTests = [
                 <mt-textarea @update:value="updateValue" />
             </template>`,
         errors: [{
-            message: '[mt-textarea] The "update:value" event is deprecated. Use "update:mode-value" instead.',
+            message: '[mt-textarea] The "update:value" event is deprecated. Use "update:model-value" instead.',
         }],
     },
     {

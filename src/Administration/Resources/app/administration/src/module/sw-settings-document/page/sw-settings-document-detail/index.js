@@ -357,13 +357,7 @@ export const DOCUMENT_SETTINGS_COMPANY = (tc) => [
 export default {
     template,
 
-    inject: [
-        'repositoryFactory',
-        'acl',
-        'feature',
-        'customFieldDataProviderService',
-        'documentV2Service',
-    ],
+    inject: ['repositoryFactory', 'acl', 'feature', 'customFieldDataProviderService', 'documentV2Service'],
 
     mixins: [Mixin.getByName('notification'), Mixin.getByName('placeholder')],
 

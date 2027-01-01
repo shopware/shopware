@@ -25,6 +25,7 @@ use Shopware\Core\Checkout\DocumentV2\Service\DocumentUploadRequest;
 use Shopware\Core\Checkout\DocumentV2\Type\DocumentTypeRegistry;
 use Shopware\Core\Checkout\Order\OrderCollection;
 use Shopware\Core\Checkout\Order\OrderEntity;
+use Shopware\Core\Checkout\TestOrder\TestOrderDocumentNumberGenerator;
 use Shopware\Core\Content\Media\Aggregate\MediaFolder\MediaFolderCollection;
 use Shopware\Core\Content\Media\File\FileNameProvider;
 use Shopware\Core\Content\Media\File\MediaFile;
@@ -70,7 +71,7 @@ class DocumentUploaderTest extends TestCase
         $orderRepository = StaticEntityRepository::of(OrderCollection::class, [
             static function (Criteria $criteria, Context $context) use ($orderId, $orderVersionId): OrderCollection {
                 static::assertSame([$orderId], $criteria->getIds());
-                static::assertSame(['versionId', 'salesChannelId'], $criteria->getFields());
+                static::assertSame([], $criteria->getFields(), 'a test order needs its number and flag, so the full order is loaded');
                 static::assertSame($orderVersionId, $context->getVersionId());
 
                 $order = new OrderEntity();
@@ -98,6 +99,56 @@ class DocumentUploaderTest extends TestCase
             ['documentNumber' => '1000', 'displayInCustomerAccount' => $expected],
             $documentRepository->creates[0][0]['config'],
         );
+    }
+
+    /**
+     * @return iterable<string, array{isTest: bool, givenNumber: ?string, expectedNumber: ?string}>
+     */
+    public static function uploadedDocumentNumberProvider(): iterable
+    {
+        yield 'a test order without a number gets a TEST number' => ['isTest' => true, 'givenNumber' => null, 'expectedNumber' => 'TEST-10001'];
+        yield 'a number given for a test order wins' => ['isTest' => true, 'givenNumber' => 'CUSTOM-1', 'expectedNumber' => 'CUSTOM-1'];
+        yield 'a live order without a number keeps none' => ['isTest' => false, 'givenNumber' => null, 'expectedNumber' => null];
+    }
+
+    #[DataProvider('uploadedDocumentNumberProvider')]
+    public function testUploadNumbersTheDocumentOfATestOrder(bool $isTest, ?string $givenNumber, ?string $expectedNumber): void
+    {
+        $documentRepository = StaticEntityRepository::of(DocumentCollection::class, [
+            // only a document number is checked for uniqueness
+            ...($expectedNumber === null ? [] : [[]]),
+            static function (Criteria $criteria, Context $context, StaticEntityRepository $repository): DocumentCollection {
+                $document = new DocumentEntity();
+                $document->setId($repository->creates[0][0]['id']);
+                $document->setOrderId($repository->creates[0][0]['orderId']);
+                $document->setOrderVersionId($repository->creates[0][0]['orderVersionId']);
+
+                return new DocumentCollection([$document]);
+            },
+        ], new DocumentDefinition());
+
+        $orderRepository = StaticEntityRepository::of(OrderCollection::class, [
+            static function (Criteria $criteria, Context $context) use ($isTest): OrderCollection {
+                $order = new OrderEntity();
+                $order->setId(Uuid::randomHex());
+                $order->setVersionId($context->getVersionId());
+                $order->setSalesChannelId(Uuid::randomHex());
+                $order->setOrderNumber('10001');
+                $order->setIsTest($isTest);
+
+                return new OrderCollection([$order]);
+            },
+        ]);
+
+        $uploader = $this->createUploader(documentRepository: $documentRepository, orderRepository: $orderRepository);
+
+        $uploader->upload(
+            $this->createUploadRequest(documentNumber: $givenNumber, mediaId: Uuid::randomHex()),
+            null,
+            Context::createDefaultContext(),
+        );
+
+        static::assertSame($expectedNumber, $documentRepository->creates[0][0]['config']['documentNumber'] ?? null);
     }
 
     /**
@@ -190,6 +241,7 @@ class DocumentUploaderTest extends TestCase
     private function createUploadRequest(
         ?string $orderId = null,
         ?string $orderVersionId = null,
+        ?string $documentNumber = '1000',
         ?string $mediaId = null,
         ?string $referencedDocumentId = null,
     ): DocumentUploadRequest {
@@ -198,7 +250,7 @@ class DocumentUploaderTest extends TestCase
             orderVersionId: $orderVersionId ?? Uuid::randomHex(),
             documentType: DocumentType::INVOICE->value,
             format: DocumentFormat::PDF->value,
-            documentNumber: '1000',
+            documentNumber: $documentNumber,
             mediaId: $mediaId,
             referencedDocumentId: $referencedDocumentId,
         );
@@ -251,6 +303,7 @@ class DocumentUploaderTest extends TestCase
             $documentRepository,
             new StaticEntityRepository([new MediaCollection([$media])]),
             new DocumentMediaGuard(StaticEntityRepository::of(MediaFolderCollection::class, [[]])),
+            new TestOrderDocumentNumberGenerator(StaticEntityRepository::of(DocumentCollection::class, [new DocumentCollection()])),
         );
     }
 

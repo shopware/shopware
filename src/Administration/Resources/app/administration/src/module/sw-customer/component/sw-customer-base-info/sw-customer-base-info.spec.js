@@ -34,7 +34,13 @@ responses.addResponse({
     },
 });
 
-async function createWrapper() {
+async function createWrapper(
+    searchIds = () =>
+        Promise.resolve({
+            total: 2,
+            data: ['order-id'],
+        }),
+) {
     return mount(await wrapTestComponent('sw-customer-base-info', { sync: true }), {
         global: {
             stubs: {
@@ -53,11 +59,7 @@ async function createWrapper() {
             provide: {
                 repositoryFactory: {
                     create: () => ({
-                        searchIds: () =>
-                            Promise.resolve({
-                                total: 2,
-                                data: ['order-id'],
-                            }),
+                        searchIds,
                         get: () => Promise.resolve(),
                     }),
                 },
@@ -136,6 +138,23 @@ describe('module/sw-customer/page/sw-customer-base-info', () => {
             .find((list) => list.find('dt').text() === 'sw-customer.baseInfo.labelOrders');
 
         expect(orders.find('dd').text()).toBe('2');
+    });
+
+    /**
+     * @behavior
+     * @see adr/2026-10-29-make-test-orders-a-core-order-property.md
+     */
+    it('should leave test orders out of the order count', async () => {
+        const searchIds = jest.fn().mockResolvedValue({ total: 1, data: ['order-id'] });
+
+        wrapper = await createWrapper(searchIds);
+
+        expect(searchIds).toHaveBeenCalledTimes(1);
+        expect(searchIds.mock.calls[0][0].parse().filter).toContainEqual({
+            type: 'equals',
+            field: 'isTest',
+            value: false,
+        });
     });
 
     it('should hide some information when displayed in edit mode', async () => {

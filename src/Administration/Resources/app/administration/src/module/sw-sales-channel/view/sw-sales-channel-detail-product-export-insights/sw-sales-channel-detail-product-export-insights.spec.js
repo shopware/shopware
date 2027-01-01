@@ -234,6 +234,10 @@ describe('src/module/sw-sales-channel/view/sw-sales-channel-detail-product-expor
                     value: 'product-export-sales-channel-id',
                 }),
                 expect.objectContaining({
+                    field: 'order.isTest',
+                    value: false,
+                }),
+                expect.objectContaining({
                     field: 'createdAt',
                 }),
             ]),
@@ -265,6 +269,10 @@ describe('src/module/sw-sales-channel/view/sw-sales-channel-detail-product-expor
                 expect.objectContaining({
                     field: 'order.transactions.stateMachineState.technicalName',
                     value: 'paid',
+                }),
+                expect.objectContaining({
+                    field: 'order.isTest',
+                    value: false,
                 }),
                 expect.objectContaining({
                     field: 'createdAt',

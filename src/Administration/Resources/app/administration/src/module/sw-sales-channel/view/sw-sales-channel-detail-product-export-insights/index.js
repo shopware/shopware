@@ -107,6 +107,7 @@ export default {
 
             criteria.addAggregation(Criteria.count('count', 'id'));
             criteria.addFilter(Criteria.equals('salesChannelId', this.salesChannel.id));
+            criteria.addFilter(Criteria.equals('order.isTest', false));
             criteria.addFilter(
                 Criteria.range('createdAt', {
                     gte: this.formatDate(this.dateAgoValue(this.statisticDateRangesOrderCount)),
@@ -137,6 +138,7 @@ export default {
             criteria.addAssociation('order.transactions.stateMachineState');
             criteria.addFilter(Criteria.equals('salesChannelId', this.salesChannel.id));
             criteria.addFilter(Criteria.equals('order.transactions.stateMachineState.technicalName', 'paid'));
+            criteria.addFilter(Criteria.equals('order.isTest', false));
             criteria.addFilter(
                 Criteria.range('createdAt', {
                     gte: this.formatDate(this.dateAgoValue(this.statisticDateRangesOrderSum)),

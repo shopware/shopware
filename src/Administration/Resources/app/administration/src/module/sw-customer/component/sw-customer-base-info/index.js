@@ -70,6 +70,7 @@ export default {
         orderCriteria() {
             const criteria = new Criteria(1, 1);
             criteria.addFilter(Criteria.equals('order.orderCustomer.customerId', this.$route.params.id));
+            criteria.addFilter(Criteria.equals('isTest', false));
 
             return criteria;
         },

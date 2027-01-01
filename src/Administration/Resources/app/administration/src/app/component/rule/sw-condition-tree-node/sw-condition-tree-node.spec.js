@@ -5,12 +5,7 @@
 import { mount, config } from '@vue/test-utils';
 
 const subComponent = {
-    props: [
-        'condition',
-        'parentCondition',
-        'level',
-        'disabled',
-    ],
+    props: ['condition', 'parentCondition', 'level', 'disabled'],
     template: '<div class="sw-condition-sub-component"></div>',
 };
 

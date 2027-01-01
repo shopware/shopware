@@ -217,20 +217,21 @@ class IterateEntitiesQueryBuilderTest extends TestCase
     }
 
     #[DataProvider('entityWithTestRecordsProvider')]
-    public function testLeavesOutTestRecords(string $entityName): void
+    public function testLeavesOutTestRecords(string $entityName, Operation $operation): void
     {
-        $queryBuilder = $this->iteratorFactory->create($entityName, Operation::CREATE, new \DateTimeImmutable(), null);
+        $queryBuilder = $this->iteratorFactory->create($entityName, $operation, new \DateTimeImmutable(), new \DateTimeImmutable('-1 day'));
 
         static::assertStringContainsString(\sprintf('`%s`.`is_test` = 0', $entityName), $queryBuilder->getSQL());
     }
 
     /**
-     * @return iterable<string, array{string}>
+     * @return iterable<string, array{string, Operation}>
      */
     public static function entityWithTestRecordsProvider(): iterable
     {
-        yield 'test orders' => [TestOrderDefinition::ENTITY_NAME];
-        yield 'test records of another entity with its own isTest field' => [TestEntityWithItsOwnTestFlagDefinition::ENTITY_NAME];
+        yield 'new test orders' => [TestOrderDefinition::ENTITY_NAME, Operation::CREATE];
+        yield 'test orders that changed' => [TestOrderDefinition::ENTITY_NAME, Operation::UPDATE];
+        yield 'test records of another entity with its own isTest field' => [TestEntityWithItsOwnTestFlagDefinition::ENTITY_NAME, Operation::CREATE];
     }
 
     public function testLeavesOutRowsThatBelongToATestOrderThroughTheirParents(): void

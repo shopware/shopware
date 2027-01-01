@@ -15,12 +15,7 @@ export default {
 
     inject: ['feature'],
 
-    emits: [
-        'paginate',
-        'update:value',
-        'before-selection-clear',
-        'search',
-    ],
+    emits: ['paginate', 'update:value', 'before-selection-clear', 'search'],
 
     mixins: [Mixin.getByName('remove-api-error')],
 
@@ -256,14 +251,9 @@ export default {
                     return false;
                 }
 
-                return ![
-                    'translations',
-                    'visibilities',
-                    'price',
-                    'listPrice',
-                    'regulationPrice',
-                    'purchasePrices',
-                ].includes(part);
+                return !['translations', 'visibilities', 'price', 'listPrice', 'regulationPrice', 'purchasePrices'].includes(
+                    part,
+                );
             });
         },
 

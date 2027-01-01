@@ -23,7 +23,7 @@ async function createWrapper(component: string, technicalName: string, isTest = 
                         config: { custom: { invoiceNumber: 'TEST-10000' } },
                     },
                 ],
-                lineItems: [],
+                lineItems: [{ id: 'credit-id', type: 'credit', label: 'Credit', quantity: 1, totalPrice: -10 }],
             },
             currentDocumentType: { technicalName },
             isLoadingDocument: false,
@@ -112,25 +112,31 @@ describe('src/module/sw-order/component/sw-order-document-settings-modal test or
     });
 
     /** @behavior */
-    it('should create the cancellation invoice without reserving a number', async () => {
-        const wrapper = await createWrapper('sw-order-document-settings-storno-modal', 'storno');
+    it.each([
+        ['sw-order-document-settings-storno-modal', 'storno', 'stornoNumber'],
+        ['sw-order-document-settings-credit-note-modal', 'credit_note', 'creditNoteNumber'],
+    ])(
+        'should create the document of %s for an invoice without reserving a number',
+        async (component, technicalName, numberKey) => {
+            const wrapper = await createWrapper(component, technicalName);
 
-        await wrapper.find('.sw-order-document-settings-storno-modal__invoice-select input').trigger('click');
-        await wrapper.find('.mt-select-result-list-popover .mt-select-result').trigger('click');
-        await flushPromises();
+            await wrapper.find(`.${component}__invoice-select input`).trigger('click');
+            await wrapper.find('.mt-select-result-list-popover .mt-select-result').trigger('click');
+            await flushPromises();
 
-        await wrapper.find('.sw-order-document-settings-modal__create').trigger('click');
-        await flushPromises();
+            await wrapper.find('.sw-order-document-settings-modal__create').trigger('click');
+            await flushPromises();
 
-        const [documentConfig, , referencedDocumentId] = wrapper.emitted('document-create')?.[0] ?? [];
+            const [documentConfig, , referencedDocumentId] = wrapper.emitted('document-create')?.[0] ?? [];
 
-        expect(reserve).not.toHaveBeenCalled();
-        expect(documentConfig).toMatchObject({
-            documentNumber: '',
-            custom: { stornoNumber: '', invoiceNumber: 'TEST-10000' },
-        });
-        expect(referencedDocumentId).toBe('invoice-id');
-    });
+            expect(reserve).not.toHaveBeenCalled();
+            expect(documentConfig).toMatchObject({
+                documentNumber: '',
+                custom: { [numberKey]: '', invoiceNumber: 'TEST-10000' },
+            });
+            expect(referencedDocumentId).toBe('invoice-id');
+        },
+    );
 
     /** @characterization */
     it('should still reserve the previewed number when creating the delivery note of a live order', async () => {

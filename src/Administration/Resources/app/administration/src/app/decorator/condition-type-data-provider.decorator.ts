@@ -876,12 +876,7 @@ export const AWARENESS_CONFIGURATIONS = (service: RuleConditionService): Awarene
     const orderRestrictions = service
         .getRestrictionsByGroup(GROUPS.ORDER)
         .filter((type) => service.getByType(type).scopes.indexOf(SCOPES.CHECKOUT) === -1);
-    const promotionRestrictions = [
-        'cartCartAmount',
-        'cartShippingCost',
-        'deliveryContainer',
-        ...orderRestrictions,
-    ];
+    const promotionRestrictions = ['cartCartAmount', 'cartShippingCost', 'deliveryContainer', ...orderRestrictions];
 
     return [
         {

@@ -44,24 +44,15 @@ describe('build/vite-plugins/extglob-compat', () => {
     it.each([
         {
             pattern: './**/!(*.spec).{j,t}s',
-            expected: [
-                './**/*.{j,t}s',
-                '!./**/*.spec.{j,t}s',
-            ],
+            expected: ['./**/*.{j,t}s', '!./**/*.spec.{j,t}s'],
         },
         {
             pattern: './sw-login/index!(*.spec).{j,t}s',
-            expected: [
-                './sw-login/index*.{j,t}s',
-                '!./sw-login/index*.spec.{j,t}s',
-            ],
+            expected: ['./sw-login/index*.{j,t}s', '!./sw-login/index*.spec.{j,t}s'],
         },
         {
             pattern: './**/!(*.spec|*.test).ts',
-            expected: [
-                './**/*.ts',
-                '!./**/{*.spec,*.test}.ts',
-            ],
+            expected: ['./**/*.ts', '!./**/{*.spec,*.test}.ts'],
         },
         {
             pattern: '!./sw-login/index!(*.spec).{j,t}s',
@@ -130,18 +121,18 @@ const context = import.meta.glob('./**/*.ts');`);
         expect(result).toBeNull();
     });
 
-    it.each([
-        './+(a|b).ts',
-        './!(x)/!(*.spec).ts',
-    ])('warns about the unsupported extglob pattern "%s" and keeps it', (pattern) => {
-        const { result, warn } = transform(`import.meta.glob('${pattern}');`, { id: '/plugin/src/main.ts' });
+    it.each(['./+(a|b).ts', './!(x)/!(*.spec).ts'])(
+        'warns about the unsupported extglob pattern "%s" and keeps it',
+        (pattern) => {
+            const { result, warn } = transform(`import.meta.glob('${pattern}');`, { id: '/plugin/src/main.ts' });
 
-        expect(result).toBeNull();
-        expect(warn).toHaveBeenCalledTimes(1);
-        expect(warn).toHaveBeenCalledWith(
-            `Vite 8 does not match the extglob pattern "${pattern}" in /plugin/src/main.ts. Use negated patterns instead.`,
-        );
-    });
+            expect(result).toBeNull();
+            expect(warn).toHaveBeenCalledTimes(1);
+            expect(warn).toHaveBeenCalledWith(
+                `Vite 8 does not match the extglob pattern "${pattern}" in /plugin/src/main.ts. Use negated patterns instead.`,
+            );
+        },
+    );
 
     it('warns about rewritten patterns with warnOnRewrite', () => {
         const { result, warn } = transform(`import.meta.glob('./**/!(*.spec).ts');`, {

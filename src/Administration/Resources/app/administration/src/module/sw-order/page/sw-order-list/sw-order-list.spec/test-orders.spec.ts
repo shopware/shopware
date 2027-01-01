@@ -67,11 +67,7 @@ async function createWrapper() {
                 },
                 'sw-sidebar-filter-panel': {
                     name: 'SwSidebarFilterPanelStub',
-                    props: [
-                        'filters',
-                        'defaults',
-                        'storeKey',
-                    ],
+                    props: ['filters', 'defaults', 'storeKey'],
                     template: '<div class="sw-sidebar-filter-panel"></div>',
                 },
                 'sw-label': {
@@ -160,10 +156,7 @@ describe('src/module/sw-order/page/sw-order-list test orders', () => {
     it('should mark test orders with a badge next to the order number', async () => {
         const wrapper = await createWrapper();
         await wrapper.setData({
-            orders: [
-                createOrder('10000', true),
-                createOrder('10001', false),
-            ],
+            orders: [createOrder('10000', true), createOrder('10001', false)],
             total: 2,
         });
 
@@ -178,10 +171,7 @@ describe('src/module/sw-order/page/sw-order-list test orders', () => {
     it('should mark test orders in the bulk edit modal', async () => {
         const wrapper = await createWrapper();
         await wrapper.setData({
-            orders: [
-                createOrder('10000', true),
-                createOrder('10001', false),
-            ],
+            orders: [createOrder('10000', true), createOrder('10001', false)],
             total: 2,
         });
 

@@ -20,8 +20,8 @@
     "extension-tooling:setup": "ts-node --transpileOnly ./scripts/extensionTooling/setup.ts",
     "extension-tooling:test": "ts-node --transpileOnly ./scripts/extensionTooling/test.ts",
     "extension-tooling:upgrade": "ts-node --transpileOnly ./scripts/extensionTooling/upgrade.ts",
-    "format": "prettier --check \"src/**/*.{js,ts}\" \"test/**/*.{js,ts}\" \"extension-tooling/**/*.mjs\" \"scripts/extensionTooling/**/*.ts\" \"scripts/codemods/**/*.ts\" \"scripts/generate-shopware-modules/**/*.ts\" \"scripts/generate-public-api/**/*.ts\" \"build/vite-plugins/**/*.{js,ts}\" \"build/vue-setup-transform/**/*.{js,ts}\" \"build/plugins.vite.ts\" \"build.ts\"",
-    "format:fix": "prettier --write \"src/**/*.{js,ts}\" \"test/**/*.{js,ts}\" \"extension-tooling/**/*.mjs\" \"scripts/extensionTooling/**/*.ts\" \"scripts/codemods/**/*.ts\" \"scripts/generate-shopware-modules/**/*.ts\" \"scripts/generate-public-api/**/*.ts\" \"build/vite-plugins/**/*.{js,ts}\" \"build/vue-setup-transform/**/*.{js,ts}\" \"build/plugins.vite.ts\" \"build.ts\" --cache",
+    "format": "oxfmt --check \"src/**/*.{js,ts}\" \"test/**/*.{js,ts}\" \"extension-tooling/**/*.mjs\" \"scripts/extensionTooling/**/*.ts\" \"scripts/codemods/**/*.ts\" \"scripts/generate-shopware-modules/**/*.ts\" \"scripts/generate-public-api/**/*.ts\" \"build/vite-plugins/**/*.{js,ts}\" \"build/vue-setup-transform/**/*.{js,ts}\" \"build/plugins.vite.ts\" \"build.ts\"",
+    "format:fix": "oxfmt --write \"src/**/*.{js,ts}\" \"test/**/*.{js,ts}\" \"extension-tooling/**/*.mjs\" \"scripts/extensionTooling/**/*.ts\" \"scripts/codemods/**/*.ts\" \"scripts/generate-shopware-modules/**/*.ts\" \"scripts/generate-public-api/**/*.ts\" \"build/vite-plugins/**/*.{js,ts}\" \"build/vue-setup-transform/**/*.{js,ts}\" \"build/plugins.vite.ts\" \"build.ts\"",
     "generate-api-docs": "./node_modules/.bin/jsdoc src -r -c jsdoc.config.js",
     "generate-component-import-resolver-map": "ts-node --transpileOnly ./scripts/componentImportResolver/generate.ts",
     "generate-public-api": "ts-node --transpileOnly ./scripts/generate-public-api/generate.ts",
@@ -84,7 +84,7 @@
     "ace-builds": "1.37.4",
     "apexcharts": "4.4.0",
     "autoprefixer": "10.4.20",
-    "axios": "1.20.0",
+    "axios": "1.22.0",
     "bottlejs": "2.0.1",
     "cli-progress": "3.12.0",
     "command-line-args": "6.0.1",
@@ -206,6 +206,7 @@
     "jsdom": "21.1.2",
     "license-checker-rseidelsohn": "4.4.2",
     "magic-string": "0.30.19",
+    "oxfmt": "0.84.0",
     "prettier": "3.6.2",
     "prettier-plugin-multiline-arrays": "3.0.6",
     "puppeteer": "24.33.0",
@@ -228,6 +229,7 @@
     "vuex": "Vuex is deprecated and will be removed with Shopware 6.8.0"
   },
   "overrides": {
+    "parse5": "8.1.1",
     "@babel/plugin-transform-modules-systemjs": "7.29.4",
     "@babel/core": "$@babel/core",
     "@humanfs/node": "0.16.8",
@@ -244,7 +246,7 @@
     "lodash": "4.18.1",
     "lodash-es": "4.18.1",
     "path-to-regexp": "0.1.13",
-    "postcss-selector-parser@6": "6.1.4",
+    "postcss-selector-parser@6": "6.1.6",
     "picomatch@2": "2.3.2",
     "picomatch@4": "4.0.4",
     "yaml": "1.10.3",
@@ -292,6 +294,7 @@
     "@lhci/cli": {
       "uuid": "11.1.1"
     },
-    "css-what": "8.1.0"
+    "css-what": "8.1.0",
+    "domutils": "4.1.2"
   }
 }

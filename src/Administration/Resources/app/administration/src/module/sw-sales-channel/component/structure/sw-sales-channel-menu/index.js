@@ -66,13 +66,7 @@ export default {
             const criteria = new Criteria(1, 7);
 
             criteria.addIncludes({
-                sales_channel: [
-                    'name',
-                    'type',
-                    'active',
-                    'translated',
-                    'domains',
-                ],
+                sales_channel: ['name', 'type', 'active', 'translated', 'domains'],
                 sales_channel_type: ['iconName'],
                 sales_channel_domain: ['url', 'languageId'],
             });

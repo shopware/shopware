@@ -26,8 +26,9 @@ runs:
 
     # Our runner image ships the system packages, so only the hosted runners download them.
     - name: Restore the system packages Playwright downloads
+      id: apt-cache
       if: runner.environment == 'github-hosted'
-      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ~/.cache/playwright-apt
         key: playwright-apt-${{ steps.version.outputs.image }}-${{ steps.version.outputs.version }}-${{ steps.version.outputs.image-version }}
@@ -55,3 +56,12 @@ runs:
       env:
         SCRIPT: ${{ github.action_path }}/../../bin/js/playwright-apt-cache.ts
       run: node "$SCRIPT" store ~/.cache/playwright-apt
+
+    # A pull request or merge queue run saves only when it restored nothing: its copy is of no use to other
+    # pull requests and counts against the cache limit of the repository. The other runs keep the entry fresh.
+    - name: Save the system packages
+      if: ${{ runner.environment == 'github-hosted' && steps.apt-cache.outputs.cache-hit != 'true' && (steps.apt-cache.outputs.cache-matched-key == '' || (github.event_name != 'pull_request' && github.event_name != 'merge_group')) }}
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.cache/playwright-apt
+        key: playwright-apt-${{ steps.version.outputs.image }}-${{ steps.version.outputs.version }}-${{ steps.version.outputs.image-version }}

@@ -90,12 +90,12 @@ class CacheStore implements StoreInterface
 
         if ($this->softPurge) {
             $minInvalidation = $this->getMinInvalidation($tags);
-            $responseGeneratedAt = new \DateTime((string) $response->headers->get('date'));
+            $responseGeneratedAt = (new \DateTime((string) $response->headers->get('date')))->getTimestamp();
             $staleWhileRevalidate = $response->headers->getCacheControlDirective('stale-while-revalidate');
 
-            if ($minInvalidation >= $responseGeneratedAt->getTimestamp()) {
+            if ($minInvalidation >= $responseGeneratedAt) {
                 // The cache is too old, we need to revalidate it
-                if ($staleWhileRevalidate && $responseGeneratedAt->diff($this->clock->now())->s >= (int) $staleWhileRevalidate) {
+                if ($staleWhileRevalidate && $this->clock->now()->getTimestamp() - $responseGeneratedAt >= (int) $staleWhileRevalidate) {
                     return null;
                 }
 

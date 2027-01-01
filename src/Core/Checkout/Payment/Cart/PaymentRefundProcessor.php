@@ -14,6 +14,11 @@ use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
 
+/**
+ * @codeCoverageIgnore
+ *
+ * @see \Shopware\Tests\Integration\Core\Checkout\Payment\Cart\PaymentRefundProcessorTest
+ */
 #[Package('checkout')]
 class PaymentRefundProcessor
 {

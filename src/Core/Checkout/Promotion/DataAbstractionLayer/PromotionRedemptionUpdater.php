@@ -186,10 +186,14 @@ class PromotionRedemptionUpdater implements EventSubscriberInterface
                    COUNT(DISTINCT order_line_item.order_id) as total,
                    LOWER(HEX(order_customer.customer_id)) as customer_id
             FROM order_line_item
+                     INNER JOIN `order`
+                                ON (`order`.id = order_line_item.order_id
+                                    AND `order`.version_id = order_line_item.order_version_id)
                      LEFT JOIN order_customer
                                ON (order_customer.order_id = order_line_item.order_id
                                    AND order_customer.order_version_id = order_line_item.order_version_id)
             WHERE order_line_item.promotion_id IN (:ids) AND order_line_item.version_id = :versionId
+              AND `order`.is_test = 0
             GROUP BY order_line_item.promotion_id, order_customer.customer_id
         SQL;
 
@@ -236,11 +240,26 @@ class PromotionRedemptionUpdater implements EventSubscriberInterface
             return;
         }
 
+        // Joining the order of every redemption is three to five times slower, so this counts all orders from
+        // idx.order_line_item.promotion_redemption and subtracts the test orders, found by idx.order.is_test.
         $sql = <<<'SQL'
-            SELECT LOWER(HEX(promotion_id)) as promotion_id, COUNT(DISTINCT order_id) as total
-            FROM order_line_item
-            WHERE promotion_id IN (:ids) AND version_id = :versionId
-            GROUP BY promotion_id
+            SELECT LOWER(HEX(redemptions.promotion_id)) as promotion_id, SUM(redemptions.total) as total
+            FROM (
+                SELECT promotion_id, COUNT(DISTINCT order_id) as total
+                FROM order_line_item
+                WHERE promotion_id IN (:ids) AND version_id = :versionId
+                GROUP BY promotion_id
+                UNION ALL
+                SELECT order_line_item.promotion_id, -COUNT(DISTINCT order_line_item.order_id) as total
+                FROM `order`
+                         INNER JOIN order_line_item
+                                    ON (order_line_item.order_id = `order`.id
+                                        AND order_line_item.order_version_id = `order`.version_id)
+                WHERE `order`.is_test = 1 AND `order`.version_id = :versionId
+                  AND order_line_item.promotion_id IN (:ids) AND order_line_item.version_id = :versionId
+                GROUP BY order_line_item.promotion_id
+            ) as redemptions
+            GROUP BY redemptions.promotion_id
         SQL;
 
         /** @var array<string, numeric-string> $orderCounts */
@@ -315,9 +334,13 @@ class PromotionRedemptionUpdater implements EventSubscriberInterface
                      INNER JOIN order_line_item
                                 ON (order_line_item.order_id = order_customer.order_id
                                     AND order_line_item.order_version_id = order_customer.order_version_id)
+                     INNER JOIN `order`
+                                ON (`order`.id = order_customer.order_id
+                                    AND `order`.version_id = order_customer.order_version_id)
             WHERE order_customer.customer_id IN (:customerIds)
               AND order_line_item.promotion_id IN (:ids)
               AND order_line_item.version_id = :versionId
+              AND `order`.is_test = 0
             GROUP BY order_line_item.promotion_id, order_customer.customer_id
         SQL;
 

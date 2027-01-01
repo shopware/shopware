@@ -12,6 +12,7 @@ use Shopware\Core\Checkout\Promotion\Aggregate\PromotionDiscount\PromotionDiscou
 use Shopware\Core\Checkout\Promotion\Cart\Error\PromotionNotEligibleError;
 use Shopware\Core\Checkout\Promotion\Cart\PromotionProcessor;
 use Shopware\Core\Checkout\Promotion\PromotionCollection;
+use Shopware\Core\Checkout\TestOrder\CheckoutTestMode;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\Feature;
@@ -185,18 +186,66 @@ class PromotionAlreadyRedeemedTest extends TestCase
         yield 'order in progress' => [[StateMachineTransitionActions::ACTION_PROCESS], false];
     }
 
+    /**
+     * @param array{maxRedemptionsPerCustomer?: int, maxRedemptionsGlobal?: int, useIndividualCodes?: bool, individualCodes?: list<array{code: string}>} $limit
+     */
+    #[Group('promotions')]
+    #[DataProvider('redemptionLimitProvider')]
+    public function testATestOrderDoesNotUseUpTheRedemptionLimit(array $limit): void
+    {
+        $productId = Uuid::randomHex();
+        $promotionCode = 'TESTCODE';
+        $customerId = $this->createCustomer();
+        $this->createLimitedPromotion($promotionCode, $limit);
+
+        $testContext = $this->createCustomerContext($customerId);
+        $testContext->addState(CheckoutTestMode::STATE);
+        $this->createTestFixtureProduct($productId, 119, 19, static::getContainer(), $testContext);
+
+        $testCart = $this->cartService->getCart($testContext->getToken(), $testContext);
+        $testCart = $this->addProduct($productId, 1, $testCart, $this->cartService, $testContext);
+        $testCart = $this->addPromotionCode($promotionCode, $testCart, $this->cartService, $testContext);
+        static::assertCount(1, $testCart->getLineItems()->filterType(PromotionProcessor::LINE_ITEM_TYPE));
+        $this->cartService->order($testCart, $testContext, new RequestDataBag());
+
+        $liveContext = $this->createCustomerContext($customerId);
+        $liveCart = $this->cartService->getCart($liveContext->getToken(), $liveContext);
+        $liveCart = $this->addProduct($productId, 1, $liveCart, $this->cartService, $liveContext);
+        $liveCart = $this->addPromotionCode($promotionCode, $liveCart, $this->cartService, $liveContext);
+
+        static::assertFalse($liveCart->getErrors()->has('promotion-not-eligible'));
+        static::assertCount(1, $liveCart->getLineItems()->filterType(PromotionProcessor::LINE_ITEM_TYPE));
+    }
+
+    /**
+     * @return iterable<string, array{array{maxRedemptionsPerCustomer?: int, maxRedemptionsGlobal?: int, useIndividualCodes?: bool, individualCodes?: list<array{code: string}>}}>
+     */
+    public static function redemptionLimitProvider(): iterable
+    {
+        yield 'once per customer, counted from the orders of the customer' => [['maxRedemptionsPerCustomer' => 1]];
+        yield 'once in total, counted in the order count of the promotion' => [['maxRedemptionsGlobal' => 1]];
+        yield 'an individual code, used up by the order that redeems it' => [['useIndividualCodes' => true, 'individualCodes' => [['code' => 'TESTCODE']]]];
+    }
+
     private function createOncePerCustomerPromotion(string $code): string
+    {
+        return $this->createLimitedPromotion($code, ['maxRedemptionsPerCustomer' => 1]);
+    }
+
+    /**
+     * @param array{maxRedemptionsPerCustomer?: int, maxRedemptionsGlobal?: int, useIndividualCodes?: bool, individualCodes?: list<array{code: string}>} $limit
+     */
+    private function createLimitedPromotion(string $code, array $limit): string
     {
         $promotionId = Uuid::randomHex();
 
         $this->promotionRepository->create([[
             'id' => $promotionId,
-            'name' => 'Once per customer',
+            'name' => 'Limited redemptions',
             'active' => true,
             'code' => $code,
             'useCodes' => true,
             'useIndividualCodes' => false,
-            'maxRedemptionsPerCustomer' => 1,
             'salesChannels' => [
                 ['salesChannelId' => TestDefaults::SALES_CHANNEL, 'priority' => 1],
             ],
@@ -208,6 +257,7 @@ class PromotionAlreadyRedeemedTest extends TestCase
                     'considerAdvancedRules' => false,
                 ],
             ],
+            ...$limit,
         ]], Context::createDefaultContext());
 
         return $promotionId;

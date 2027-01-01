@@ -45,14 +45,14 @@ use Shopware\Core\Framework\Uuid\Uuid;
  * Only the links of a version-aware mapping entity in a draft version are read from the table, see findDraftLinks().
  */
 #[Package('framework')]
-final class McpRecordExistence
+final readonly class McpRecordExistence
 {
     /**
      * @internal
      */
     public function __construct(
-        private readonly DefinitionInstanceRegistry $registry,
-        private readonly Connection $connection,
+        private DefinitionInstanceRegistry $registry,
+        private Connection $connection,
     ) {
     }
 

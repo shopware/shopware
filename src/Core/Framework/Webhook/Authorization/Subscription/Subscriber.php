@@ -14,11 +14,11 @@ use Shopware\Core\Framework\Log\Package;
  * @internal only for use by the app-system
  */
 #[Package('framework')]
-final class Subscriber
+final readonly class Subscriber
 {
     private function __construct(
-        public readonly ?IdentityType $type,
-        public readonly ?Manifest $manifest,
+        public ?IdentityType $type,
+        public ?Manifest $manifest,
     ) {
     }
 

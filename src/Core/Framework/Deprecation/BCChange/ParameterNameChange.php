@@ -15,17 +15,17 @@ use Shopware\Core\Framework\Log\Package;
  */
 #[Package('framework')]
 #[\Attribute(\Attribute::TARGET_METHOD | \Attribute::IS_REPEATABLE)]
-final class ParameterNameChange implements CallSiteCompatibilityChange
+final readonly class ParameterNameChange implements CallSiteCompatibilityChange
 {
     /**
      * @param string $parameterName the current name of the parameter, without the leading `$`
      * @param string $newName the future name of the parameter, without the leading `$`
      */
     public function __construct(
-        public readonly string $version,
-        public readonly string $parameterName,
-        public readonly string $newName,
-        public readonly ?string $description = null,
+        public string $version,
+        public string $parameterName,
+        public string $newName,
+        public ?string $description = null,
     ) {
     }
 }

@@ -18,11 +18,11 @@ use Shopware\Core\Framework\Log\Package;
  */
 #[Package('framework')]
 #[\Attribute(\Attribute::TARGET_PROPERTY)]
-final class BecomesReadonly implements CallSiteCompatibilityChange, ExtenderCompatibilityChange
+final readonly class BecomesReadonly implements CallSiteCompatibilityChange, ExtenderCompatibilityChange
 {
     public function __construct(
-        public readonly string $version,
-        public readonly ?string $description = null,
+        public string $version,
+        public ?string $description = null,
     ) {
     }
 }

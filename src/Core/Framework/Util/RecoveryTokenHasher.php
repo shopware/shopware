@@ -19,14 +19,14 @@ use Shopware\Core\Framework\Log\Package;
  * @internal
  */
 #[Package('framework')]
-final class RecoveryTokenHasher
+final readonly class RecoveryTokenHasher
 {
     private const ALGORITHM = 'sha256';
 
     public function __construct(
         #[\SensitiveParameter]
-        private readonly string $secret,
-        private readonly string $purpose,
+        private string $secret,
+        private string $purpose,
     ) {
     }
 

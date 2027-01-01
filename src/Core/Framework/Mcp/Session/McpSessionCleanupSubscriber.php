@@ -18,14 +18,14 @@ use Symfony\Component\HttpKernel\KernelEvents;
  * @internal
  */
 #[Package('framework')]
-final class McpSessionCleanupSubscriber implements EventSubscriberInterface
+final readonly class McpSessionCleanupSubscriber implements EventSubscriberInterface
 {
     /**
      * @internal
      */
     public function __construct(
-        private readonly ToolResultCacheStorage $storage,
-        private readonly McpToolsetSessionStorage $toolsetSessionStorage,
+        private ToolResultCacheStorage $storage,
+        private McpToolsetSessionStorage $toolsetSessionStorage,
     ) {
     }
 

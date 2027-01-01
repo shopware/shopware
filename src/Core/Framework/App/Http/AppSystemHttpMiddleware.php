@@ -13,17 +13,17 @@ use Shopware\Core\Framework\Log\Package;
  * @internal
  */
 #[Package('framework')]
-final class AppSystemHttpMiddleware
+final readonly class AppSystemHttpMiddleware
 {
     public function __construct(
-        private readonly TrustedUrlResolver $trustedUrlResolver,
-        private readonly bool $allowUnencryptedTraffic,
-        private readonly bool $webhookMode = false,
+        private TrustedUrlResolver $trustedUrlResolver,
+        private bool $allowUnencryptedTraffic,
+        private bool $webhookMode = false,
         /**
          * @var list<string>
          */
-        private readonly array $allowedPrivateIpAddresses = [],
-        private readonly bool $enableUrlValidation = true,
+        private array $allowedPrivateIpAddresses = [],
+        private bool $enableUrlValidation = true,
     ) {
     }
 

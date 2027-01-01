@@ -7,11 +7,11 @@ use Shopware\Core\Framework\App\Feature\AppFeatureConfig;
 /**
  * @internal
  */
-final class StubFeatureConfig implements AppFeatureConfig
+final readonly class StubFeatureConfig implements AppFeatureConfig
 {
     public function __construct(
-        public readonly string $name,
-        public readonly string $value,
+        public string $name,
+        public string $value,
     ) {
     }
 

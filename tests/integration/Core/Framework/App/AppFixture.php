@@ -18,12 +18,12 @@ use Shopware\Tests\Unit\Core\Framework\App\AppFixture as UnitAppFixture;
  *
  * @internal
  */
-final class AppFixture
+final readonly class AppFixture
 {
     /**
      * @param EntityRepository<AppCollection> $appRepository
      */
-    public function __construct(private readonly EntityRepository $appRepository)
+    public function __construct(private EntityRepository $appRepository)
     {
     }
 

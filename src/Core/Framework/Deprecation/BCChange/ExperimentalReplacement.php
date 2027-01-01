@@ -19,16 +19,16 @@ use Shopware\Core\Framework\Log\Package;
  */
 #[Package('framework')]
 #[\Attribute(\Attribute::TARGET_CLASS)]
-final class ExperimentalReplacement implements CallSiteCompatibilityChange, ExtenderCompatibilityChange
+final readonly class ExperimentalReplacement implements CallSiteCompatibilityChange, ExtenderCompatibilityChange
 {
     /**
      * @param class-string|null $replacement
      */
     public function __construct(
-        public readonly string $version,
-        public readonly string $feature,
-        public readonly ?string $replacement = null,
-        public readonly ?string $description = null,
+        public string $version,
+        public string $feature,
+        public ?string $replacement = null,
+        public ?string $description = null,
     ) {
     }
 }

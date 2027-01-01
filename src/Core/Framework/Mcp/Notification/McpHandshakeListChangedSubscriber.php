@@ -27,7 +27,7 @@ use Symfony\Component\HttpFoundation\RequestStack;
  * @internal
  */
 #[Package('framework')]
-final class McpHandshakeListChangedSubscriber implements EventSubscriberInterface
+final readonly class McpHandshakeListChangedSubscriber implements EventSubscriberInterface
 {
     /**
      * The routes of {@see \Shopware\Core\Framework\Mcp\Controller\McpServerController} and
@@ -35,7 +35,7 @@ final class McpHandshakeListChangedSubscriber implements EventSubscriberInterfac
      */
     private const SHOPWARE_MCP_ROUTES = ['api.mcp.endpoint', 'store-api.mcp.endpoint'];
 
-    public function __construct(private readonly RequestStack $requestStack)
+    public function __construct(private RequestStack $requestStack)
     {
     }
 

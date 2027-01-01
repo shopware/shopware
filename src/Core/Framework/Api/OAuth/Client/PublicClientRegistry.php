@@ -20,7 +20,7 @@ use Shopware\Core\Framework\Log\Package;
  * @internal
  */
 #[Package('framework')]
-final class PublicClientRegistry
+final readonly class PublicClientRegistry
 {
     public const GRANT_TYPES = ['authorization_code', 'refresh_token'];
 
@@ -32,8 +32,8 @@ final class PublicClientRegistry
      * @param array<string, array{name: string, redirect_uris: list<string>}> $clients
      */
     public function __construct(
-        private readonly array $clients,
-        private readonly string $environment,
+        private array $clients,
+        private string $environment,
     ) {
     }
 

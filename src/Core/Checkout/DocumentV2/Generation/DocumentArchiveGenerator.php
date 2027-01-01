@@ -21,16 +21,16 @@ use Symfony\Component\Filesystem\Filesystem;
  * @internal
  */
 #[Package('after-sales')]
-final class DocumentArchiveGenerator
+final readonly class DocumentArchiveGenerator
 {
     public const MAX_DOCUMENTS = 100;
 
     public function __construct(
-        private readonly MediaService $mediaService,
-        private readonly Filesystem $filesystem,
-        private readonly DocumentRendererRegistry $documentRendererRegistry,
-        private readonly DocumentFileNameBuilder $fileNameBuilder,
-        private readonly DocumentMediaGuard $documentMediaGuard,
+        private MediaService $mediaService,
+        private Filesystem $filesystem,
+        private DocumentRendererRegistry $documentRendererRegistry,
+        private DocumentFileNameBuilder $fileNameBuilder,
+        private DocumentMediaGuard $documentMediaGuard,
     ) {
     }
 

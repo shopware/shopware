@@ -13,7 +13,7 @@ use Symfony\Component\Validator\Constraints\NotBlank;
  * @internal
  */
 #[Package('checkout')]
-final class CompanyAccountNameFields
+final readonly class CompanyAccountNameFields
 {
     public const CONFIG_REQUIRED = 'core.loginRegistration.nameFieldsRequiredForCompanyAccounts';
 
@@ -22,7 +22,7 @@ final class CompanyAccountNameFields
     /**
      * @internal
      */
-    public function __construct(private readonly SystemConfigService $systemConfigService)
+    public function __construct(private SystemConfigService $systemConfigService)
     {
     }
 

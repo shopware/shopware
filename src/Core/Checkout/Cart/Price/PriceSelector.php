@@ -17,11 +17,11 @@ use Shopware\Core\System\SalesChannel\SalesChannelContext;
  * @internal
  */
 #[Package('checkout')]
-final class PriceSelector
+final readonly class PriceSelector
 {
     public function __construct(
-        private readonly TaxCalculator $taxCalculator,
-        private readonly ExtensionDispatcher $extensions,
+        private TaxCalculator $taxCalculator,
+        private ExtensionDispatcher $extensions,
     ) {
     }
 

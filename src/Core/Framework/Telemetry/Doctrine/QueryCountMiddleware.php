@@ -17,9 +17,9 @@ use Shopware\Core\Framework\Log\Package;
  * @experimental feature:TELEMETRY_METRICS stableVersion:v6.8.0
  */
 #[Package('framework')]
-final class QueryCountMiddleware implements Middleware
+final readonly class QueryCountMiddleware implements Middleware
 {
-    private readonly QueryCounter $counter;
+    private QueryCounter $counter;
 
     public function __construct(?QueryCounter $counter = null)
     {

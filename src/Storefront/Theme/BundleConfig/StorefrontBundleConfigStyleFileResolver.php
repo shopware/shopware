@@ -11,9 +11,9 @@ use Symfony\Component\Filesystem\Path;
  * @internal
  */
 #[Package('discovery')]
-final class StorefrontBundleConfigStyleFileResolver implements BundleConfigStyleFileResolver
+final readonly class StorefrontBundleConfigStyleFileResolver implements BundleConfigStyleFileResolver
 {
-    public function __construct(private readonly StorefrontPluginRegistry $registry)
+    public function __construct(private StorefrontPluginRegistry $registry)
     {
     }
 

@@ -47,7 +47,7 @@ use Symfony\Component\Validator\ConstraintViolationInterface;
  * own details such as `suggestion` or `reason`; a single failure is the error itself.
  */
 #[Package('framework')]
-final class McpToolErrorMapper
+final readonly class McpToolErrorMapper
 {
     /**
      * The most failures of a batch that are reported; the rest is counted in `details.totalViolations`.
@@ -78,8 +78,8 @@ final class McpToolErrorMapper
      * @internal
      */
     public function __construct(
-        private readonly LoggerInterface $logger,
-        private readonly DefinitionInstanceRegistry $registry,
+        private LoggerInterface $logger,
+        private DefinitionInstanceRegistry $registry,
     ) {
     }
 

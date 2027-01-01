@@ -28,10 +28,10 @@ use Shopware\Core\Framework\Log\Package;
  */
 #[Package('framework')]
 #[\Attribute(\Attribute::TARGET_CLASS | \Attribute::IS_REPEATABLE)]
-final class McpToolDependsOn
+final readonly class McpToolDependsOn
 {
     public function __construct(
-        public readonly string $toolName,
+        public string $toolName,
     ) {
     }
 }

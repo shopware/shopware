@@ -15,12 +15,12 @@ use Symfony\Component\HttpKernel\HttpCache\StoreInterface;
  * @internal
  */
 #[Package('framework')]
-final class WeakReferenceStore implements StoreInterface
+final readonly class WeakReferenceStore implements StoreInterface
 {
     /**
      * @var \WeakReference<StoreInterface>
      */
-    private readonly \WeakReference $store;
+    private \WeakReference $store;
 
     public function __construct(StoreInterface $store)
     {

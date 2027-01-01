@@ -12,7 +12,7 @@ use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 
 #[Package('framework')]
-final class ScheduledTaskExecutor
+final readonly class ScheduledTaskExecutor
 {
     /**
      * @internal
@@ -20,9 +20,9 @@ final class ScheduledTaskExecutor
      * @param EntityRepository<ScheduledTaskCollection> $scheduledTaskRepository
      */
     public function __construct(
-        private readonly EntityRepository $scheduledTaskRepository,
-        private readonly LoggerInterface $exceptionLogger,
-        private readonly ClockInterface $clock,
+        private EntityRepository $scheduledTaskRepository,
+        private LoggerInterface $exceptionLogger,
+        private ClockInterface $clock,
     ) {
     }
 

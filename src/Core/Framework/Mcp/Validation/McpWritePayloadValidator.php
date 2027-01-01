@@ -48,7 +48,7 @@ use Shopware\Core\Framework\Mcp\Write\McpRecordKey;
  * validated. Every failure of the payload is reported, so the agent can fix them in one go.
  */
 #[Package('framework')]
-final class McpWritePayloadValidator
+final readonly class McpWritePayloadValidator
 {
     public const REASON_WRITE_PROTECTED = 'write_protected';
 
@@ -62,8 +62,8 @@ final class McpWritePayloadValidator
      * @internal
      */
     public function __construct(
-        private readonly McpToolErrorMapper $errorMapper,
-        private readonly McpRecordExistence $recordExistence,
+        private McpToolErrorMapper $errorMapper,
+        private McpRecordExistence $recordExistence,
     ) {
     }
 

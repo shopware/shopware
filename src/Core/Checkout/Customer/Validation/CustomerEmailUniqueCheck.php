@@ -8,13 +8,13 @@ use Shopware\Core\Framework\Log\Package;
  * @codeCoverageIgnore Simple struct with public readonly properties.
  */
 #[Package('checkout')]
-final class CustomerEmailUniqueCheck
+final readonly class CustomerEmailUniqueCheck
 {
     public function __construct(
-        public readonly string $email,
-        public readonly ?string $customerId = null,
-        public readonly ?string $boundSalesChannelId = null,
-        public readonly bool $guest = false,
+        public string $email,
+        public ?string $customerId = null,
+        public ?string $boundSalesChannelId = null,
+        public bool $guest = false,
     ) {
     }
 }

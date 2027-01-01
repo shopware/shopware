@@ -14,11 +14,11 @@ use Shopware\Core\Framework\Log\Package;
  */
 #[Package('framework')]
 #[\Attribute(\Attribute::TARGET_CLASS)]
-final class BecomesFinal implements ExtenderCompatibilityChange
+final readonly class BecomesFinal implements ExtenderCompatibilityChange
 {
     public function __construct(
-        public readonly string $version,
-        public readonly ?string $description = null,
+        public string $version,
+        public ?string $description = null,
     ) {
     }
 }

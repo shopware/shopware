@@ -28,11 +28,11 @@ use Symfony\Component\EventDispatcher\EventSubscriberInterface;
  * @internal
  */
 #[Package('framework')]
-final class SystemActivitySubscriber implements EventSubscriberInterface
+final readonly class SystemActivitySubscriber implements EventSubscriberInterface
 {
     public function __construct(
-        private readonly LoggerInterface $logger,
-        private readonly Connection $connection
+        private LoggerInterface $logger,
+        private Connection $connection
     ) {
     }
 

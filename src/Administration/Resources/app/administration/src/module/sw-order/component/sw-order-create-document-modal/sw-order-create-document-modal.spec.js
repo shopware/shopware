@@ -41,12 +41,7 @@ async function createWrapper(props = {}) {
         numberRangeReserveMock = jest.fn().mockResolvedValue({ number: '1000' }),
         supportedDocumentTypes = {
             invoice: {
-                formats: [
-                    'pdf',
-                    'html',
-                    'zugferd_embedded_pdf',
-                    'zugferd_xml',
-                ],
+                formats: ['pdf', 'html', 'zugferd_embedded_pdf', 'zugferd_xml'],
             },
             storno: {
                 formats: ['pdf', 'html'],

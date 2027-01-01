@@ -91,9 +91,7 @@ describe('src/app/adapter/composition-extension-system/options-api-setup-shim - 
     });
 
     it('keeps a plain value override when the base writes the key', async () => {
-        _overridesMap['sw-shim-base-write-plain'] = [
-            () => ({ isLoading: 'always' }),
-        ] as never;
+        _overridesMap['sw-shim-base-write-plain'] = [() => ({ isLoading: 'always' })] as never;
 
         const config = createConfig();
         attachSetupOverrideShim('sw-shim-base-write-plain', config);
@@ -112,9 +110,7 @@ describe('src/app/adapter/composition-extension-system/options-api-setup-shim - 
     it('sends base writes to a writable ref the override owns', async () => {
         const ownState = ref(false);
 
-        _overridesMap['sw-shim-base-write-own-ref'] = [
-            () => ({ isLoading: ownState }),
-        ] as never;
+        _overridesMap['sw-shim-base-write-own-ref'] = [() => ({ isLoading: ownState })] as never;
 
         const config = createConfig();
         attachSetupOverrideShim('sw-shim-base-write-own-ref', config);

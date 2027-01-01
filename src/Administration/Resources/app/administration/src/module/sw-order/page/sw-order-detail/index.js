@@ -16,12 +16,7 @@ const ApiService = Shopware.Classes.ApiService;
 export default {
     template,
 
-    inject: [
-        'repositoryFactory',
-        'acl',
-        'orderService',
-        'feature',
-    ],
+    inject: ['repositoryFactory', 'acl', 'orderService', 'feature'],
 
     provide() {
         return {

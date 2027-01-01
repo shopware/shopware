@@ -4,6 +4,7 @@ namespace Shopware\Tests\Integration\Core\Framework\Store\Api;
 
 use GuzzleHttp\Exception\ClientException;
 use GuzzleHttp\Psr7\Response;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Api\Context\AdminApiSource;
@@ -17,12 +18,14 @@ use Shopware\Core\Framework\Store\Services\AbstractExtensionDataProvider;
 use Shopware\Core\Framework\Store\Services\StoreClient;
 use Shopware\Core\Framework\Store\StoreException;
 use Shopware\Core\Framework\Store\Struct\PluginDownloadDataStruct;
+use Shopware\Core\Framework\Test\TestCaseBase\AdminApiTestBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\User\UserCollection;
 use Shopware\Core\System\User\UserEntity;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 
 /**
  * @internal
@@ -30,6 +33,7 @@ use Symfony\Component\HttpFoundation\Request;
 #[Package('checkout')]
 class StoreControllerTest extends TestCase
 {
+    use AdminApiTestBehaviour;
     use IntegrationTestBehaviour;
     use KernelTestBehaviour;
 
@@ -44,6 +48,39 @@ class StoreControllerTest extends TestCase
     {
         $this->defaultContext = Context::createDefaultContext();
         $this->userRepository = static::getContainer()->get('user.repository');
+    }
+
+    #[DataProvider('protectedRouteProvider')]
+    public function testRouteIsDeniedWithoutPluginMaintainPrivilege(string $method, string $url): void
+    {
+        $browser = $this->getBrowser();
+        $this->authorizeBrowser($browser, [], []);
+
+        $browser->jsonRequest($method, $url);
+
+        static::assertSame(SymfonyResponse::HTTP_FORBIDDEN, $browser->getResponse()->getStatusCode());
+        static::assertStringContainsString('system.plugin_maintain', (string) $browser->getResponse()->getContent());
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function protectedRouteProvider(): iterable
+    {
+        yield 'login' => ['POST', '/api/_action/store/login'];
+        yield 'updates' => ['GET', '/api/_action/store/updates'];
+        yield 'license violations' => ['POST', '/api/_action/store/license-violations'];
+        yield 'plugin search' => ['POST', '/api/_action/store/plugin/search'];
+    }
+
+    public function testPluginSearchIsAllowedWithPluginMaintainPrivilege(): void
+    {
+        $browser = $this->getBrowser();
+        $this->authorizeBrowser($browser, [], ['system.plugin_maintain']);
+
+        $browser->jsonRequest('POST', '/api/_action/store/plugin/search');
+
+        static::assertSame(SymfonyResponse::HTTP_OK, $browser->getResponse()->getStatusCode());
     }
 
     public function testCheckLoginWithoutStoreToken(): void

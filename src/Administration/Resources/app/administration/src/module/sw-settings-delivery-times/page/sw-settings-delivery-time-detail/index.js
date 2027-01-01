@@ -43,12 +43,7 @@ export default {
     },
 
     computed: {
-        ...mapPropertyErrors('deliveryTime', [
-            'name',
-            'min',
-            'max',
-            'unit',
-        ]),
+        ...mapPropertyErrors('deliveryTime', ['name', 'min', 'max', 'unit']),
 
         deliveryTimeRepository() {
             return this.repositoryFactory.create('delivery_time');

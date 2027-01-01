@@ -107,9 +107,7 @@ class MediaService
             $aiOrigin = MediaAiOrigin::tryFrom($request->query->getString('aiOrigin')) ?? throw MediaException::invalidRequestParameter('aiOrigin');
         }
 
-        if ($tempFile === null) {
-            $tempFile = tempnam(sys_get_temp_dir(), '');
-        }
+        $tempFile ??= tempnam(sys_get_temp_dir(), '');
 
         $contentType = $request->headers->get('content_type', '');
 

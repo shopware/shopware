@@ -27,6 +27,14 @@ final class CheckoutTestMode
     final public const SESSION_KEY = 'sw-test-session';
 
     /**
+     * Tells storefront JavaScript on cached pages that a test session is active.
+     * Only a display hint: the session attribute decides whether an order becomes a test order.
+     *
+     * @internal
+     */
+    final public const MARKER_COOKIE = 'sw-test-session';
+
+    /**
      * Payload key and token claim that tell apps the context has {@see self::STATE}.
      *
      * @internal

@@ -1,0 +1,70 @@
+<?php declare(strict_types=1);
+
+namespace Shopware\Storefront\Controller;
+
+use Shopware\Core\Checkout\TestOrder\CheckoutTestMode;
+use Shopware\Core\Checkout\TestOrder\TestOrderException;
+use Shopware\Core\Checkout\TestOrder\TestSessionTokenGenerator;
+use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\PlatformRequest;
+use Shopware\Core\System\SalesChannel\SalesChannelContext;
+use Shopware\Storefront\Framework\Routing\StorefrontRouteScope;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\Routing\Attribute\Route;
+
+/**
+ * @internal
+ * Do not use direct or indirect repository calls in a controller. Always use a store-api route to get or put data
+ */
+#[Package('checkout')]
+#[Route(defaults: [PlatformRequest::ATTRIBUTE_ROUTE_SCOPE => [StorefrontRouteScope::ID]])]
+class TestSessionController extends StorefrontController
+{
+    /**
+     * @internal
+     */
+    public function __construct(private readonly TestSessionTokenGenerator $tokenGenerator)
+    {
+    }
+
+    /**
+     * When the Administration runs on another site, the browser sends no session cookie with the post,
+     * so the test session starts in a new storefront session.
+     */
+    #[Route(
+        path: '/test-session/start',
+        name: 'frontend.test-session.start',
+        defaults: [PlatformRequest::ATTRIBUTE_NO_STORE => true],
+        methods: [Request::METHOD_POST],
+    )]
+    public function start(Request $request, SalesChannelContext $context): Response
+    {
+        try {
+            $this->tokenGenerator->verify($request->request->getString('token'), $context->getSalesChannelId());
+        } catch (TestOrderException) {
+            $this->addFlash(self::DANGER, $this->trans('checkout.testSession.startError'));
+
+            return $this->redirectToRoute('frontend.home.page');
+        }
+
+        $request->getSession()->set(CheckoutTestMode::SESSION_KEY, true);
+
+        return $this->redirectToRoute('frontend.home.page');
+    }
+
+    #[Route(
+        path: '/test-session/end',
+        name: 'frontend.test-session.end',
+        defaults: [PlatformRequest::ATTRIBUTE_NO_STORE => true],
+        methods: [Request::METHOD_POST],
+    )]
+    public function end(Request $request): Response
+    {
+        $request->getSession()->remove(CheckoutTestMode::SESSION_KEY);
+
+        $this->addFlash(self::SUCCESS, $this->trans('checkout.testSession.endSuccess'));
+
+        return $this->redirectToRoute('frontend.home.page');
+    }
+}

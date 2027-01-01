@@ -1,4 +1,8 @@
 import MemoryStorage from 'src/helper/storage/memory-storage.helper';
+import CookieStorageHelper from 'src/helper/storage/cookie-storage.helper';
+
+/** Same cookie as `CheckoutTestMode::MARKER_COOKIE` in the core. */
+const TEST_SESSION_MARKER_COOKIE = 'sw-test-session';
 
 /**
  * @sw-package framework
@@ -45,12 +49,18 @@ export default class AppClientService {
      * Resets the token for the current app. This will force the next request to fetch a new token.
      */
     reset(): void {
-        this.storage.removeItem(this.getStorageKey());
+        this.storage.removeItem(this.getStorageKey(true));
+        this.storage.removeItem(this.getStorageKey(false));
     }
 
+    /**
+     * A test session's token carries the `testMode` claim, so it is cached under its own key.
+     */
     // @ts-ignore
-    private getStorageKey() {
-        return `app-system.${this.name}`;
+    private getStorageKey(isTestSession = !!CookieStorageHelper.getItem(TEST_SESSION_MARKER_COOKIE)): string {
+        const key = `app-system.${this.name}`;
+
+        return isTestSession ? `${key}.test-session` : key;
     }
 
     private async getHeaders() {
@@ -58,7 +68,8 @@ export default class AppClientService {
         if (!this.storage.getItem(key)) {
             const data = await this.fetchHeaders();
 
-            this.storage.setItem(key, JSON.stringify(data));
+            // the response also syncs the marker cookie, so the key may have changed
+            this.storage.setItem(this.getStorageKey(), JSON.stringify(data));
 
             return data.headers;
         }

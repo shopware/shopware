@@ -124,14 +124,7 @@ describe('build/vite-plugins/virtual-shopware-modules', () => {
                 const unrelatedModule = { id: '/src/main.ts' };
                 const invalidateModule = jest.fn();
                 const idToModuleMap = new Map(
-                    [
-                        virtualModule,
-                        otherVirtualModule,
-                        unrelatedModule,
-                    ].map((module) => [
-                        module.id,
-                        module,
-                    ]),
+                    [virtualModule, otherVirtualModule, unrelatedModule].map((module) => [module.id, module]),
                 );
 
                 expect(plugin.resolveId('shopware:utils')).toBe('\0shopware:utils');
@@ -229,14 +222,14 @@ describe('build/vite-plugins/virtual-shopware-modules', () => {
             expect(source).not.toContain('requires Shopware');
         });
 
-        it.each([
-            'shopware:composables',
-            'shopware:composables/useListing',
-        ])('checks for the branch before an extension reads %s, which older Administrations lack', (specifier) => {
-            const source = generateModuleSource(specifier, registry, 'extension') as string;
+        it.each(['shopware:composables', 'shopware:composables/useListing'])(
+            'checks for the branch before an extension reads %s, which older Administrations lack',
+            (specifier) => {
+                const source = generateModuleSource(specifier, registry, 'extension') as string;
 
-            expect(source).toMatch(/if \(!shopware\.Composables\) \{[\s\S]*requires Shopware 6\.7\.16\.0[\s\S]*export/);
-        });
+                expect(source).toMatch(/if \(!shopware\.Composables\) \{[\s\S]*requires Shopware 6\.7\.16\.0[\s\S]*export/);
+            },
+        );
 
         it('leaves the branch check out of the host, which imports its own instance', () => {
             const source = generateModuleSource('shopware:composables', registry, 'host') as string;

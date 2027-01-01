@@ -36,15 +36,7 @@ export default Mixin.register(
                 const message = this.$te(notification.message) ? this.$t(notification.message) : notification.message;
 
                 return this.$sanitize(message, {
-                    ALLOWED_TAGS: [
-                        'a',
-                        'b',
-                        'i',
-                        'u',
-                        'strong',
-                        'em',
-                        'br',
-                    ],
+                    ALLOWED_TAGS: ['a', 'b', 'i', 'u', 'strong', 'em', 'br'],
                     ALLOWED_ATTR: ['href', 'target'],
                 });
             },

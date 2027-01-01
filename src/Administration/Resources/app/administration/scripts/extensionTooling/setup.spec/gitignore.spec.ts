@@ -68,13 +68,7 @@ describe('scripts/extensionTooling/setup managed .gitignore block', () => {
     });
 
     it('rewrites only between the markers when the block content drifted', () => {
-        writeFile(gitignorePath(), [
-            '/user-line',
-            MANAGED_BLOCK_BEGIN,
-            '/stale-entry',
-            MANAGED_BLOCK_END,
-            '/tail-line',
-        ]);
+        writeFile(gitignorePath(), ['/user-line', MANAGED_BLOCK_BEGIN, '/stale-entry', MANAGED_BLOCK_END, '/tail-line']);
         setupExtensionTooling({ projectRoot, administrationRoot });
 
         const content = fs.readFileSync(gitignorePath(), 'utf8');

@@ -98,9 +98,7 @@ class SitemapExporterTest extends TestCase
         $cache = static::createStub(CacheItemPoolInterface::class);
         $cacheItem = null;
         $cache->method('getItem')->willReturnCallback(function (string $k) use (&$cacheItem): CacheItemInterface {
-            if ($cacheItem === null) {
-                $cacheItem = $this->createCacheItem($k, null, false);
-            }
+            $cacheItem ??= $this->createCacheItem($k, null, false);
 
             return $cacheItem;
         });

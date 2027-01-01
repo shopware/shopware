@@ -187,8 +187,9 @@ class ProductExportGenerator implements ProductExportGeneratorInterface
         );
 
         $result = $iterator->fetch();
+        $noProducts = $result === null && $offset === 0;
 
-        if ($result === null && $offset === 0) {
+        if ($noProducts) {
             $exception = ProductExportException::productExportNotFound($productExport->getId());
 
             $loggingEvent = new ProductExportLoggingEvent(
@@ -200,10 +201,12 @@ class ProductExportGenerator implements ProductExportGeneratorInterface
 
             $this->eventDispatcher->dispatch($loggingEvent);
 
-            $this->translator->resetInjection();
-            $this->connection->delete('sales_channel_api_context', ['token' => $contextToken]);
+            if (!$exportBehavior->allowEmpty()) {
+                $this->translator->resetInjection();
+                $this->connection->delete('sales_channel_api_context', ['token' => $contextToken]);
 
-            throw $exception;
+                throw $exception;
+            }
         }
 
         $content = '';
@@ -283,11 +286,11 @@ class ProductExportGenerator implements ProductExportGeneratorInterface
 
         $this->connection->delete('sales_channel_api_context', ['token' => $contextToken]);
 
-        if ($content === '' && !$exportBehavior->batchMode()) {
+        if ($content === '' && !$exportBehavior->batchMode() && !$exportBehavior->allowEmpty()) {
             return null;
         }
 
-        $errors = $exportBehavior->batchMode() && !$exportBehavior->generateHeader() && !$exportBehavior->generateFooter()
+        $errors = $noProducts || ($exportBehavior->batchMode() && !$exportBehavior->generateHeader() && !$exportBehavior->generateFooter())
             ? []
             : $this->productExportValidator->validate($productExport, $encodingEvent->getEncodedContent());
 

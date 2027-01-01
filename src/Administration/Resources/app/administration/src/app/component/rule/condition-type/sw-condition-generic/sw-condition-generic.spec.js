@@ -398,10 +398,7 @@ describe('components/rule/condition-type/sw-condition-generic', () => {
             type: 'customerCustomerNumber',
             value: {
                 operator: '=',
-                numbers: [
-                    '10001',
-                    '10002',
-                ],
+                numbers: ['10001', '10002'],
             },
         });
         await flushPromises();

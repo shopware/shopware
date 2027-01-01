@@ -48,7 +48,6 @@ use Shopware\Tests\Integration\Storefront\Theme\fixtures\MockThemeVariablesSubsc
 use Shopware\Tests\Integration\Storefront\Theme\fixtures\SimplePlugin\SimplePlugin;
 use Symfony\Component\Asset\UrlPackage;
 use Symfony\Component\Asset\VersionStrategy\EmptyVersionStrategy;
-use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 
 /**
  * @internal
@@ -65,8 +64,6 @@ class ThemeCompilerTest extends TestCase
 
     private string $mockSalesChannelId;
 
-    private EventDispatcherInterface $eventDispatcher;
-
     private Filesystem $themeFilesystem;
 
     private MD5ThemePathBuilder $themePathBuilder;
@@ -74,7 +71,7 @@ class ThemeCompilerTest extends TestCase
     protected function setUp(): void
     {
         $themeFileResolver = static::getContainer()->get(ThemeFileResolver::class);
-        $this->eventDispatcher = static::getContainer()->get('event_dispatcher');
+        $eventDispatcher = static::getContainer()->get('event_dispatcher');
 
         // Avoid real filesystem operations
         $this->themeFilesystem = new Filesystem(new InMemoryFilesystemAdapter());
@@ -89,7 +86,7 @@ class ThemeCompilerTest extends TestCase
             new CopyBatchInputFactory(),
             $themeFileResolver,
             true,
-            $this->eventDispatcher,
+            $eventDispatcher,
             static::getContainer()->get(ThemeFilesystemResolver::class),
             ['theme' => new UrlPackage(['http://localhost'], new EmptyVersionStrategy())],
             static::getContainer()->get(CacheInvalidator::class),

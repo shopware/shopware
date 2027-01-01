@@ -138,8 +138,6 @@ class ElasticsearchProductTest extends TestCase
      */
     private EntityRepository $productRepository;
 
-    private string $navigationId;
-
     private string $currencyId = '0fa91ce3e96a4bc2be4bd9ce752c3425';
 
     private string $anotherCurrencyId = '2c962ddb7b3346f29c748a9d3b884302';
@@ -165,7 +163,7 @@ class ElasticsearchProductTest extends TestCase
         static::getContainer()->get(SalesChannelLanguageLoader::class)->reset();
         $this->connection = static::getContainer()->get(Connection::class);
 
-        $this->navigationId = $this->connection->fetchOne(
+        $navigationId = $this->connection->fetchOne(
             'SELECT LOWER(HEX(navigation_category_id)) FROM sales_channel WHERE id = :id',
             ['id' => Uuid::fromHexToBytes(TestDefaults::SALES_CHANNEL)]
         );
@@ -176,7 +174,7 @@ class ElasticsearchProductTest extends TestCase
         $this->productRepository = static::getContainer()->get('product.repository');
 
         $this->ids = new IdsCollection();
-        $this->ids->set('navi', $this->navigationId);
+        $this->ids->set('navi', $navigationId);
 
         $this->context = Context::createDefaultContext();
 

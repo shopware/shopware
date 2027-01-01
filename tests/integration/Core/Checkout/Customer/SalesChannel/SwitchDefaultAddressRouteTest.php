@@ -24,16 +24,14 @@ class SwitchDefaultAddressRouteTest extends TestCase
 
     private KernelBrowser $browser;
 
-    private IdsCollection $ids;
-
     private string $newAddressId;
 
     protected function setUp(): void
     {
-        $this->ids = new IdsCollection();
+        $ids = new IdsCollection();
 
         $this->browser = $this->createCustomSalesChannelBrowser([
-            'id' => $this->ids->create('sales-channel'),
+            'id' => $ids->create('sales-channel'),
         ]);
         $this->assignSalesChannelContext($this->browser);
 

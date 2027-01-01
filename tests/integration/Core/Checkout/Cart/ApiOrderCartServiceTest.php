@@ -26,8 +26,6 @@ class ApiOrderCartServiceTest extends TestCase
 {
     use IntegrationTestBehaviour;
 
-    private Connection $connection;
-
     private SalesChannelContextPersister $contextPersister;
 
     private SalesChannelContext $salesChannelContext;
@@ -36,9 +34,9 @@ class ApiOrderCartServiceTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->connection = static::getContainer()->get(Connection::class);
+        $connection = static::getContainer()->get(Connection::class);
         $eventDispatcher = new EventDispatcher();
-        $this->contextPersister = new SalesChannelContextPersister($this->connection, $eventDispatcher, static::getContainer()->get(CartPersister::class), new NativeClock());
+        $this->contextPersister = new SalesChannelContextPersister($connection, $eventDispatcher, static::getContainer()->get(CartPersister::class), new NativeClock());
         $this->salesChannelContext = static::getContainer()->get(SalesChannelContextFactory::class)
             ->create(Uuid::randomHex(), TestDefaults::SALES_CHANNEL);
         $this->adminOrderCartService = static::getContainer()->get(ApiOrderCartService::class);

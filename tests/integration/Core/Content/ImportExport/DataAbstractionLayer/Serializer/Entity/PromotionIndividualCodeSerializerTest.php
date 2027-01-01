@@ -5,7 +5,6 @@ namespace Shopware\Tests\Integration\Core\Content\ImportExport\DataAbstractionLa
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Promotion\Aggregate\PromotionIndividualCode\PromotionIndividualCodeCollection;
 use Shopware\Core\Checkout\Promotion\Aggregate\PromotionIndividualCode\PromotionIndividualCodeDefinition;
-use Shopware\Core\Checkout\Promotion\PromotionCollection;
 use Shopware\Core\Checkout\Promotion\PromotionDefinition;
 use Shopware\Core\Content\ImportExport\DataAbstractionLayer\Serializer\Entity\PromotionIndividualCodeSerializer;
 use Shopware\Core\Content\ImportExport\DataAbstractionLayer\Serializer\SerializerRegistry;
@@ -25,11 +24,6 @@ class PromotionIndividualCodeSerializerTest extends TestCase
     use IntegrationTestBehaviour;
 
     /**
-     * @var EntityRepository<PromotionCollection>
-     */
-    private EntityRepository $promoRepository;
-
-    /**
      * @var EntityRepository<PromotionIndividualCodeCollection>
      */
     private EntityRepository $promoCodeRepository;
@@ -46,17 +40,17 @@ class PromotionIndividualCodeSerializerTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->promoRepository = static::getContainer()->get('promotion.repository');
+        $promoRepository = static::getContainer()->get('promotion.repository');
         $this->promoCodeRepository = static::getContainer()->get('promotion_individual_code.repository');
         $serializerRegistry = static::getContainer()->get(SerializerRegistry::class);
 
         $this->serializer = new PromotionIndividualCodeSerializer(
             $this->promoCodeRepository,
-            $this->promoRepository
+            $promoRepository
         );
         $this->serializer->setRegistry($serializerRegistry);
 
-        $this->promoId = $this->promoRepository->create([
+        $this->promoId = $promoRepository->create([
             [
                 'name' => $this->promoName,
             ],

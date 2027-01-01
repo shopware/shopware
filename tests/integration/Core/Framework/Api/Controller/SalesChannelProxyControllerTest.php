@@ -72,8 +72,6 @@ class SalesChannelProxyControllerTest extends TestCase
      */
     private EntityRepository $customerRepository;
 
-    private Connection $connection;
-
     private SalesChannelContextPersister $contextPersister;
 
     private IdsCollection $ids;
@@ -84,9 +82,9 @@ class SalesChannelProxyControllerTest extends TestCase
         $this->promotionRepository = static::getContainer()->get('promotion.repository');
         $this->context = Context::createDefaultContext();
         $this->customerRepository = static::getContainer()->get('customer.repository');
-        $this->connection = static::getContainer()->get(Connection::class);
+        $connection = static::getContainer()->get(Connection::class);
         $eventDispatcher = new EventDispatcher();
-        $this->contextPersister = new SalesChannelContextPersister($this->connection, $eventDispatcher, static::getContainer()->get(CartPersister::class), new NativeClock());
+        $this->contextPersister = new SalesChannelContextPersister($connection, $eventDispatcher, static::getContainer()->get(CartPersister::class), new NativeClock());
         $this->ids = new IdsCollection();
     }
 

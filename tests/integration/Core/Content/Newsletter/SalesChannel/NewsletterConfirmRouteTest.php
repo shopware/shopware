@@ -24,14 +24,12 @@ class NewsletterConfirmRouteTest extends TestCase
 
     private KernelBrowser $browser;
 
-    private IdsCollection $ids;
-
     protected function setUp(): void
     {
-        $this->ids = new IdsCollection();
+        $ids = new IdsCollection();
 
         $this->browser = $this->createCustomSalesChannelBrowser([
-            'id' => $this->ids->create('sales-channel'),
+            'id' => $ids->create('sales-channel'),
         ]);
     }
 

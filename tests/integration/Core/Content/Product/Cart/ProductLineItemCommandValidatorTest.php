@@ -26,7 +26,6 @@ use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\TaxAddToSalesChannelTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\Framework\Validation\DataBag\RequestDataBag;
-use Shopware\Core\System\SalesChannel\Context\AbstractSalesChannelContextFactory;
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextFactory;
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextService;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
@@ -50,8 +49,6 @@ class ProductLineItemCommandValidatorTest extends TestCase
 
     private CartService $cartService;
 
-    private AbstractSalesChannelContextFactory $contextFactory;
-
     private SalesChannelContext $context;
 
     /**
@@ -64,11 +61,11 @@ class ProductLineItemCommandValidatorTest extends TestCase
         parent::setUp();
         $this->repository = static::getContainer()->get('product.repository');
         $this->cartService = static::getContainer()->get(CartService::class);
-        $this->contextFactory = static::getContainer()->get(SalesChannelContextFactory::class);
+        $contextFactory = static::getContainer()->get(SalesChannelContextFactory::class);
         $this->lineItemRepository = static::getContainer()->get('order_line_item.repository');
         $this->addCountriesToSalesChannel();
 
-        $this->context = $this->contextFactory->create(
+        $this->context = $contextFactory->create(
             Uuid::randomHex(),
             TestDefaults::SALES_CHANNEL,
             [

@@ -33,7 +33,6 @@ use Shopware\Core\Test\Integration\Builder\Promotion\PromotionFixtureBuilder;
 use Shopware\Core\Test\Integration\EventDispatcher\EventHookDispatcher;
 use Shopware\Core\Test\Integration\Traits\Promotion\PromotionIntegrationTestBehaviour;
 use Shopware\Core\Test\TestDefaults;
-use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Contracts\EventDispatcher\Event;
 
@@ -61,8 +60,6 @@ class CartRestorerTest extends TestCase
 
     private \Closure $callbackFn;
 
-    private EventDispatcherInterface $eventDispatcher;
-
     private SalesChannelContextPersister $contextPersister;
 
     private string $customerId;
@@ -73,7 +70,7 @@ class CartRestorerTest extends TestCase
         $this->cartService = static::getContainer()->get(CartService::class);
         $this->cartPersister = static::getContainer()->get(CartPersister::class);
 
-        $this->eventDispatcher = static::getContainer()->get('event_dispatcher');
+        $eventDispatcher = static::getContainer()->get('event_dispatcher');
 
         $this->events = [];
 
@@ -94,7 +91,7 @@ class CartRestorerTest extends TestCase
             $this->cartService,
             $cartCalculator,
             $this->cartPersister,
-            $this->eventDispatcher,
+            $eventDispatcher,
             $requestStack
         );
     }

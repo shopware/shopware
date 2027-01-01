@@ -31,8 +31,6 @@ class CustomerChangePasswordSubscriberTest extends TestCase
 
     private KernelBrowser $browser;
 
-    private IdsCollection $ids;
-
     /**
      * @var EntityRepository<CustomerCollection>
      */
@@ -40,11 +38,11 @@ class CustomerChangePasswordSubscriberTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->ids = new IdsCollection();
+        $ids = new IdsCollection();
         $this->browser = $this->createCustomSalesChannelBrowser([
-            'id' => $this->ids->create('sales-channel'),
+            'id' => $ids->create('sales-channel'),
         ]);
-        $this->browser->setServerParameter('HTTP_SW_CONTEXT_TOKEN', $this->ids->create('token'));
+        $this->browser->setServerParameter('HTTP_SW_CONTEXT_TOKEN', $ids->create('token'));
 
         $this->customerRepository = static::getContainer()->get('customer.repository');
     }

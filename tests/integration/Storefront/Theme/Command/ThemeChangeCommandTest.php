@@ -36,8 +36,6 @@ class ThemeChangeCommandTest extends TestCase
      */
     private EntityRepository $salesChannelRepository;
 
-    private Stub&StorefrontPluginRegistry $pluginRegistry;
-
     private MockObject&ThemeService $themeService;
 
     /**
@@ -51,12 +49,12 @@ class ThemeChangeCommandTest extends TestCase
     {
         $this->salesChannelRepository = static::getContainer()->get('sales_channel.repository');
         $this->themeRepository = static::getContainer()->get('theme.repository');
-        $this->pluginRegistry = $this->getPluginRegistryMock();
+        $pluginRegistry = $this->getPluginRegistryMock();
         $this->themeService = $this->createMock(ThemeService::class);
 
         $themeChangeCommand = new ThemeChangeCommand(
             $this->themeService,
-            $this->pluginRegistry,
+            $pluginRegistry,
             $this->salesChannelRepository,
             $this->themeRepository
         );

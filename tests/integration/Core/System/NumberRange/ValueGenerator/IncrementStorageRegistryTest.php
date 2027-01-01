@@ -22,15 +22,13 @@ class IncrementStorageRegistryTest extends TestCase
 
     private IncrementStorageRegistry $registry;
 
-    private Connection $connection;
-
     protected function setUp(): void
     {
         $this->registry = static::getContainer()->get(IncrementStorageRegistry::class);
 
-        $this->connection = static::getContainer()->get(Connection::class);
+        $connection = static::getContainer()->get(Connection::class);
 
-        $this->connection->executeStatement('DELETE FROM `number_range_state`');
+        $connection->executeStatement('DELETE FROM `number_range_state`');
     }
 
     public function testGetDefaultStorage(): void

@@ -16,6 +16,8 @@ use Shopware\Core\Checkout\Cart\Tax\Struct\TaxRuleCollection;
 use Shopware\Core\Checkout\Order\Aggregate\OrderLineItem\OrderLineItemCollection;
 use Shopware\Core\Checkout\Order\Aggregate\OrderLineItem\OrderLineItemEntity;
 use Shopware\Core\Checkout\Order\OrderCollection;
+use Shopware\Core\Checkout\Order\OrderEntity;
+use Shopware\Core\Checkout\TestOrder\CheckoutTestMode;
 use Shopware\Core\Content\Product\Aggregate\ProductVisibility\ProductVisibilityDefinition;
 use Shopware\Core\Content\Product\Events\ProductBackInStockEvent;
 use Shopware\Core\Content\Product\Events\ProductNoLongerAvailableEvent;
@@ -1005,6 +1007,44 @@ class StockStorageTest extends TestCase
         $this->assertStock(5, $product);
     }
 
+    public function testTestOrderLeavesStockAndSalesUntouched(): void
+    {
+        $context = Context::createDefaultContext();
+        $productId = $this->createProduct(['stock' => 5]);
+
+        $this->context->addState(CheckoutTestMode::STATE);
+        $orderId = $this->orderProduct($productId, 2);
+
+        $order = $this->orderRepository->search(new Criteria([$orderId]), $context)->getEntities()->first();
+        static::assertInstanceOf(OrderEntity::class, $order);
+        static::assertTrue($order->isTest());
+        $this->assertStockAndSales($productId, stock: 5, sales: 0);
+
+        $lineItemId = $this->lineItemRepository->searchIds(
+            (new Criteria())->addFilter(new EqualsFilter('orderId', $orderId), new EqualsFilter('referencedId', $productId)),
+            $context
+        )->firstId();
+        static::assertIsString($lineItemId);
+
+        $this->lineItemRepository->update([['id' => $lineItemId, 'quantity' => 3]], $context);
+        $this->assertStockAndSales($productId, stock: 5, sales: 0);
+
+        $this->transitionOrder($orderId, StateMachineTransitionActions::ACTION_CANCEL);
+        $this->assertStockAndSales($productId, stock: 5, sales: 0);
+
+        $this->transitionOrder($orderId, StateMachineTransitionActions::ACTION_REOPEN);
+        $this->assertStockAndSales($productId, stock: 5, sales: 0);
+
+        // what editing the order in the Administration does
+        $versionId = $this->orderRepository->createVersion($orderId, $context);
+        $this->lineItemRepository->update([['id' => $lineItemId, 'quantity' => 4]], $context->createWithVersionId($versionId));
+        $this->orderRepository->merge($versionId, $context);
+        $this->assertStockAndSales($productId, stock: 5, sales: 0);
+
+        $this->orderRepository->delete([['id' => $orderId]], $context);
+        $this->assertStockAndSales($productId, stock: 5, sales: 0);
+    }
+
     public function testStockAlterationWithClearanceSaleProduct(): void
     {
         $context = Context::createDefaultContext();
@@ -1047,6 +1087,15 @@ class StockStorageTest extends TestCase
     {
         static::assertSame($expectedStock, $product->getAvailableStock());
         static::assertSame($expectedStock, $product->getStock());
+    }
+
+    private function assertStockAndSales(string $productId, int $stock, int $sales): void
+    {
+        $product = $this->productRepository->search(new Criteria([$productId]), Context::createDefaultContext())->getEntities()->first();
+
+        static::assertInstanceOf(ProductEntity::class, $product);
+        $this->assertStock($stock, $product);
+        static::assertSame($sales, $product->getSales());
     }
 
     private function createCustomer(): string

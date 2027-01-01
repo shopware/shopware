@@ -18,6 +18,7 @@ use Shopware\Core\Checkout\TestOrder\CheckoutTestMode;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
+use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Shopware\Core\Test\Integration\Builder\Order\OrderBuilder;
@@ -211,7 +212,7 @@ class PaymentRefundProcessorTest extends TestCase
             ->build();
 
         $context = Context::createDefaultContext();
-        $context->scope(Context::SYSTEM_SCOPE, fn (Context $context) => $this->orderRepository->upsert([$order], $context));
+        $context->scope(Context::SYSTEM_SCOPE, fn (Context $context): EntityWrittenContainerEvent => $this->orderRepository->upsert([$order], $context));
 
         if (!$isTestOrder) {
             $context->addState(CheckoutTestMode::STATE);

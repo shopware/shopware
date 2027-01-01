@@ -1,13 +1,14 @@
 /**
  * Resolves Playwright browser metadata, verifies installed Chromium executables, and checks
- * whether `chrome-headless-shell` has all linked shared libraries on the runner.
+ * whether `chrome-headless-shell` and its companion shared libraries have all linked dependencies
+ * on the runner.
  * Called by .github/actions/playwright-install.
  */
 
 import { spawnSync } from 'node:child_process';
 import { accessSync, appendFileSync, constants, existsSync, readFileSync, readdirSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 
 type Lockfile = { packages?: Record<string, { version?: string }> };
 type BrowserDescriptor = {
@@ -74,15 +75,20 @@ export const resolveBrowsersPath = (
     return join(homeDir, '.cache', 'ms-playwright');
 };
 
-export const browserRevisions = (browsersJson: BrowsersJson, name: string): string[] => {
+export const browserDirectories = (browsersJson: BrowsersJson, name: string): string[] => {
     const descriptor = browsersJson.browsers?.find((entry) => entry.name === name);
     if (!descriptor?.revision) {
         throw new Error(`browsers.json has no "${name}" entry with a revision.`);
     }
 
-    const overrides = Object.values(descriptor.revisionOverrides ?? {});
+    const prefix = name.replaceAll('-', '_');
+    const directories = [`${prefix}-${descriptor.revision}`];
 
-    return [...new Set([descriptor.revision, ...overrides])];
+    for (const [hostPlatform, revision] of Object.entries(descriptor.revisionOverrides ?? {})) {
+        directories.push(`${prefix}_${hostPlatform.replaceAll('-', '_')}_special-${revision}`);
+    }
+
+    return [...new Set(directories)];
 };
 
 const isExecutableFile = (filePath: string): boolean => {
@@ -129,14 +135,12 @@ const searchExecutable = (directory: string, names: ReadonlySet<string>, depth: 
 export const findInstalledExecutable = (
     browsersPath: string,
     name: string,
-    revisions: readonly string[],
-    executableNames: readonly string[] = EXECUTABLE_NAMES[name] ?? [],
+    directories: readonly string[],
 ): string | null => {
-    const prefix = name.replaceAll('-', '_');
-    const names = new Set(executableNames);
+    const names = new Set(EXECUTABLE_NAMES[name] ?? []);
 
-    for (const revision of revisions) {
-        const directory = join(browsersPath, `${prefix}-${revision}`);
+    for (const directoryName of directories) {
+        const directory = join(browsersPath, directoryName);
         if (!existsSync(join(directory, 'INSTALLATION_COMPLETE'))) {
             continue;
         }
@@ -148,6 +152,21 @@ export const findInstalledExecutable = (
     }
 
     return null;
+};
+
+export const collectLddTargets = (executablePath: string): string[] => {
+    const libDir = dirname(executablePath);
+
+    try {
+        const siblingLibraries = readdirSync(libDir, { withFileTypes: true })
+            .filter((entry) => entry.isFile() && /\.so(\.|$)/.test(entry.name))
+            .map((entry) => join(libDir, entry.name))
+            .sort();
+
+        return [executablePath, ...siblingLibraries];
+    } catch {
+        return [executablePath];
+    }
 };
 
 export const missingSharedLibraries = (lddOutput: string): string[] | null => {
@@ -174,7 +193,7 @@ export const missingSharedLibraries = (lddOutput: string): string[] | null => {
     return [...missing].sort();
 };
 
-export const shouldInstallDeps = (
+export const evaluateDepsInstall = (
     onlyShell: boolean,
     lddResult: LddResult | null,
 ): { needsDeps: boolean; reason: string } => {
@@ -213,6 +232,39 @@ export const shouldInstallDeps = (
     };
 };
 
+const runLddForBrowser = (executablePath: string): LddResult => {
+    const libDir = dirname(executablePath);
+    const ldLibraryPath = process.env.LD_LIBRARY_PATH ? `${libDir}:${process.env.LD_LIBRARY_PATH}` : libDir;
+    const env = {
+        ...process.env,
+        LC_ALL: 'C',
+        LD_LIBRARY_PATH: ldLibraryPath,
+    };
+    const outputs: string[] = [];
+
+    for (const target of collectLddTargets(executablePath)) {
+        const result = spawnSync('ldd', [target], {
+            cwd: libDir,
+            env,
+            encoding: 'utf8',
+        });
+
+        if (result.error || result.status !== 0) {
+            return {
+                ok: false,
+                output: outputs.concat(result.stdout ?? '').join('\n'),
+            };
+        }
+
+        outputs.push(result.stdout ?? '');
+    }
+
+    return {
+        ok: true,
+        output: outputs.join('\n'),
+    };
+};
+
 const writeOutputs = (outputs: Record<string, string>): void => {
     const outputFile = process.env.GITHUB_OUTPUT;
     if (!outputFile) {
@@ -243,8 +295,8 @@ const resolveInstalledExecutables = (
     const executables = new Map<string, string | null>();
 
     for (const name of requiredBrowserNames(onlyShell)) {
-        const revisions = browserRevisions(browsersJson, name);
-        executables.set(name, findInstalledExecutable(browsersPath, name, revisions));
+        const directories = browserDirectories(browsersJson, name);
+        executables.set(name, findInstalledExecutable(browsersPath, name, directories));
     }
 
     return { browsersPath, executables };
@@ -291,16 +343,8 @@ const runCheckDeps = (workingDirectory: string, onlyShellArg: string): void => {
         throw new Error(`Expected chromium-headless-shell executable missing in ${browsersPath}.`);
     }
 
-    let lddResult: LddResult | null = null;
-    if (onlyShell) {
-        const result = spawnSync('ldd', [shellExecutable], { encoding: 'utf8' });
-        lddResult = {
-            ok: !result.error && result.status === 0,
-            output: result.stdout ?? '',
-        };
-    }
-
-    const decision = shouldInstallDeps(onlyShell, lddResult);
+    const lddResult = onlyShell ? runLddForBrowser(shellExecutable) : null;
+    const decision = evaluateDepsInstall(onlyShell, lddResult);
     console.log(`Playwright dependency check (${shellExecutable}): needs-deps=${decision.needsDeps} (${decision.reason})`);
     writeOutputs({ 'needs-deps': decision.needsDeps ? 'true' : 'false' });
 };

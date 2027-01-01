@@ -96,23 +96,9 @@ runs:
 
     - name: Start redis and mailpit in background
       shell: bash
-      run: |
-        set -euo pipefail
-        rm -f "${RUNNER_TEMP}/ats-services-failed" "${RUNNER_TEMP}/ats-services.log"
-        # Detach from the runner's process tracker so the parallel image pulls and container starts overlap with Setup Shopware.
-        env -u RUNNER_TRACKING_ID nohup bash -c '
-          set -euo pipefail
-          trap '\''if [ $? -ne 0 ]; then touch "${RUNNER_TEMP}/ats-services-failed"; fi'\'' EXIT
-          registry="${DOCKER_HUB_REGISTRY:-docker.io}"
-          docker run --name redis -p 6379:6379 -d "${registry}/library/redis:alpine" &
-          redis_pid=$!
-          docker run --name mailpit -p 1025:1025 -p 8025:8025 -d "${registry}/axllent/mailpit" &
-          mailpit_pid=$!
-          status=0
-          wait "$redis_pid" || status=$?
-          wait "$mailpit_pid" || status=$?
-          exit "$status"
-        ' >"${RUNNER_TEMP}/ats-services.log" 2>&1 </dev/null &
+      env:
+        SCRIPT: ${{ github.action_path }}/../../bin/js/ats-services.mjs
+      run: node "$SCRIPT" start
 
     - name: Define environment
       shell: bash
@@ -194,28 +180,9 @@ runs:
 
     - name: Wait for redis and mailpit
       shell: bash
-      run: |
-        set -euo pipefail
-        for ((i = 0; i < 300; i++)); do
-          if docker exec redis redis-cli ping >/dev/null 2>&1 \
-            && curl -fsS http://127.0.0.1:8025/api/v1/info >/dev/null 2>&1; then
-            echo "Redis and Mailpit are ready"
-            exit 0
-          fi
-          if [ -f "${RUNNER_TEMP}/ats-services-failed" ]; then
-            echo "::error::Failed to start redis or mailpit containers"
-            # diagnostics only: log file may not exist or be empty before failing
-            cat "${RUNNER_TEMP}/ats-services.log" || true
-            exit 1
-          fi
-          sleep 0.2
-        done
-        echo "::error::Redis or Mailpit did not become ready in time"
-        # diagnostics only: best-effort logs before exiting 1
-        cat "${RUNNER_TEMP}/ats-services.log" || true
-        docker logs redis || true
-        docker logs mailpit || true
-        exit 1
+      env:
+        SCRIPT: ${{ github.action_path }}/../../bin/js/ats-services.mjs
+      run: node "$SCRIPT" wait
 
     - name: Run your tests
       shell: bash

@@ -14,6 +14,7 @@ use Shopware\Core\Checkout\Payment\Cart\PaymentHandler\PaymentHandlerType;
 use Shopware\Core\Checkout\Payment\Cart\PaymentRefundProcessor;
 use Shopware\Core\Checkout\Payment\Cart\PaymentTransactionStructFactory;
 use Shopware\Core\Checkout\Payment\PaymentException;
+use Shopware\Core\Checkout\TestOrder\CheckoutTestMode;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
@@ -147,17 +148,19 @@ class PaymentRefundProcessorTest extends TestCase
         $this->paymentRefundProcessor->processRefund($this->ids->get('refund'), Context::createDefaultContext());
     }
 
-    public function testItCallsRefundHandler(): void
+    #[DataProvider('orderModeProvider')]
+    public function testItCallsRefundHandlerInTheModeOfTheOrder(bool $isTestOrder): void
     {
         $handlerMock = $this->createMock(AbstractPaymentHandler::class);
         $handlerMock
             ->expects($this->once())
-            ->method('refund');
+            ->method('refund')
+            ->with(static::anything(), static::callback(static fn (Context $context): bool => $context->hasState(CheckoutTestMode::STATE) === $isTestOrder));
 
         $handlerMock
             ->expects($this->once())
             ->method('supports')
-            ->with(PaymentHandlerType::REFUND, $this->ids->get('payment_method'), Context::createDefaultContext())
+            ->with(PaymentHandlerType::REFUND, $this->ids->get('payment_method'))
             ->willReturn(true);
 
         $handlerRegistryMock = static::createStub(PaymentHandlerRegistry::class);
@@ -204,14 +207,28 @@ class PaymentRefundProcessorTest extends TestCase
 
         $order = (new OrderBuilder($this->ids, '10000'))
             ->addTransaction('transaction', $transaction)
+            ->add('isTest', $isTestOrder)
             ->build();
 
-        $this->orderRepository->upsert([$order], Context::createDefaultContext());
+        $context = Context::createDefaultContext();
+        $context->scope(Context::SYSTEM_SCOPE, fn (Context $context) => $this->orderRepository->upsert([$order], $context));
 
-        $processor->processRefund(
-            $this->ids->get('refund'),
-            Context::createDefaultContext()
-        );
+        if (!$isTestOrder) {
+            $context->addState(CheckoutTestMode::STATE);
+        }
+
+        $processor->processRefund($this->ids->get('refund'), $context);
+
+        static::assertNotSame($isTestOrder, $context->hasState(CheckoutTestMode::STATE), 'the caller keeps its own mode');
+    }
+
+    /**
+     * @return \Generator<string, array{isTestOrder: bool}>
+     */
+    public static function orderModeProvider(): \Generator
+    {
+        yield 'a test order, started in live mode' => ['isTestOrder' => true];
+        yield 'a live order, started in test mode' => ['isTestOrder' => false];
     }
 
     /**

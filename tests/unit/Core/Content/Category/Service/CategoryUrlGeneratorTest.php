@@ -4,7 +4,6 @@ namespace Shopware\Tests\Unit\Core\Content\Category\Service;
 
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Category\CategoryDefinition;
 use Shopware\Core\Content\Category\CategoryEntity;
@@ -28,15 +27,13 @@ class CategoryUrlGeneratorTest extends TestCase
 
     private CategoryUrlGenerator $urlGenerator;
 
-    private Stub&EntityRouteResolver $entityRouteResolver;
-
     private SalesChannelEntity $salesChannel;
 
     protected function setUp(): void
     {
-        $this->entityRouteResolver = static::createStub(EntityRouteResolver::class);
-        $this->urlGenerator = new CategoryUrlGenerator($this->entityRouteResolver);
-        $this->entityRouteResolver->method('generateSeoUrlPlaceholder')->willReturnArgument(0);
+        $entityRouteResolver = static::createStub(EntityRouteResolver::class);
+        $this->urlGenerator = new CategoryUrlGenerator($entityRouteResolver);
+        $entityRouteResolver->method('generateSeoUrlPlaceholder')->willReturnArgument(0);
         $this->salesChannel = new SalesChannelEntity();
         $this->salesChannel->setTypeId(Defaults::SALES_CHANNEL_TYPE_STOREFRONT);
         $this->salesChannel->setNavigationCategoryId(Uuid::randomHex());

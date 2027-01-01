@@ -26,13 +26,11 @@ class VerifyShopControllerTest extends TestCase
 
     private AppUrlVerifier&Stub $appUrlVerifier;
 
-    private Stub&RateLimiter $rateLimiter;
-
     protected function setUp(): void
     {
         $this->appUrlVerifier = static::createStub(AppUrlVerifier::class);
-        $this->rateLimiter = static::createStub(RateLimiter::class);
-        $this->controller = new VerifyShopController($this->rateLimiter, $this->appUrlVerifier);
+        $rateLimiter = static::createStub(RateLimiter::class);
+        $this->controller = new VerifyShopController($rateLimiter, $this->appUrlVerifier);
     }
 
     public function testRateLimiter(): void

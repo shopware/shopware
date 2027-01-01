@@ -38,15 +38,9 @@ class ProductUrlProviderTest extends TestCase
 
     private readonly Connection&Stub $connection;
 
-    private readonly ProductDefinition&Stub $definition;
-
     private readonly IteratorFactory&Stub $iteratorFactory;
 
     private readonly EntityRouteResolver&Stub $entityRouteResolver;
-
-    private readonly SystemConfigService&Stub $systemConfigService;
-
-    private readonly EventDispatcher&Stub $dispatcher;
 
     private ProductUrlProvider $productUrlProvider;
 
@@ -54,20 +48,20 @@ class ProductUrlProviderTest extends TestCase
     {
         $this->configHandler = static::createStub(ConfigHandler::class);
         $this->connection = static::createStub(Connection::class);
-        $this->definition = static::createStub(ProductDefinition::class);
+        $definition = static::createStub(ProductDefinition::class);
         $this->iteratorFactory = static::createStub(IteratorFactory::class);
         $this->entityRouteResolver = static::createStub(EntityRouteResolver::class);
-        $this->systemConfigService = static::createStub(SystemConfigService::class);
-        $this->dispatcher = static::createStub(EventDispatcher::class);
+        $systemConfigService = static::createStub(SystemConfigService::class);
+        $dispatcher = static::createStub(EventDispatcher::class);
 
         $this->productUrlProvider = new ProductUrlProvider(
             $this->configHandler,
             $this->connection,
-            $this->definition,
+            $definition,
             $this->iteratorFactory,
             $this->entityRouteResolver,
-            $this->systemConfigService,
-            $this->dispatcher
+            $systemConfigService,
+            $dispatcher
         );
     }
 

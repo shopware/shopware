@@ -3,7 +3,6 @@
 namespace Shopware\Tests\Unit\Core\Content\Media\Thumbnail;
 
 use PHPUnit\Framework\Attributes\CoversClass;
-use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Media\MediaException;
 use Shopware\Core\Content\Media\Thumbnail\ExternalThumbnailData;
@@ -20,14 +19,12 @@ class ExternalThumbnailDataNormalizerTest extends TestCase
 {
     private ExternalThumbnailDataNormalizer $denormalizer;
 
-    private NormalizerInterface&Stub $innerNormalizer;
-
     protected function setUp(): void
     {
-        $this->innerNormalizer = static::createStub(NormalizerInterface::class);
+        $innerNormalizer = static::createStub(NormalizerInterface::class);
 
         $this->denormalizer = new ExternalThumbnailDataNormalizer();
-        $this->denormalizer->setNormalizer($this->innerNormalizer);
+        $this->denormalizer->setNormalizer($innerNormalizer);
     }
 
     public function testDenormalize(): void

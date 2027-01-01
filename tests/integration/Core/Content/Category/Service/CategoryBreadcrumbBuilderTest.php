@@ -29,7 +29,6 @@ use Shopware\Core\System\SalesChannel\Context\AbstractSalesChannelContextFactory
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextFactory;
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextService;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
-use Shopware\Core\System\Tax\TaxCollection;
 use Shopware\Core\Test\Stub\Framework\IdsCollection;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 
@@ -61,11 +60,6 @@ class CategoryBreadcrumbBuilderTest extends TestCase
      */
     private EntityRepository $productRepository;
 
-    /**
-     * @var EntityRepository<TaxCollection>
-     */
-    private EntityRepository $taxRepository;
-
     private KernelBrowser $browser;
 
     private AbstractSalesChannelContextFactory $contextFactory;
@@ -87,9 +81,9 @@ class CategoryBreadcrumbBuilderTest extends TestCase
 
         $this->categoryRepository = static::getContainer()->get('category.repository');
         $this->productRepository = static::getContainer()->get('product.repository');
-        $this->taxRepository = static::getContainer()->get('tax.repository');
+        $taxRepository = static::getContainer()->get('tax.repository');
 
-        $this->taxRepository->create(
+        $taxRepository->create(
             [
                 [
                     'id' => $this->ids->create('tax'),

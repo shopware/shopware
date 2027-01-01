@@ -73,8 +73,6 @@ class OrderRouteTest extends TestCase
 
     private string $orderId;
 
-    private SalesChannelContextPersister $contextPersister;
-
     private RequestCriteriaBuilder $requestCriteriaBuilder;
 
     private string $customerId;
@@ -82,8 +80,6 @@ class OrderRouteTest extends TestCase
     private string $email;
 
     private string $defaultPaymentMethodId;
-
-    private string $defaultCountryId;
 
     private string $deepLinkCode;
 
@@ -94,19 +90,19 @@ class OrderRouteTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->defaultCountryId = $this->getValidCountryId(null);
+        $defaultCountryId = $this->getValidCountryId(null);
 
         $validCountries = $this->getValidCountries()->getElements();
         $this->browser = $this->createCustomSalesChannelBrowser([
             'id' => TestDefaults::SALES_CHANNEL,
             'languages' => [],
-            'countryId' => $this->defaultCountryId,
+            'countryId' => $defaultCountryId,
             'countries' => \array_map(static fn (CountryEntity $country): array => ['id' => $country->getId()], $validCountries),
         ]);
 
         $this->assignSalesChannelContext($this->browser);
 
-        $this->contextPersister = static::getContainer()->get(SalesChannelContextPersister::class);
+        $contextPersister = static::getContainer()->get(SalesChannelContextPersister::class);
         $this->orderRepository = static::getContainer()->get('order.repository');
         $this->customerRepository = static::getContainer()->get('customer.repository');
         $this->requestCriteriaBuilder = static::getContainer()->get(RequestCriteriaBuilder::class);
@@ -139,8 +135,8 @@ class OrderRouteTest extends TestCase
         $salesChannelContextFactory = static::getContainer()->get(SalesChannelContextFactory::class);
         $salesChannelContext = $salesChannelContextFactory->create($contextToken, TestDefaults::SALES_CHANNEL);
 
-        $newToken = $this->contextPersister->replace($contextToken, $salesChannelContext);
-        $this->contextPersister->save(
+        $newToken = $contextPersister->replace($contextToken, $salesChannelContext);
+        $contextPersister->save(
             $newToken,
             [
                 'customerId' => $this->customerId,

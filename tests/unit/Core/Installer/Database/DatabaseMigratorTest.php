@@ -32,8 +32,6 @@ class DatabaseMigratorTest extends TestCase
 
     private MockObject&MigrationCollection $migrationCollection;
 
-    private MockObject&IniConfigReader $iniConfigReader;
-
     private string $maxExecutionTime = '10';
 
     private DatabaseMigrator $databaseMigrator;
@@ -59,8 +57,8 @@ class DatabaseMigratorTest extends TestCase
             ->with($this->connection)
             ->willReturn($migrationLoader);
 
-        $this->iniConfigReader = $this->createMock(IniConfigReader::class);
-        $this->iniConfigReader
+        $iniConfigReader = $this->createMock(IniConfigReader::class);
+        $iniConfigReader
             ->expects($this->once())
             ->method('get')
             ->with('max_execution_time')
@@ -70,7 +68,7 @@ class DatabaseMigratorTest extends TestCase
             $this->setupAdapter,
             $migrationCollectorFactory,
             Kernel::SHOPWARE_FALLBACK_VERSION,
-            $this->iniConfigReader,
+            $iniConfigReader,
             new NativeClock()
         );
     }

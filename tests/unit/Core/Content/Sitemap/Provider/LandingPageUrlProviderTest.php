@@ -35,8 +35,6 @@ class LandingPageUrlProviderTest extends TestCase
 
     private readonly EntityRouteResolver&Stub $entityRouteResolver;
 
-    private readonly EventDispatcher&Stub $dispatcher;
-
     private LandingPageUrlProvider $landingPageUrlProvider;
 
     protected function setUp(): void
@@ -44,13 +42,13 @@ class LandingPageUrlProviderTest extends TestCase
         $this->configHandler = static::createStub(ConfigHandler::class);
         $this->connection = static::createStub(Connection::class);
         $this->entityRouteResolver = static::createStub(EntityRouteResolver::class);
-        $this->dispatcher = static::createStub(EventDispatcher::class);
+        $dispatcher = static::createStub(EventDispatcher::class);
 
         $this->landingPageUrlProvider = new LandingPageUrlProvider(
             $this->configHandler,
             $this->connection,
             $this->entityRouteResolver,
-            $this->dispatcher
+            $dispatcher
         );
     }
 

@@ -32,8 +32,6 @@ class RemoveWishlistProductRouteTest extends TestCase
 
     private KernelBrowser $browser;
 
-    private IdsCollection $ids;
-
     private Context $context;
 
     private string $customerId;
@@ -43,10 +41,10 @@ class RemoveWishlistProductRouteTest extends TestCase
     protected function setUp(): void
     {
         $this->context = Context::createDefaultContext();
-        $this->ids = new IdsCollection();
+        $ids = new IdsCollection();
 
         $this->browser = $this->createCustomSalesChannelBrowser([
-            'id' => $this->ids->create('sales-channel'),
+            'id' => $ids->create('sales-channel'),
         ]);
         $this->assignSalesChannelContext($this->browser);
 

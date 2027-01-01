@@ -4,7 +4,6 @@ namespace Shopware\Tests\Unit\Core\Framework\Plugin\Command\Lifecycle;
 
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\MockObject\MockObject;
-use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Adapter\Cache\CacheClearer;
 use Shopware\Core\Framework\Context;
@@ -36,8 +35,6 @@ class PluginInstallCommandTest extends TestCase
 
     private MockObject&PluginLifecycleService $pluginLifecycleService;
 
-    private CacheClearer&Stub $cacheClearer;
-
     private PluginCollection $plugins;
 
     private CommandTester $commandTester;
@@ -46,7 +43,7 @@ class PluginInstallCommandTest extends TestCase
     {
         $this->projectDir = __DIR__ . '/_fixtures/project';
         $this->pluginLifecycleService = $this->createMock(PluginLifecycleService::class);
-        $this->cacheClearer = static::createStub(CacheClearer::class);
+        $cacheClearer = static::createStub(CacheClearer::class);
         $this->plugins = new PluginCollection();
 
         $pluginRepository = new StaticEntityRepository([
@@ -56,7 +53,7 @@ class PluginInstallCommandTest extends TestCase
         $command = new PluginInstallCommand(
             $this->pluginLifecycleService,
             $pluginRepository,
-            $this->cacheClearer,
+            $cacheClearer,
             $this->projectDir
         );
         $command->setHelperSet(new HelperSet());

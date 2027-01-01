@@ -3,7 +3,6 @@
 namespace Shopware\Tests\Integration\Storefront\Theme;
 
 use Doctrine\DBAL\Connection;
-use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Media\Aggregate\MediaFolder\MediaFolderCollection;
 use Shopware\Core\Content\Media\File\FileNameProvider;
@@ -79,8 +78,6 @@ class ThemeLifecycleServiceTest extends TestCase
 
     private ThemeFilesystemResolver $themeFilesystemResolver;
 
-    private ThemeRuntimeConfigService&Stub $themeRuntimeConfigService;
-
     protected function setUp(): void
     {
         $kernel = static::createStub(Kernel::class);
@@ -106,8 +103,8 @@ class ThemeLifecycleServiceTest extends TestCase
         $this->connection = static::getContainer()->get(Connection::class);
 
         // tests that assert on the runtime config service build their own instance with a mock instead
-        $this->themeRuntimeConfigService = static::createStub(ThemeRuntimeConfigService::class);
-        $this->themeLifecycleService = $this->createThemeLifecycleService($this->themeRuntimeConfigService);
+        $themeRuntimeConfigService = static::createStub(ThemeRuntimeConfigService::class);
+        $this->themeLifecycleService = $this->createThemeLifecycleService($themeRuntimeConfigService);
 
         $this->context = Context::createDefaultContext();
     }

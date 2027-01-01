@@ -18,8 +18,6 @@ use Symfony\Component\HttpFoundation\RequestStack;
 #[CoversClass(CacheTagCollector::class)]
 class CacheTagCollectorTest extends TestCase
 {
-    private EventDispatcher $dispatcher;
-
     private RequestStack $stack;
 
     private Request $request;
@@ -33,17 +31,17 @@ class CacheTagCollectorTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->dispatcher = new EventDispatcher();
+        $dispatcher = new EventDispatcher();
         $this->stack = new RequestStack();
         $this->request = Request::create('https://example.com/listing');
         $this->stack->push($this->request);
 
-        $this->collector = new CacheTagCollector($this->stack, $this->dispatcher);
+        $this->collector = new CacheTagCollector($this->stack, $dispatcher);
 
         // the collector itself collects via this event; register it like the kernel does
-        $this->dispatcher->addListener(AddCacheTagEvent::class, $this->collector);
+        $dispatcher->addListener(AddCacheTagEvent::class, $this->collector);
         // spy to record the tags of every dispatched (new-tag) event
-        $this->dispatcher->addListener(AddCacheTagEvent::class, function (AddCacheTagEvent $event): void {
+        $dispatcher->addListener(AddCacheTagEvent::class, function (AddCacheTagEvent $event): void {
             $this->dispatched[] = array_values($event->tags);
         });
     }

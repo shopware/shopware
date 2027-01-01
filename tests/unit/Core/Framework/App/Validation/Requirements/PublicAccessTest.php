@@ -32,16 +32,12 @@ class PublicAccessTest extends TestCase
 
     private MockHandler $mockHandler;
 
-    private Client $guzzle;
-
-    private SecureUrlValidator $secureUrlValidator;
-
     protected function setUp(): void
     {
         $this->mockHandler = new MockHandler();
-        $this->guzzle = new Client(['handler' => HandlerStack::create($this->mockHandler)]);
-        $this->secureUrlValidator = new SecureUrlValidator(static fn (string $host): array => [['ip' => '8.8.8.8']]);
-        $this->requirement = new PublicAccess($this->secureUrlValidator, $this->guzzle);
+        $guzzle = new Client(['handler' => HandlerStack::create($this->mockHandler)]);
+        $secureUrlValidator = new SecureUrlValidator(static fn (string $host): array => [['ip' => '8.8.8.8']]);
+        $this->requirement = new PublicAccess($secureUrlValidator, $guzzle);
     }
 
     public function testValidateReturnsUnmetRequirementWhenAppUrlNotSet(): void

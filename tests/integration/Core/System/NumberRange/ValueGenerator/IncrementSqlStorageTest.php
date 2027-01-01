@@ -19,15 +19,13 @@ class IncrementSqlStorageTest extends TestCase
 
     private IncrementSqlStorage $storage;
 
-    private Connection $connection;
-
     protected function setUp(): void
     {
         $this->storage = static::getContainer()->get(IncrementSqlStorage::class);
 
-        $this->connection = static::getContainer()->get(Connection::class);
+        $connection = static::getContainer()->get(Connection::class);
 
-        $this->connection->executeStatement('DELETE FROM `number_range_state`');
+        $connection->executeStatement('DELETE FROM `number_range_state`');
     }
 
     public function testReserveReturnsIncrementIfStartOfPatternIsLowerThenTheIncrement(): void

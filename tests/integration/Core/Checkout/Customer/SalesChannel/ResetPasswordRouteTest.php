@@ -36,8 +36,6 @@ class ResetPasswordRouteTest extends TestCase
 
     private KernelBrowser $browser;
 
-    private IdsCollection $ids;
-
     /**
      * @var EntityRepository<CustomerCollection>
      */
@@ -45,10 +43,10 @@ class ResetPasswordRouteTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->ids = new IdsCollection();
+        $ids = new IdsCollection();
 
         $this->browser = $this->createCustomSalesChannelBrowser([
-            'id' => $this->ids->create('sales-channel'),
+            'id' => $ids->create('sales-channel'),
         ]);
         $this->assignSalesChannelContext($this->browser);
         $this->customerRepository = static::getContainer()->get('customer.repository');

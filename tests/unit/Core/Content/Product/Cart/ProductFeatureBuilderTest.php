@@ -93,8 +93,6 @@ class ProductFeatureBuilderTest extends TestCase
 
     private Stub&DefinitionInstanceRegistry $definitionRegistry;
 
-    private Stub&TranslatorInterface $translator;
-
     private SalesChannelContext $salesChannelContext;
 
     protected function setUp(): void
@@ -102,11 +100,11 @@ class ProductFeatureBuilderTest extends TestCase
         $this->customFieldRepository = static::createStub(EntityRepository::class);
         $this->languageLocaleProvider = static::createStub(LanguageLocaleCodeProvider::class);
         $this->definitionRegistry = static::createStub(DefinitionInstanceRegistry::class);
-        $this->translator = static::createStub(TranslatorInterface::class);
-        $this->translator->method('trans')->willReturnArgument(0);
+        $translator = static::createStub(TranslatorInterface::class);
+        $translator->method('trans')->willReturnArgument(0);
         $this->salesChannelContext = Generator::generateSalesChannelContext();
 
-        $this->productFeatureBuilder = $this->createProductFeatureBuilder($this->translator);
+        $this->productFeatureBuilder = $this->createProductFeatureBuilder($translator);
     }
 
     public function testAddFeaturesIntoLineItems(): void

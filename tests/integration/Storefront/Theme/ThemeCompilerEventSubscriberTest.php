@@ -26,7 +26,6 @@ use Shopware\Tests\Integration\Storefront\Theme\fixtures\MockThemeCompilerConcat
 use Shopware\Tests\Integration\Storefront\Theme\fixtures\MockThemeVariablesSubscriber;
 use Symfony\Component\Asset\UrlPackage;
 use Symfony\Component\Asset\VersionStrategy\EmptyVersionStrategy;
-use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 
 /**
  * @internal
@@ -38,13 +37,7 @@ class ThemeCompilerEventSubscriberTest extends TestCase
 
     private ThemeCompiler $themeCompiler;
 
-    private Filesystem $filesystem;
-
     private Filesystem $tempFilesystem;
-
-    private Filesystem $assetFilesystem;
-
-    private EventDispatcherInterface $eventDispatcher;
 
     private string $mockSalesChannelId;
 
@@ -52,20 +45,20 @@ class ThemeCompilerEventSubscriberTest extends TestCase
     {
         parent::setUp();
 
-        $this->filesystem = new Filesystem(new InMemoryFilesystemAdapter());
+        $filesystem = new Filesystem(new InMemoryFilesystemAdapter());
         $this->tempFilesystem = new Filesystem(new InMemoryFilesystemAdapter());
-        $this->assetFilesystem = new Filesystem(new InMemoryFilesystemAdapter());
+        $assetFilesystem = new Filesystem(new InMemoryFilesystemAdapter());
         $this->mockSalesChannelId = '98432def39fc4624b33213a56b8c944d';
-        $this->eventDispatcher = static::getContainer()->get('event_dispatcher');
+        $eventDispatcher = static::getContainer()->get('event_dispatcher');
 
         $this->themeCompiler = new ThemeCompiler(
-            $this->filesystem,
+            $filesystem,
             $this->tempFilesystem,
-            $this->assetFilesystem,
+            $assetFilesystem,
             new CopyBatchInputFactory(),
             static::getContainer()->get(ThemeFileResolver::class),
             true,
-            $this->eventDispatcher,
+            $eventDispatcher,
             static::getContainer()->get(ThemeFilesystemResolver::class),
             ['theme' => new UrlPackage(['http://localhost'], new EmptyVersionStrategy())],
             static::getContainer()->get(CacheInvalidator::class),

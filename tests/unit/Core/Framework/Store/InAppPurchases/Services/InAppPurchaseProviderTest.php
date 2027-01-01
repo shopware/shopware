@@ -12,7 +12,6 @@ use Lcobucci\JWT\Token\Builder;
 use Monolog\Handler\TestHandler;
 use Monolog\Logger;
 use PHPUnit\Framework\Attributes\CoversClass;
-use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\JWT\JWTDecoder;
 use Shopware\Core\Framework\Log\Package;
@@ -31,8 +30,6 @@ use Symfony\Component\Clock\NativeClock;
 #[CoversClass(InAppPurchaseProvider::class)]
 class InAppPurchaseProviderTest extends TestCase
 {
-    private ClientInterface&Stub $client;
-
     private TestHandler $logger;
 
     private StaticSystemConfigService $config;
@@ -52,14 +49,14 @@ class InAppPurchaseProviderTest extends TestCase
         $this->validJwks = $validJwks;
         $this->invalidJwks = $invalidJwks;
 
-        $this->client = static::createStub(ClientInterface::class);
+        $client = static::createStub(ClientInterface::class);
         $this->logger = new TestHandler();
         $this->config = new StaticSystemConfigService([
             StoreService::CONFIG_KEY_STORE_LICENSE_DOMAIN => 'example.com',
             KeyFetcher::CORE_STORE_JWKS => $this->validJwks,
         ]);
 
-        $this->iap = $this->createIap($this->client);
+        $this->iap = $this->createIap($client);
     }
 
     public function testActivePurchases(): void

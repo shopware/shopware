@@ -4,7 +4,6 @@ namespace Shopware\Tests\Unit\Administration\System\SalesChannel\Subscriber;
 
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\MockObject\MockObject;
-use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Shopware\Administration\System\SalesChannel\Subscriber\SalesChannelUserConfigSubscriber;
 use Shopware\Core\Framework\Context;
@@ -26,17 +25,12 @@ use Shopware\Core\System\User\Aggregate\UserConfig\UserConfigEntity;
 #[CoversClass(SalesChannelUserConfigSubscriber::class)]
 class SalesChannelUserConfigSubscriberTest extends TestCase
 {
-    /**
-     * @var Stub&EntityRepository<UserConfigCollection>
-     */
-    private Stub&EntityRepository $userConfigRepository;
-
     private SalesChannelUserConfigSubscriber $salesChannelUserConfigSubscriber;
 
     protected function setUp(): void
     {
-        $this->userConfigRepository = static::createStub(EntityRepository::class);
-        $this->salesChannelUserConfigSubscriber = new SalesChannelUserConfigSubscriber($this->userConfigRepository);
+        $userConfigRepository = static::createStub(EntityRepository::class);
+        $this->salesChannelUserConfigSubscriber = new SalesChannelUserConfigSubscriber($userConfigRepository);
     }
 
     public function testGetSubscribedEvents(): void

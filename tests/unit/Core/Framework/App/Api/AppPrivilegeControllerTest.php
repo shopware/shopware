@@ -5,7 +5,6 @@ namespace Shopware\Tests\Unit\Core\Framework\App\Api;
 use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\MockObject\MockObject;
-use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Api\Context\AdminApiSource;
 use Shopware\Core\Framework\Api\Context\SystemSource;
@@ -25,15 +24,13 @@ class AppPrivilegeControllerTest extends TestCase
 {
     private AppPrivilegeController $controller;
 
-    private Connection&Stub $connection;
-
     private Privileges&MockObject $privileges;
 
     protected function setUp(): void
     {
-        $this->connection = static::createStub(Connection::class);
+        $connection = static::createStub(Connection::class);
         $this->privileges = $this->createMock(Privileges::class);
-        $this->controller = new AppPrivilegeController($this->connection, $this->privileges);
+        $this->controller = new AppPrivilegeController($connection, $this->privileges);
     }
 
     public function testGetRequestedPrivilegesWithWrongSource(): void

@@ -53,8 +53,6 @@ class MediaDeletionSubscriberTest extends TestCase
 
     private Filesystem $filesystemPublic;
 
-    private Filesystem $filesystemPrivate;
-
     private Connection&Stub $connection;
 
     /**
@@ -73,8 +71,8 @@ class MediaDeletionSubscriberTest extends TestCase
         $this->dispatcher = new CollectingEventDispatcher();
         $this->messageBus = new CollectingMessageBus();
         $this->filesystemPublic = new Filesystem(new InMemoryFilesystemAdapter(), ['public_url' => 'http://localhost:8000']);
-        $this->filesystemPrivate = new Filesystem(new InMemoryFilesystemAdapter());
-        $this->deleteFileHandler = new DeleteFileHandler($this->filesystemPublic, $this->filesystemPrivate);
+        $filesystemPrivate = new Filesystem(new InMemoryFilesystemAdapter());
+        $this->deleteFileHandler = new DeleteFileHandler($this->filesystemPublic, $filesystemPrivate);
         $this->connection = static::createStub(Connection::class);
         $this->thumbnailRepository = new StaticEntityRepository([]);
         $this->mediaRepository = new StaticEntityRepository([]);

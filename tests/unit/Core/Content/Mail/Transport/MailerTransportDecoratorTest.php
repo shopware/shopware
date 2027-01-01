@@ -6,9 +6,7 @@ use League\Flysystem\Filesystem;
 use League\Flysystem\InMemory\InMemoryFilesystemAdapter;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\MockObject\MockObject;
-use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
-use Shopware\Core\Checkout\DocumentV2\DocumentCollection;
 use Shopware\Core\Content\Mail\Service\Mail;
 use Shopware\Core\Content\Mail\Service\MailAttachmentsBuilder;
 use Shopware\Core\Content\Mail\Service\MailAttachmentsConfig;
@@ -32,29 +30,22 @@ class MailerTransportDecoratorTest extends TestCase
 {
     private MockObject&TransportInterface $decorated;
 
-    private Stub&MailAttachmentsBuilder $attachmentsBuilder;
-
     private Filesystem $filesystem;
-
-    /**
-     * @var Stub&EntityRepository<DocumentCollection>
-     */
-    private Stub&EntityRepository $documentRepository;
 
     private MailerTransportDecorator $decorator;
 
     protected function setUp(): void
     {
         $this->decorated = $this->createMock(TransportInterface::class);
-        $this->attachmentsBuilder = static::createStub(MailAttachmentsBuilder::class);
+        $attachmentsBuilder = static::createStub(MailAttachmentsBuilder::class);
         $this->filesystem = new Filesystem(new InMemoryFilesystemAdapter());
-        $this->documentRepository = static::createStub(EntityRepository::class);
+        $documentRepository = static::createStub(EntityRepository::class);
 
         $this->decorator = new MailerTransportDecorator(
             $this->decorated,
-            $this->attachmentsBuilder,
+            $attachmentsBuilder,
             $this->filesystem,
-            $this->documentRepository
+            $documentRepository
         );
     }
 

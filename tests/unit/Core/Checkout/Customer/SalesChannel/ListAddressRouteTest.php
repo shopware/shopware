@@ -4,7 +4,6 @@ namespace Shopware\Tests\Unit\Core\Checkout\Customer\SalesChannel;
 
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\MockObject\MockObject;
-use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Customer\Aggregate\CustomerAddress\CustomerAddressCollection;
 use Shopware\Core\Checkout\Customer\Aggregate\CustomerAddress\CustomerAddressEntity;
@@ -31,22 +30,17 @@ use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 #[CoversClass(ListAddressRoute::class)]
 class ListAddressRouteTest extends TestCase
 {
-    /**
-     * @var Stub&SalesChannelRepository<CustomerAddressCollection>
-     */
-    private Stub&SalesChannelRepository $addressRepository;
-
     private CollectingEventDispatcher $eventDispatcher;
 
     private ListAddressRoute $route;
 
     protected function setUp(): void
     {
-        $this->addressRepository = static::createStub(SalesChannelRepository::class);
+        $addressRepository = static::createStub(SalesChannelRepository::class);
         $this->eventDispatcher = new CollectingEventDispatcher();
 
         $this->route = new ListAddressRoute(
-            $this->addressRepository,
+            $addressRepository,
             $this->eventDispatcher,
             new ExtensionDispatcher(new EventDispatcher())
         );

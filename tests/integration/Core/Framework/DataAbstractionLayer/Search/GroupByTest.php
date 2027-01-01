@@ -36,10 +36,6 @@ class GroupByTest extends TestCase
 
     private EntitySearcherInterface $searcher;
 
-    private Connection $connection;
-
-    private EntityWriter $writer;
-
     private GroupByTestDefinition $definition;
 
     private TestData $testData;
@@ -52,13 +48,13 @@ class GroupByTest extends TestCase
     protected function setUp(): void
     {
         $this->searcher = static::getContainer()->get(EntitySearcherInterface::class);
-        $this->connection = static::getContainer()->get(Connection::class);
-        $this->writer = static::getContainer()->get(EntityWriter::class);
+        $connection = static::getContainer()->get(Connection::class);
+        $writer = static::getContainer()->get(EntityWriter::class);
 
-        $this->connection->rollBack();
+        $connection->rollBack();
 
-        $this->connection->executeStatement('DROP TABLE IF EXISTS group_by_test');
-        $this->connection->executeStatement('
+        $connection->executeStatement('DROP TABLE IF EXISTS group_by_test');
+        $connection->executeStatement('
             CREATE TABLE `group_by_test` (
               `id` binary(16) NOT NULL,
               `name` varchar(500) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -70,7 +66,7 @@ class GroupByTest extends TestCase
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
         ');
 
-        $this->connection->beginTransaction();
+        $connection->beginTransaction();
 
         $this->definition = new GroupByTestDefinition();
         $this->definition->compile(static::getContainer()->get(DefinitionInstanceRegistry::class));
@@ -89,7 +85,7 @@ class GroupByTest extends TestCase
             ['id' => $this->testData->create('6'), 'name' => 'White', 'field1' => 1, 'field2' => 2],
         ];
 
-        $this->writer->insert($this->definition, $data, WriteContext::createFromContext(Context::createDefaultContext()));
+        $writer->insert($this->definition, $data, WriteContext::createFromContext(Context::createDefaultContext()));
     }
 
     public function testSingleGroupBy(): void

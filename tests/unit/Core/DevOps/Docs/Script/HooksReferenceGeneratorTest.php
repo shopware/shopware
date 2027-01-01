@@ -25,8 +25,6 @@ use Twig\Loader\LoaderInterface;
 #[CoversClass(HooksReferenceGenerator::class)]
 class HooksReferenceGeneratorTest extends TestCase
 {
-    private Environment&Stub $twig;
-
     private ContainerInterface&Stub $container;
 
     private ServiceReferenceGenerator&Stub $serviceReferenceGenerator;
@@ -64,16 +62,16 @@ class HooksReferenceGeneratorTest extends TestCase
     {
         parent::setUp();
 
-        $this->twig = static::createStub(Environment::class);
-        $this->twig->method('render')->willReturn('');
-        $this->twig->method('getLoader')->willReturn(static::createStub(LoaderInterface::class));
+        $twig = static::createStub(Environment::class);
+        $twig->method('render')->willReturn('');
+        $twig->method('getLoader')->willReturn(static::createStub(LoaderInterface::class));
 
         $this->container = static::createStub(ContainerInterface::class);
         $this->serviceReferenceGenerator = static::createStub(ServiceReferenceGenerator::class);
 
         $this->generator = new HooksReferenceGenerator(
             $this->container,
-            $this->twig,
+            $twig,
             $this->serviceReferenceGenerator
         );
     }

@@ -60,20 +60,18 @@ class WebhookDeliveryServiceTest extends TestCase
 
     private LoggerInterface&MockObject $logger;
 
-    private MockClock $clock;
-
     protected function setUp(): void
     {
-        $this->clock = new MockClock(new \DateTimeImmutable('2026-04-15 12:00:00'));
+        $clock = new MockClock(new \DateTimeImmutable('2026-04-15 12:00:00'));
 
         $this->guzzleMock = new MockHandler();
         $stack = HandlerStack::create($this->guzzleMock);
         $stack->push(new AuthMiddleware('6.7.0', static::createStub(AppLocaleProvider::class)));
-        $this->webhookClient = new WebhookClient(new Client(['handler' => $stack]), $this->clock);
+        $this->webhookClient = new WebhookClient(new Client(['handler' => $stack]), $clock);
 
         $this->appPayloadServiceHelper = $this->createMock(AppPayloadServiceHelper::class);
         $this->webhookOutboxStore = $this->createMock(WebhookOutboxStore::class);
-        $this->retryDelayCalculator = new RetryDelayCalculator($this->clock);
+        $this->retryDelayCalculator = new RetryDelayCalculator($clock);
         $this->bus = new CollectingMessageBus();
         $this->webhookHealthService = $this->createMock(WebhookHealthService::class);
         $this->logger = $this->createMock(LoggerInterface::class);

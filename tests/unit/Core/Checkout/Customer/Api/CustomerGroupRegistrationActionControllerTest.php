@@ -48,24 +48,22 @@ class CustomerGroupRegistrationActionControllerTest extends TestCase
 
     private Stub&EventDispatcher $eventDispatcherMock;
 
-    private Stub&SalesChannelContextRestorer $restorerMock;
-
     protected function setUp(): void
     {
         $this->customerRepositoryMock = static::createStub(EntityRepository::class);
         $this->customerGroupRepositoryMock = static::createStub(EntityRepository::class);
         $this->eventDispatcherMock = static::createStub(EventDispatcher::class);
-        $this->restorerMock = static::createStub(SalesChannelContextRestorer::class);
+        $restorerMock = static::createStub(SalesChannelContextRestorer::class);
 
         $salesChannelContext = static::createStub(SalesChannelContext::class);
         $salesChannelContext->method('getContext')->willReturn(Context::createDefaultContext());
-        $this->restorerMock->method('restoreByCustomer')->willReturn($salesChannelContext);
+        $restorerMock->method('restoreByCustomer')->willReturn($salesChannelContext);
 
         $this->controllerMock = new CustomerGroupRegistrationActionController(
             $this->customerRepositoryMock,
             $this->customerGroupRepositoryMock,
             $this->eventDispatcherMock,
-            $this->restorerMock,
+            $restorerMock,
         );
     }
 

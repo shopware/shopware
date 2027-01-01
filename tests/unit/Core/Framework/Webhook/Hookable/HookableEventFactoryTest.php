@@ -32,20 +32,16 @@ class HookableEventFactoryTest extends TestCase
 
     private BusinessEventEncoder $businessEventEncoder;
 
-    private WriteResultMerger $writeResultMerger;
-
-    private HookableEventCollector $hookableEventCollector;
-
     protected function setUp(): void
     {
         $this->businessEventEncoder = static::createStub(BusinessEventEncoder::class);
-        $this->writeResultMerger = static::createStub(WriteResultMerger::class);
-        $this->hookableEventCollector = static::createStub(HookableEventCollector::class);
+        $writeResultMerger = static::createStub(WriteResultMerger::class);
+        $hookableEventCollector = static::createStub(HookableEventCollector::class);
 
         $this->hookableEventFactory = new HookableEventFactory(
             $this->businessEventEncoder,
-            $this->writeResultMerger,
-            $this->hookableEventCollector
+            $writeResultMerger,
+            $hookableEventCollector
         );
     }
 

@@ -4,7 +4,6 @@ namespace Shopware\Tests\Unit\Core\Framework\App\Api;
 
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\MockObject\MockObject;
-use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Api\Context\AdminApiSource;
 use Shopware\Core\Framework\App\Api\ShopIdController;
@@ -37,8 +36,6 @@ class ShopIdControllerTest extends TestCase
 
     private Resolver&MockObject $shopIdChangeResolver;
 
-    private ShopIdProvider&Stub $shopIdProvider;
-
     /**
      * @var StaticEntityRepository<AppCollection>
      */
@@ -49,9 +46,9 @@ class ShopIdControllerTest extends TestCase
     protected function setUp(): void
     {
         $this->shopIdChangeResolver = $this->createMock(Resolver::class);
-        $this->shopIdProvider = static::createStub(ShopIdProvider::class);
+        $shopIdProvider = static::createStub(ShopIdProvider::class);
         $this->appRepository = new StaticEntityRepository([]);
-        $this->controller = new ShopIdController($this->shopIdChangeResolver, $this->shopIdProvider, $this->appRepository);
+        $this->controller = new ShopIdController($this->shopIdChangeResolver, $shopIdProvider, $this->appRepository);
         $this->context = Context::createDefaultContext(new AdminApiSource(null));
     }
 

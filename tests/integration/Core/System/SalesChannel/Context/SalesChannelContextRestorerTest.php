@@ -34,7 +34,6 @@ use Shopware\Core\Test\Integration\Builder\Customer\CustomerBuilder;
 use Shopware\Core\Test\Integration\EventDispatcher\EventHookDispatcher;
 use Shopware\Core\Test\Stub\Framework\IdsCollection;
 use Shopware\Core\Test\TestDefaults;
-use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 use Symfony\Contracts\EventDispatcher\Event;
 
 /**
@@ -45,8 +44,6 @@ class SalesChannelContextRestorerTest extends TestCase
 {
     use IntegrationTestBehaviour;
 
-    private Connection $connection;
-
     private SalesChannelContextRestorer $contextRestorer;
 
     /**
@@ -56,13 +53,11 @@ class SalesChannelContextRestorerTest extends TestCase
 
     private \Closure $callbackFn;
 
-    private EventDispatcherInterface $eventDispatcher;
-
     protected function setUp(): void
     {
-        $this->connection = static::getContainer()->get(Connection::class);
+        $connection = static::getContainer()->get(Connection::class);
 
-        $this->eventDispatcher = static::getContainer()->get('event_dispatcher');
+        $eventDispatcher = static::getContainer()->get('event_dispatcher');
 
         $this->events = [];
 
@@ -78,8 +73,8 @@ class SalesChannelContextRestorerTest extends TestCase
             $cartRuleLoader,
             static::getContainer()->get(OrderConverter::class),
             static::getContainer()->get('order.repository'),
-            $this->connection,
-            $this->eventDispatcher
+            $connection,
+            $eventDispatcher
         );
     }
 

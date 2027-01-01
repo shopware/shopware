@@ -33,7 +33,6 @@ use Shopware\Core\Framework\Struct\Struct;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\TaxAddToSalesChannelTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
-use Shopware\Core\System\SalesChannel\Context\AbstractSalesChannelContextFactory;
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextFactory;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Shopware\Core\Test\TestDefaults;
@@ -47,8 +46,6 @@ class ProcessorTest extends TestCase
     use IntegrationTestBehaviour;
     use TaxAddToSalesChannelTestBehaviour;
 
-    private AbstractSalesChannelContextFactory $factory;
-
     private SalesChannelContext $context;
 
     private Processor $processor;
@@ -56,8 +53,8 @@ class ProcessorTest extends TestCase
     protected function setUp(): void
     {
         $this->processor = static::getContainer()->get(Processor::class);
-        $this->factory = static::getContainer()->get(SalesChannelContextFactory::class);
-        $this->context = $this->factory->create(Uuid::randomHex(), TestDefaults::SALES_CHANNEL);
+        $factory = static::getContainer()->get(SalesChannelContextFactory::class);
+        $this->context = $factory->create(Uuid::randomHex(), TestDefaults::SALES_CHANNEL);
     }
 
     public function testDeliveryCreatedForDeliverableLineItem(): void

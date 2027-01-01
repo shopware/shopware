@@ -3,7 +3,6 @@
 namespace Shopware\Tests\Unit\Core\Content\Flow\Dispatching\Storer;
 
 use PHPUnit\Framework\Attributes\CoversClass;
-use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Customer\Aggregate\CustomerGroup\CustomerGroupEntity;
 use Shopware\Core\Checkout\Customer\Event\CustomerGroupRegistrationDeclined;
@@ -26,13 +25,11 @@ class CustomerGroupStorerTest extends TestCase
 {
     private CustomerGroupStorer $storer;
 
-    private Stub&CustomerGroupProvider $customerGroupProvider;
-
     protected function setUp(): void
     {
-        $this->customerGroupProvider = static::createStub(CustomerGroupProvider::class);
+        $customerGroupProvider = static::createStub(CustomerGroupProvider::class);
 
-        $this->storer = $this->buildStorer($this->customerGroupProvider);
+        $this->storer = $this->buildStorer($customerGroupProvider);
     }
 
     public function testStoreWithAware(): void

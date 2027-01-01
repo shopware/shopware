@@ -34,17 +34,15 @@ class DateIntervalFieldSerializerTest extends TestCase
 
     private DefinitionInstanceRegistry&Stub $definitionInstanceRegistry;
 
-    private ValidatorInterface&Stub $validator;
-
     private DateIntervalFieldSerializer $dateIntervalFieldSerializer;
 
     protected function setUp(): void
     {
         $this->definitionInstanceRegistry = static::createStub(DefinitionInstanceRegistry::class);
-        $this->validator = static::createStub(ValidatorInterface::class);
+        $validator = static::createStub(ValidatorInterface::class);
 
         $this->dateIntervalFieldSerializer = new DateIntervalFieldSerializer(
-            $this->validator,
+            $validator,
             $this->definitionInstanceRegistry
         );
     }

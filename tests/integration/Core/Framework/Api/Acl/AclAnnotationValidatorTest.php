@@ -34,15 +34,13 @@ class AclAnnotationValidatorTest extends TestCase
      */
     private EntityRepository $appRepository;
 
-    private Connection $connection;
-
     private AclAnnotationValidator $validator;
 
     protected function setUp(): void
     {
         $this->appRepository = static::getContainer()->get('app.repository');
-        $this->connection = static::getContainer()->get(Connection::class);
-        $this->validator = new AclAnnotationValidator($this->connection);
+        $connection = static::getContainer()->get(Connection::class);
+        $this->validator = new AclAnnotationValidator($connection);
     }
 
     /**

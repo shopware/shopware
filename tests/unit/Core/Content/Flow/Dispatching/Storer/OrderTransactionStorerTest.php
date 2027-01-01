@@ -3,7 +3,6 @@
 namespace Shopware\Tests\Unit\Core\Content\Flow\Dispatching\Storer;
 
 use PHPUnit\Framework\Attributes\CoversClass;
-use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Customer\Event\CustomerRegisterEvent;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionEntity;
@@ -26,13 +25,11 @@ class OrderTransactionStorerTest extends TestCase
 {
     private OrderTransactionStorer $storer;
 
-    private Stub&OrderTransactionProvider $orderTransactionProvider;
-
     protected function setUp(): void
     {
-        $this->orderTransactionProvider = static::createStub(OrderTransactionProvider::class);
+        $orderTransactionProvider = static::createStub(OrderTransactionProvider::class);
 
-        $this->storer = $this->createStorer($this->orderTransactionProvider);
+        $this->storer = $this->createStorer($orderTransactionProvider);
     }
 
     public function testStoreWithAware(): void

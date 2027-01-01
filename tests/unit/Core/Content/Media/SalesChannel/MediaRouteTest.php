@@ -3,7 +3,6 @@
 namespace Shopware\Tests\Unit\Core\Content\Media\SalesChannel;
 
 use PHPUnit\Framework\Attributes\CoversClass;
-use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Media\Extension\MediaRouteExtension;
 use Shopware\Core\Content\Media\MediaCollection;
@@ -30,22 +29,15 @@ use Symfony\Component\HttpFoundation\Request;
 #[CoversClass(MediaRoute::class)]
 class MediaRouteTest extends TestCase
 {
-    /**
-     * @var EntityRepository<MediaCollection>&Stub
-     */
-    private EntityRepository&Stub $mediaRepository;
-
-    private CacheTagCollector&Stub $cacheTagCollector;
-
     private MediaRoute $mediaRoute;
 
     protected function setUp(): void
     {
-        $this->mediaRepository = static::createStub(EntityRepository::class);
-        $this->cacheTagCollector = static::createStub(CacheTagCollector::class);
+        $mediaRepository = static::createStub(EntityRepository::class);
+        $cacheTagCollector = static::createStub(CacheTagCollector::class);
         $this->mediaRoute = new MediaRoute(
-            $this->mediaRepository,
-            $this->cacheTagCollector,
+            $mediaRepository,
+            $cacheTagCollector,
             new ExtensionDispatcher(new EventDispatcher()),
         );
     }

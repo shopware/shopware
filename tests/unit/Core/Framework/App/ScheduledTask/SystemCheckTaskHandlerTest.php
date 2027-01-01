@@ -4,7 +4,6 @@ namespace Shopware\Tests\Unit\Core\Framework\App\ScheduledTask;
 
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\MockObject\MockObject;
-use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 use Shopware\Core\Framework\App\Event\SystemHeartbeatEvent;
@@ -22,19 +21,17 @@ class SystemCheckTaskHandlerTest extends TestCase
 {
     private EventDispatcherInterface&MockObject $eventDispatcher;
 
-    private LoggerInterface&Stub $logger;
-
     private SystemHeartbeatHandler $handler;
 
     protected function setUp(): void
     {
         $scheduledTaskRepository = static::createStub(EntityRepository::class);
-        $this->logger = static::createStub(LoggerInterface::class);
+        $logger = static::createStub(LoggerInterface::class);
         $this->eventDispatcher = $this->createMock(EventDispatcherInterface::class);
 
         $this->handler = new SystemHeartbeatHandler(
             $scheduledTaskRepository,
-            $this->logger,
+            $logger,
             $this->eventDispatcher,
         );
     }

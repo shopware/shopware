@@ -22,8 +22,6 @@ class RedisConnectionProviderTest extends TestCase
      */
     private array $connections;
 
-    private ContainerInterface $serviceLocator;
-
     private RedisConnectionProvider $redisConnectionProvider;
 
     protected function setUp(): void
@@ -38,11 +36,11 @@ class RedisConnectionProviderTest extends TestCase
             'shopware.redis.connection.ephemeral' => fn () => $this->connections['ephemeral'],
         ];
 
-        $this->serviceLocator = new class($factories) implements ContainerInterface {
+        $serviceLocator = new class($factories) implements ContainerInterface {
             use ServiceLocatorTrait;
         };
 
-        $this->redisConnectionProvider = new RedisConnectionProvider($this->serviceLocator);
+        $this->redisConnectionProvider = new RedisConnectionProvider($serviceLocator);
     }
 
     public function testGetConnection(): void

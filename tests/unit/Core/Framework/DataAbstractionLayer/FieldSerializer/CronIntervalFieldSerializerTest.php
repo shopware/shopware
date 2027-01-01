@@ -35,17 +35,15 @@ class CronIntervalFieldSerializerTest extends TestCase
 
     private DefinitionInstanceRegistry&Stub $definitionInstanceRegistry;
 
-    private ValidatorInterface&Stub $validator;
-
     private CronIntervalFieldSerializer $intervalFieldSerializer;
 
     protected function setUp(): void
     {
         $this->definitionInstanceRegistry = static::createStub(DefinitionInstanceRegistry::class);
-        $this->validator = static::createStub(ValidatorInterface::class);
+        $validator = static::createStub(ValidatorInterface::class);
 
         $this->intervalFieldSerializer = new CronIntervalFieldSerializer(
-            $this->validator,
+            $validator,
             $this->definitionInstanceRegistry
         );
     }

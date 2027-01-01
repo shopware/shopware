@@ -412,7 +412,7 @@ class SnippetFinder implements SnippetFinderInterface
             );
             $existingSnippetNames = \array_filter(
                 $snippetPaths,
-                fn (string $snippetPath): bool => $this->translationReader->fileExists($snippetPath)
+                $this->translationReader->fileExists(...)
             );
             $files = \array_merge($files, $existingSnippetNames);
         }

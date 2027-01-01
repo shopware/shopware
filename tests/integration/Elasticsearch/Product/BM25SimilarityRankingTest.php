@@ -86,7 +86,7 @@ class BM25SimilarityRankingTest extends TestCase
         $result = $this->createEntitySearcher()->search($definition, $criteria, Context::createDefaultContext());
 
         $resultKeys = array_map(
-            static fn (string $id): ?string => self::$ids->getKey($id),
+            self::$ids->getKey(...),
             array_values($result->getIds())
         );
 

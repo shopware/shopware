@@ -10,6 +10,7 @@ use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionStat
 use Shopware\Core\Checkout\Payment\Cart\PaymentHandler\PaymentHandlerRegistry;
 use Shopware\Core\Checkout\Payment\Cart\PaymentHandler\PaymentHandlerType;
 use Shopware\Core\Checkout\Payment\PaymentException;
+use Shopware\Core\Checkout\TestOrder\CheckoutTestMode;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
@@ -40,6 +41,13 @@ class PaymentRecurringProcessor
     {
         $transaction = $this->getCurrentOrderTransaction($orderId, $context);
 
+        // like in PaymentProcessor::pay(), the order decides
+        $isTest = (bool) $transaction->getOrder()?->isTest();
+        if ($isTest !== $context->hasState(CheckoutTestMode::STATE)) {
+            $context = clone $context;
+            $isTest ? $context->addState(CheckoutTestMode::STATE) : $context->removeState(CheckoutTestMode::STATE);
+        }
+
         try {
             $paymentHandler = $this->paymentHandlerRegistry->getPaymentMethodHandler($transaction->getPaymentMethodId());
             if (!$paymentHandler) {
@@ -65,6 +73,7 @@ class PaymentRecurringProcessor
         $criteria = (new Criteria())
             ->addFilter(new EqualsFilter('stateId', $this->initialStateIdLoader->get(OrderTransactionStates::STATE_MACHINE)))
             ->addFilter(new EqualsFilter('orderId', $orderId))
+            ->addAssociation('order')
             ->addSorting(new FieldSorting('createdAt', FieldSorting::DESCENDING))
             ->setLimit(1);
 

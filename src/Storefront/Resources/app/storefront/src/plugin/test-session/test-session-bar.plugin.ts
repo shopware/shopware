@@ -15,7 +15,7 @@ export default class TestSessionBarPlugin extends Plugin {
     private resizeObserver?: ResizeObserver;
 
     public init(): void {
-        this.el.hidden = false;
+        this.el.classList.remove('d-none');
 
         // the height changes when the bar wraps or the web fonts load
         this.resizeObserver = new ResizeObserver(() => {

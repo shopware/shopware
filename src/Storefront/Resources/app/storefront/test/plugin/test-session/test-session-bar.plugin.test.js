@@ -10,7 +10,7 @@ describe('TestSessionBarPlugin', () => {
 
     beforeEach(() => {
         document.body.innerHTML = `
-            <div class="test-session-bar" data-test-session-bar="true" hidden>
+            <div class="test-session-bar sticky-top d-none" data-test-session-bar="true">
                 <p>Test session active: all orders will be marked as test orders.</p>
                 <form action="/test-session/end" method="post">
                     <button type="submit">End test session</button>
@@ -38,7 +38,7 @@ describe('TestSessionBarPlugin', () => {
     it('shows the bar', () => {
         new TestSessionBarPlugin(bar);
 
-        expect(bar.hidden).toBe(false);
+        expect(bar.classList.contains('d-none')).toBe(false);
     });
 
     it('shares the height of the shown bar, so the sticky cart summary sticks below it', () => {

@@ -17,4 +17,11 @@ final class CheckoutTestMode
      * Cacheable pages must not depend on it: the HTTP cache doesn't vary on it.
      */
     final public const STATE = 'test-mode';
+
+    /**
+     * Payload key and token claim that tell apps the context has {@see self::STATE}.
+     *
+     * @internal
+     */
+    final public const APP_SIGNAL = 'testMode';
 }

@@ -4,6 +4,7 @@ namespace Shopware\Tests\Integration\Core\Framework\App\Payment;
 
 use GuzzleHttp\Exception\ServerException;
 use GuzzleHttp\Psr7\Response;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransactionCaptureRefund\OrderTransactionCaptureRefundStates;
 use Shopware\Core\Checkout\Payment\PaymentException;
 use Shopware\Core\Framework\App\AppException;
@@ -17,10 +18,11 @@ use Shopware\Core\Framework\Log\Package;
 #[Package('checkout')]
 class AppRefundHandlerTest extends AbstractAppPaymentHandlerTestCase
 {
-    public function testRefund(): void
+    #[DataProvider('orderModeProvider')]
+    public function testRefund(bool $isTest): void
     {
         $paymentMethodId = $this->getPaymentMethodId('refundable');
-        $orderId = $this->createOrder($paymentMethodId);
+        $orderId = $this->createOrder($paymentMethodId, $isTest);
         $transactionId = $this->createTransaction($orderId, $paymentMethodId);
         $captureId = $this->createCapture($transactionId);
         $refundId = $this->createRefund($captureId);
@@ -62,6 +64,7 @@ class AppRefundHandlerTest extends AbstractAppPaymentHandlerTestCase
 
         static::assertArrayHasKey('refund', $content);
         static::assertIsArray($content['refund']);
+        static::assertSame($isTest, $content['order']['isTest']);
         $this->assertRefundState(OrderTransactionCaptureRefundStates::STATE_COMPLETED, $refundId);
     }
 

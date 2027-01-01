@@ -4,6 +4,7 @@ namespace Shopware\Tests\Integration\Core\Framework\App\Payment;
 
 use GuzzleHttp\Exception\ServerException;
 use GuzzleHttp\Psr7\Response;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Psr\Http\Message\RequestInterface;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionStates;
 use Shopware\Core\Checkout\Payment\Cart\Token\JWTFactoryV2;
@@ -341,9 +342,10 @@ class AppAsyncPaymentHandlerTest extends AbstractAppPaymentHandlerTestCase
         }
     }
 
-    public function testPayFinalize(): void
+    #[DataProvider('orderModeProvider')]
+    public function testPayFinalize(bool $isTest): void
     {
-        $data = $this->prepareTransaction();
+        $data = $this->prepareTransaction(isTest: $isTest);
 
         $response = (new PaymentResponse())->assign([
             'status' => StateMachineTransitionActions::ACTION_AUTHORIZE,
@@ -377,6 +379,7 @@ class AppAsyncPaymentHandlerTest extends AbstractAppPaymentHandlerTestCase
             'appVersion' => '1.0.0',
             'inAppPurchases' => null,
         ], $content['source']);
+        static::assertSame($isTest, $content['order']['isTest']);
         static::assertArrayHasKey('orderTransaction', $content);
         static::assertIsArray($content['orderTransaction']);
         static::assertNull($content['orderTransaction']['paymentMethod']['appPaymentMethod']['app']);
@@ -519,10 +522,10 @@ class AppAsyncPaymentHandlerTest extends AbstractAppPaymentHandlerTestCase
      *
      * @return array{token: TokenStruct, transactionId: string, paymentMethodId: string, paymentToken: PaymentToken|null}
      */
-    private function prepareTransaction(): array
+    private function prepareTransaction(bool $isTest = false): array
     {
         $paymentMethodId = $this->getPaymentMethodId('async');
-        $orderId = $this->createOrder($paymentMethodId);
+        $orderId = $this->createOrder($paymentMethodId, $isTest);
         $transactionId = $this->createTransaction($orderId, $paymentMethodId);
         $salesChannelContext = $this->getSalesChannelContext($paymentMethodId);
 
@@ -564,6 +567,7 @@ class AppAsyncPaymentHandlerTest extends AbstractAppPaymentHandlerTestCase
         $token = $this->getToken($content['returnUrl']);
         static::assertArrayHasKey('order', $content);
         static::assertIsArray($content['order']);
+        static::assertSame($isTest, $content['order']['isTest']);
         static::assertArrayHasKey('language', $content['order']);
         static::assertIsArray($content['order']['language']);
         static::assertArrayHasKey('translationCode', $content['order']['language']);

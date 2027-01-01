@@ -17,10 +17,11 @@ export default class ProductStreamPreviewService extends ApiService {
      * @param {Array} filter
      * @param {Object} additionalHeaders
      * @param {boolean} displayAsGroup
+     * @param {boolean} ignoreVisibility List the products of every sales channel
      *
      * @returns Object
      */
-    preview(salesChannelId, criteria, filter, additionalHeaders = {}, displayAsGroup = true) {
+    preview(salesChannelId, criteria, filter, additionalHeaders = {}, displayAsGroup = true, ignoreVisibility = false) {
         const body = deepMergeObject(criteria.parse(), {
             filter,
         });
@@ -29,7 +30,7 @@ export default class ProductStreamPreviewService extends ApiService {
             .post(`_admin/product-stream-preview/${salesChannelId}`, body, {
                 headers: this.getBasicHeaders(additionalHeaders),
                 // controller mirrors the storefront's variant grouping when it is enabled.
-                params: { displayAsGroup },
+                params: { displayAsGroup, ignoreVisibility },
             })
             .then((response) => ApiService.handleResponse(response));
     }

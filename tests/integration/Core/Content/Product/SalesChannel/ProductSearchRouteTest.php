@@ -10,6 +10,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Product\Aggregate\ProductSearchConfig\ProductSearchConfigCollection;
+use Shopware\Core\Content\Product\DataAbstractionLayer\ProductIndexingLanguageLoader;
 use Shopware\Core\Content\Product\DataAbstractionLayer\SearchKeywordUpdater;
 use Shopware\Core\Content\Product\Events\ProductSearchCriteriaEvent;
 use Shopware\Core\Content\Product\ProductCollection;
@@ -442,7 +443,7 @@ class ProductSearchRouteTest extends TestCase
 
         $searchKeywordUpdater = new SearchKeywordUpdater(
             static::getContainer()->get(Connection::class),
-            $languageRepository,
+            new ProductIndexingLanguageLoader($languageRepository),
             $productRepository,
             $analyzer,
             new MockClock()

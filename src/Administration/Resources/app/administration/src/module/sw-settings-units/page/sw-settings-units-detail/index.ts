@@ -17,12 +17,7 @@ export default Component.wrapComponentConfig({
 
     mixins: [Mixin.getByName('notification')],
 
-    inject: [
-        'repositoryFactory',
-        'acl',
-        'customFieldDataProviderService',
-        'unitUneceCodeService',
-    ],
+    inject: ['repositoryFactory', 'acl', 'customFieldDataProviderService', 'unitUneceCodeService'],
 
     props: {
         /**

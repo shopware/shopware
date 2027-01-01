@@ -102,10 +102,7 @@ describe('scripts/generate-public-api/read/options/option-members in the snapsho
         it('lists what provide() returns', () => {
             expect(
                 section('provide', { options: 'provide() { return { swCardSave: this.onSave, swCardId: 1 }; }' }),
-            ).toEqual([
-                'swCardId: any',
-                'swCardSave: any',
-            ]);
+            ).toEqual(['swCardId: any', 'swCardSave: any']);
         });
     });
 
@@ -284,10 +281,7 @@ describe('scripts/generate-public-api/read/options/option-members in the snapsho
         it('prints a method that is no function in the source as taking anything', () => {
             expect(
                 section('methods', { options: 'methods: { format: formatDate, ...mapActions(useStore, ["open"]) }' }),
-            ).toEqual([
-                'format(...args: any[]): any',
-                'open(...args: any[]): any',
-            ]);
+            ).toEqual(['format(...args: any[]): any', 'open(...args: any[]): any']);
         });
 
         it('does not change when only the code inside a method changes', () => {

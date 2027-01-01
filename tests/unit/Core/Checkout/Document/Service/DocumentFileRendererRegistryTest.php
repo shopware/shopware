@@ -79,7 +79,7 @@ class DocumentFileRendererRegistryTest extends TestCase
             ),
 
             static function (string $rendered): void {
-                static::assertSame($rendered, 'pdf');
+                static::assertSame('pdf', $rendered);
             },
         ];
 
@@ -94,7 +94,7 @@ class DocumentFileRendererRegistryTest extends TestCase
             ),
 
             static function (string $rendered): void {
-                static::assertSame($rendered, 'html');
+                static::assertSame('html', $rendered);
             },
         ];
     }

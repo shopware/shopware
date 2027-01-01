@@ -728,7 +728,7 @@ class DocumentGeneratorTest extends TestCase
         $errors = $this->documentGenerator->generate(DeliveryNoteRenderer::TYPE, [$this->orderId => $operation], $this->context)->getErrors();
         static::assertNotCount(0, $errors);
         static::assertArrayHasKey($this->orderId, $errors);
-        static::assertSame($errors[$this->orderId]->getMessage(), 'Document number 1002 has already been allocated for document type "delivery_note".');
+        static::assertSame('Document number 1002 has already been allocated for document type "delivery_note".', $errors[$this->orderId]->getMessage());
     }
 
     public function testGenerateStaticDocument(): void

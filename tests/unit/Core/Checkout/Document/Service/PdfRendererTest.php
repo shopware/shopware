@@ -94,8 +94,8 @@ class PdfRendererTest extends TestCase
         $generatorOutput = $pdfRenderer->render($rendered);
         static::assertNotSame('', $generatorOutput);
 
-        static::assertSame($rendered->getFileExtension(), PdfRenderer::FILE_EXTENSION);
-        static::assertSame($rendered->getContentType(), PdfRenderer::FILE_CONTENT_TYPE);
+        static::assertSame(PdfRenderer::FILE_EXTENSION, $rendered->getFileExtension());
+        static::assertSame(PdfRenderer::FILE_CONTENT_TYPE, $rendered->getContentType());
 
         $finfo = new \finfo(\FILEINFO_MIME_TYPE);
         static::assertSame('application/pdf', $finfo->buffer($generatorOutput));

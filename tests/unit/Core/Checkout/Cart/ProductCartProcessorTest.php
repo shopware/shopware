@@ -232,11 +232,11 @@ class ProductCartProcessorTest extends TestCase
         $data->set('product-A', $product);
 
         $processor->collect($data, $cart, $context, new CartBehavior());
-        static::assertSame($lineItem->getPayloadValue('categoryIds'), ['a', 'b']);
+        static::assertSame(['a', 'b'], $lineItem->getPayloadValue('categoryIds'));
 
         $product->setCategoryTree(['a']);
         $processor->collect($data, $cart, $context, new CartBehavior());
-        static::assertSame($lineItem->getPayloadValue('categoryIds'), ['a']);
+        static::assertSame(['a'], $lineItem->getPayloadValue('categoryIds'));
     }
 
     /**

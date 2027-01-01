@@ -111,8 +111,8 @@ class ElasticsearchFieldMapperTest extends TestCase
          * Specifically check, that this case does not happen anymore:
          * https://github.com/shopware/shopware/issues/4459 (comments)
          **/
-        static::assertNotSame($formatted[$deLanguageId]['cf_bar'], \INF);
-        static::assertNotSame($formatted[$enLanguageId]['cf_bar'], \INF);
+        static::assertNotSame(\INF, $formatted[$deLanguageId]['cf_bar']);
+        static::assertNotSame(\INF, $formatted[$enLanguageId]['cf_bar']);
 
         static::assertEquals([
             $deLanguageId => [

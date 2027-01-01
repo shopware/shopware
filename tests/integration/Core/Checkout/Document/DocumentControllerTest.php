@@ -179,7 +179,7 @@ class DocumentControllerTest extends TestCase
         $endpoint = \sprintf('/api/_action/order/%s/%s/document/invoice/preview', Uuid::randomHex(), $deepLinkCode);
         $this->getBrowser()->request('GET', $endpoint);
 
-        static::assertSame($this->getBrowser()->getResponse()->getStatusCode(), Response::HTTP_NOT_FOUND);
+        static::assertSame(Response::HTTP_NOT_FOUND, $this->getBrowser()->getResponse()->getStatusCode());
         $response = json_decode((string) $this->getBrowser()->getResponse()->getContent(), true, 512, \JSON_THROW_ON_ERROR);
         static::assertNotCount(0, $response['errors']);
         static::assertSame('DOCUMENT__GENERATION_ERROR', $response['errors'][0]['code']);
@@ -187,7 +187,7 @@ class DocumentControllerTest extends TestCase
         $endpoint = \sprintf('/api/_action/order/%s/%s/document/invoice/preview', $orderId, 'wrong deep link code');
         $this->getBrowser()->request('GET', $endpoint);
 
-        static::assertSame($this->getBrowser()->getResponse()->getStatusCode(), Response::HTTP_NOT_FOUND);
+        static::assertSame(Response::HTTP_NOT_FOUND, $this->getBrowser()->getResponse()->getStatusCode());
         $response = json_decode((string) $this->getBrowser()->getResponse()->getContent(), true, 512, \JSON_THROW_ON_ERROR);
         static::assertNotCount(0, $response['errors']);
         static::assertSame('DOCUMENT__GENERATION_ERROR', $response['errors'][0]['code']);
@@ -198,7 +198,7 @@ class DocumentControllerTest extends TestCase
 
         $this->getBrowser()->request('GET', $endpoint);
 
-        static::assertSame($this->getBrowser()->getResponse()->getStatusCode(), Response::HTTP_OK);
+        static::assertSame(Response::HTTP_OK, $this->getBrowser()->getResponse()->getStatusCode());
         static::assertNotNull($this->getBrowser()->getResponse()->getContent());
         static::assertSame(PdfRenderer::FILE_CONTENT_TYPE, $this->getBrowser()->getResponse()->headers->get('content-type'));
     }
@@ -225,7 +225,7 @@ class DocumentControllerTest extends TestCase
         static::assertSame(Response::HTTP_FORBIDDEN, $this->getBrowser()->getResponse()->getStatusCode());
         $response = json_decode((string) $this->getBrowser()->getResponse()->getContent(), true, 512, \JSON_THROW_ON_ERROR);
         static::assertNotCount(0, $response['errors']);
-        static::assertSame($response['errors'][0]['code'], 'FRAMEWORK__MISSING_PRIVILEGE_ERROR');
+        static::assertSame('FRAMEWORK__MISSING_PRIVILEGE_ERROR', $response['errors'][0]['code']);
 
         TestUser::createNewTestUser(
             static::getContainer()->get(Connection::class),
@@ -234,7 +234,7 @@ class DocumentControllerTest extends TestCase
 
         $this->getBrowser()->request('GET', $endpoint);
 
-        static::assertSame($this->getBrowser()->getResponse()->getStatusCode(), Response::HTTP_OK);
+        static::assertSame(Response::HTTP_OK, $this->getBrowser()->getResponse()->getStatusCode());
         static::assertNotNull($this->getBrowser()->getResponse()->getContent());
         static::assertSame(PdfRenderer::FILE_CONTENT_TYPE, $this->getBrowser()->getResponse()->headers->get('content-type'));
     }
@@ -435,10 +435,10 @@ class DocumentControllerTest extends TestCase
 
         $this->getBrowser()->request('POST', '/api/_action/order/document/download');
 
-        static::assertSame($this->getBrowser()->getResponse()->getStatusCode(), Response::HTTP_FORBIDDEN);
+        static::assertSame(Response::HTTP_FORBIDDEN, $this->getBrowser()->getResponse()->getStatusCode());
         $response = json_decode((string) $this->getBrowser()->getResponse()->getContent(), true, 512, \JSON_THROW_ON_ERROR);
         static::assertNotCount(0, $response['errors']);
-        static::assertSame($response['errors'][0]['code'], 'FRAMEWORK__MISSING_PRIVILEGE_ERROR');
+        static::assertSame('FRAMEWORK__MISSING_PRIVILEGE_ERROR', $response['errors'][0]['code']);
 
         TestUser::createNewTestUser(
             static::getContainer()->get(Connection::class),

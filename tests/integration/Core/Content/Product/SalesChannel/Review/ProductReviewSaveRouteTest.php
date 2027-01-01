@@ -65,7 +65,7 @@ class ProductReviewSaveRouteTest extends TestCase
 
         $response = json_decode((string) $this->browser->getResponse()->getContent(), true, 512, \JSON_THROW_ON_ERROR);
 
-        static::assertSame($response['errors'][0]['code'], RoutingException::CUSTOMER_NOT_LOGGED_IN_CODE);
+        static::assertSame(RoutingException::CUSTOMER_NOT_LOGGED_IN_CODE, $response['errors'][0]['code']);
     }
 
     #[DataProvider('provideContentData')]
@@ -255,11 +255,11 @@ class ProductReviewSaveRouteTest extends TestCase
 
         $response = json_decode((string) $this->browser->getResponse()->getContent(), true, 512, \JSON_THROW_ON_ERROR);
 
-        static::assertSame($response['errors'][0]['source']['pointer'], '/title');
-        static::assertSame($response['errors'][1]['source']['pointer'], '/content');
+        static::assertSame('/title', $response['errors'][0]['source']['pointer']);
+        static::assertSame('/content', $response['errors'][1]['source']['pointer']);
 
         if (Feature::isActive('v6.8.0.0')) {
-            static::assertSame($response['errors'][2]['source']['pointer'], '/points');
+            static::assertSame('/points', $response['errors'][2]['source']['pointer']);
         }
     }
 

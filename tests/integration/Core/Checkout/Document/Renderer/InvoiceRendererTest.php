@@ -753,7 +753,7 @@ class InvoiceRendererTest extends TestCase
 
         $operationInvoice = new DocumentGenerateOperation($orderId);
 
-        static::assertSame($operationInvoice->getOrderVersionId(), Defaults::LIVE_VERSION);
+        static::assertSame(Defaults::LIVE_VERSION, $operationInvoice->getOrderVersionId());
         static::assertTrue($this->orderVersionExists($orderId, $operationInvoice->getOrderVersionId()));
 
         $this->invoiceRenderer->render(
@@ -762,7 +762,7 @@ class InvoiceRendererTest extends TestCase
             new DocumentRendererConfig()
         );
 
-        static::assertNotSame($operationInvoice->getOrderVersionId(), Defaults::LIVE_VERSION);
+        static::assertNotSame(Defaults::LIVE_VERSION, $operationInvoice->getOrderVersionId());
         static::assertTrue($this->orderVersionExists($orderId, $operationInvoice->getOrderVersionId()));
     }
 

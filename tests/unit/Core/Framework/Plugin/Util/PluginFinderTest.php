@@ -41,7 +41,7 @@ class PluginFinderTest extends TestCase
             new NullIO()
         );
         static::assertCount(2, $plugins);
-        static::assertSame($plugins['Swag\Test']->getBaseClass(), 'Swag\Test');
+        static::assertSame('Swag\Test', $plugins['Swag\Test']->getBaseClass());
     }
 
     /*

@@ -114,10 +114,10 @@ class CriteriaQueryHelperTest extends TestCase
         $builder = static::getContainer()->get(CriteriaQueryBuilder::class);
         $builder->build($queryBuilder, $productDefinition, $criteria, Context::createDefaultContext());
 
-        static::assertSame($queryBuilder->getOrderByParts(), [
+        static::assertSame([
             'MIN(`product`.`created_at`) ASC',
             '_score DESC',
-        ]);
+        ], $queryBuilder->getOrderByParts());
     }
 
     public function testSortByScoreAndAdditionalSortingWithScore(): void
@@ -132,9 +132,9 @@ class CriteriaQueryHelperTest extends TestCase
         $builder = static::getContainer()->get(CriteriaQueryBuilder::class);
         $builder->build($queryBuilder, $productDefinition, $criteria, Context::createDefaultContext());
 
-        static::assertSame($queryBuilder->getOrderByParts(), [
+        static::assertSame([
             'MIN(`product`.`created_at`) ASC',
             '_score ASC',
-        ]);
+        ], $queryBuilder->getOrderByParts());
     }
 }

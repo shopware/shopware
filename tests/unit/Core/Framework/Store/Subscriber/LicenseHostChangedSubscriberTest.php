@@ -37,7 +37,7 @@ class LicenseHostChangedSubscriberTest extends TestCase
         $event = new BeforeSystemConfigChangedEvent('random.config.key', null, null);
 
         $subscriber->onLicenseHostChanged($event);
-        static::assertSame($config->get('core.store.shopSecret'), 'shop-s3cr3t');
+        static::assertSame('shop-s3cr3t', $config->get('core.store.shopSecret'));
     }
 
     public function testOnLicenseHostChangedOnlyHandlesModifiedValue(): void
@@ -54,7 +54,7 @@ class LicenseHostChangedSubscriberTest extends TestCase
         $event = new BeforeSystemConfigChangedEvent('core.store.licenseHost', 'host', null);
 
         $subscriber->onLicenseHostChanged($event);
-        static::assertSame($config->get('core.store.shopSecret'), 'shop-s3cr3t');
+        static::assertSame('shop-s3cr3t', $config->get('core.store.shopSecret'));
     }
 
     public function testDeletesShopSecretAndLogsOutAllUsers(): void

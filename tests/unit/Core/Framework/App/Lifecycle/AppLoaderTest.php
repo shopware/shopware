@@ -110,10 +110,10 @@ class AppLoaderTest extends TestCase
 
         $localManifestApp = $result['ValidAppWithLocalManifest'];
 
-        static::assertSame($localManifestApp->getMetadata()->getPrivacy(), 'https://overrided.com/privacy');
+        static::assertSame('https://overrided.com/privacy', $localManifestApp->getMetadata()->getPrivacy());
         static::assertInstanceOf(Setup::class, $setup = $localManifestApp->getSetup());
-        static::assertSame($setup->getRegistrationUrl(), 'https://overrided.com/auth');
-        static::assertSame($setup->getSecret(), 'APP_SECRET');
+        static::assertSame('https://overrided.com/auth', $setup->getRegistrationUrl());
+        static::assertSame('APP_SECRET', $setup->getSecret());
     }
 
     private function getAppLoader(): AppLoader

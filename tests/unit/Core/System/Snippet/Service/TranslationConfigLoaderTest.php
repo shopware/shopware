@@ -61,7 +61,7 @@ class TranslationConfigLoaderTest extends TestCase
 
     public function testConfigFileSettings(): void
     {
-        static::assertSame($this->translationConfigLoader->getParentConfigFilename(), 'translation.yaml');
+        static::assertSame('translation.yaml', $this->translationConfigLoader->getParentConfigFilename());
         static::assertStringEndsWith('/../../Resources', $this->translationConfigLoader->getParentRelativeConfigurationPath());
     }
 

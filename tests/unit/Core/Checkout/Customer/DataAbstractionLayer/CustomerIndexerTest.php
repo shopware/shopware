@@ -48,7 +48,7 @@ class CustomerIndexerTest extends TestCase
         /** @var CustomerIndexingMessage $indexing */
         $indexing = $indexer->update($event);
 
-        static::assertSame($indexing->getIds(), [$customerId]);
+        static::assertSame([$customerId], $indexing->getIds());
     }
 
     public function testHandle(): void
@@ -65,7 +65,7 @@ class CustomerIndexerTest extends TestCase
         $eventDispatcher = $this->createMock(EventDispatcherInterface::class);
         $eventDispatcher->expects($this->once())->method('dispatch')->willReturnCallback(static function ($message) use ($customerId): CustomerIndexerEvent {
             static::assertInstanceOf(CustomerIndexerEvent::class, $message);
-            static::assertSame($message->getIds(), [$customerId]);
+            static::assertSame([$customerId], $message->getIds());
 
             return $message;
         });

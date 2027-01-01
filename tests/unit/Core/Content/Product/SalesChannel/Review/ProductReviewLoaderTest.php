@@ -114,7 +114,7 @@ class ProductReviewLoaderTest extends TestCase
         $firstResult = $result->getEntities()->first();
         static::assertInstanceOf(ProductReviewEntity::class, $firstResult);
         static::assertSame($firstResult->getId(), $reviewId);
-        static::assertSame($result->getCriteria()->getOffset(), 10);
+        static::assertSame(10, $result->getCriteria()->getOffset());
         static::assertCount(1, $result->getEntities());
         static::assertNull($result->getCustomerReview());
     }
@@ -154,7 +154,7 @@ class ProductReviewLoaderTest extends TestCase
 
         static::assertInstanceOf(ProductReviewEntity::class, $result->getEntities()->first());
         static::assertSame($result->getEntities()->first()->getId(), $reviewId);
-        static::assertSame($result->getCriteria()->getOffset(), 0);
+        static::assertSame(0, $result->getCriteria()->getOffset());
         static::assertCount(1, $result->getEntities());
         static::assertNull($result->getCustomerReview());
     }

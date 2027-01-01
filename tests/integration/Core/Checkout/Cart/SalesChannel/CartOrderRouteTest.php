@@ -547,7 +547,7 @@ class CartOrderRouteTest extends TestCase
 
         static::assertNotNull($response['orderCustomer']);
         static::assertNotNull($response['orderCustomer']['salutation']);
-        static::assertSame($response['orderCustomer']['salutation']['salutationKey'], SalutationDefinition::NOT_SPECIFIED);
+        static::assertSame(SalutationDefinition::NOT_SPECIFIED, $response['orderCustomer']['salutation']['salutationKey']);
     }
 
     public function testOrderToNotSpecifiedWithoutExistingSalutation(): void

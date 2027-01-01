@@ -76,14 +76,14 @@ final class EntitySchemaGeneratorTest extends TestCase
             );
 
             static::assertEquals(
-                $descriptions,
                 [
                     'stringField' => 'A simple string field',
                     'intField' => 'A simple int field',
                     'floatField' => 'A simple float field',
                     'boolField' => 'A simple bool field',
                     'idField' => 'A simple id field',
-                ]
+                ],
+                $descriptions
             );
         }
     }

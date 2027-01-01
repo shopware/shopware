@@ -193,10 +193,10 @@ class CustomerNewsletterSalesChannelsUpdaterTest extends TestCase
         $newsletterRecipients = $newsletterRecipientRepository->search($criteria, $context)->getEntities();
 
         static::assertCount($newsletterRecipients->count(), $newsletterRecipientIds);
-        static::assertSame($customer->getEmail(), 'ytn@shopware.com');
+        static::assertSame('ytn@shopware.com', $customer->getEmail());
 
         foreach ($newsletterRecipients as $newsletterRecipient) {
-            static::assertSame($newsletterRecipient->getEmail(), 'ytn@shopware.com');
+            static::assertSame('ytn@shopware.com', $newsletterRecipient->getEmail());
             static::assertSame($newsletterRecipient->getEmail(), $customer->getEmail());
         }
     }

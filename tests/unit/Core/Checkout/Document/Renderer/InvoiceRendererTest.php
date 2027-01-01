@@ -137,7 +137,7 @@ class InvoiceRendererTest extends TestCase
 
         static::assertNotNull($successResults[$orderId]->getOrder());
         static::assertNotNull($successResults[$orderId]->getContext());
-        static::assertSame($successResults[$orderId]->getTemplate(), '@Framework/documents/invoice.html.twig');
+        static::assertSame('@Framework/documents/invoice.html.twig', $successResults[$orderId]->getTemplate());
 
         if ($expectedResult) {
             static::assertTrue($successResults[$orderId]->getConfig()['intraCommunityDelivery']);

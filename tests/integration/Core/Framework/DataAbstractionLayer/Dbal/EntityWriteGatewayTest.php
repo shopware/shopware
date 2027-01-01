@@ -318,7 +318,7 @@ class EntityWriteGatewayTest extends TestCase
 
         static::assertIsArray($customFields['f']);
         static::assertCount(0, $customFields['f']);
-        static::assertSame($customFields['g'], 'test');
+        static::assertSame('test', $customFields['g']);
     }
 
     public function testEntityDeleteEventNotDispatched(): void

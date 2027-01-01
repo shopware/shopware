@@ -494,7 +494,7 @@ class NewsletterSubscribeRouteTest extends TestCase
             ->expects($this->once())
             ->method('ensureAccepted')
             ->willReturnCallback(static function (string $route, string $key): void {
-                static::assertSame($route, RateLimiter::NEWSLETTER_FORM);
+                static::assertSame(RateLimiter::NEWSLETTER_FORM, $route);
                 static::assertSame('2001:db8:1:2::', $key);
             });
 

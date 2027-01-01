@@ -358,7 +358,7 @@ class ChangeEmailRouteTest extends TestCase
 
         $email = static::getContainer()->get(Connection::class)
             ->fetchOne('SELECT email FROM newsletter_recipient WHERE status = "direct" AND email = "test@fooware.de"');
-        static::assertSame($email, 'test@fooware.de');
+        static::assertSame('test@fooware.de', $email);
     }
 
     private function createCustomer(string $password, ?string $email = null): string

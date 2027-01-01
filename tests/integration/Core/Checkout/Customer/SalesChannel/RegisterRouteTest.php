@@ -1655,7 +1655,7 @@ class RegisterRouteTest extends TestCase
 
         static::assertInstanceOf(CustomerEntity::class, $customer);
 
-        static::assertSame($customer->getSalutation()?->getSalutationKey(), SalutationDefinition::NOT_SPECIFIED);
+        static::assertSame(SalutationDefinition::NOT_SPECIFIED, $customer->getSalutation()?->getSalutationKey());
     }
 
     public function testRegistrationToNotSpecifiedWithoutExistingSalutation(): void

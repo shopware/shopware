@@ -130,12 +130,12 @@ class RecalculationServiceTest extends TestCase
             ->method('upsert')
             ->willReturnCallback(static function (array $data, Context $context) use ($orderEntity): EntityWrittenContainerEvent {
                 static::assertSame($data[0]['stateId'], $orderEntity->getStateId());
-                static::assertSame($context->getTaxState(), CartPrice::TAX_STATE_FREE);
+                static::assertSame(CartPrice::TAX_STATE_FREE, $context->getTaxState());
 
                 $price = $data[0]['price'];
                 self::assertInstanceOf(CartPrice::class, $price);
 
-                static::assertSame($price->getTaxStatus(), CartPrice::TAX_STATE_FREE);
+                static::assertSame(CartPrice::TAX_STATE_FREE, $price->getTaxStatus());
 
                 return new EntityWrittenContainerEvent(Context::createDefaultContext(), new NestedEventCollection([
                     new EntityWrittenEvent('order', [new EntityWriteResult('created-id', [], 'order', EntityWriteResult::OPERATION_INSERT)], Context::createDefaultContext()),
@@ -150,8 +150,8 @@ class RecalculationServiceTest extends TestCase
             ->expects($this->once())
             ->method('convertToCart')
             ->willReturnCallback(static function (OrderEntity $order, Context $context) use ($cart): Cart {
-                static::assertSame($order->getTaxStatus(), CartPrice::TAX_STATE_FREE);
-                static::assertSame($context->getTaxState(), CartPrice::TAX_STATE_FREE);
+                static::assertSame(CartPrice::TAX_STATE_FREE, $order->getTaxStatus());
+                static::assertSame(CartPrice::TAX_STATE_FREE, $context->getTaxState());
 
                 return $cart;
             });

@@ -113,7 +113,7 @@ class RetryWebhookMessageFailedSubscriberTest extends TestCase
             ->getEntities()
             ->first();
         static::assertNotNull($webhookEventLog);
-        static::assertSame($webhookEventLog->getDeliveryStatus(), WebhookEventLogDefinition::STATUS_FAILED);
+        static::assertSame(WebhookEventLogDefinition::STATUS_FAILED, $webhookEventLog->getDeliveryStatus());
 
         $webhookRepository = static::getContainer()->get('webhook.repository');
         $webhook = $webhookRepository->search(new Criteria([$webhookId]), $this->context)->getEntities()->first();
@@ -280,7 +280,7 @@ class RetryWebhookMessageFailedSubscriberTest extends TestCase
             ->getEntities()
             ->first();
         static::assertNotNull($webhookEventLog);
-        static::assertSame($webhookEventLog->getDeliveryStatus(), WebhookEventLogDefinition::STATUS_FAILED);
+        static::assertSame(WebhookEventLogDefinition::STATUS_FAILED, $webhookEventLog->getDeliveryStatus());
 
         $webhookRepository = static::getContainer()->get('webhook.repository');
         $webhook = $webhookRepository->search(new Criteria([$webhookId]), $this->context)->getEntities()->first();
@@ -358,7 +358,7 @@ class RetryWebhookMessageFailedSubscriberTest extends TestCase
             ->getEntities()
             ->first();
         static::assertNotNull($webhookEventLog);
-        static::assertSame($webhookEventLog->getDeliveryStatus(), WebhookEventLogDefinition::STATUS_FAILED);
+        static::assertSame(WebhookEventLogDefinition::STATUS_FAILED, $webhookEventLog->getDeliveryStatus());
 
         $webhookRepository = static::getContainer()->get('webhook.repository');
         $webhook = $webhookRepository->search(new Criteria([$webhookId]), $this->context)->getEntities()->first();

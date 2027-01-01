@@ -129,12 +129,7 @@ describe('src/module/sw-product-stream/component/sw-product-stream-value', () =>
     it.each([
         ['boolean', 'equals', 'sw-single-select-stub'],
         ['empty', 'equals', 'sw-single-select-stub'],
-        [
-            'uuid',
-            'equals',
-            'sw-entity-single-select-stub',
-            'product',
-        ],
+        ['uuid', 'equals', 'sw-entity-single-select-stub', 'product'],
         ['uuid', 'equals', 'sw-entity-single-select-stub'],
         ['string', 'equalsAny', 'sw-multi-tag-select-stub'],
     ])('should have a disabled input with %s field type', async (fieldType, actualCondition, element, entity = '') => {
@@ -439,10 +434,7 @@ describe('src/module/sw-product-stream/component/sw-product-stream-value', () =>
         await flushPromises();
 
         const tags = wrapper.findAll('.sw-select-selection-list__item');
-        expect(tags.map((tag) => tag.text())).toEqual([
-            'foo',
-            'bar',
-        ]);
+        expect(tags.map((tag) => tag.text())).toEqual(['foo', 'bar']);
     });
 
     it('should add a value to an equalsAny condition', async () => {

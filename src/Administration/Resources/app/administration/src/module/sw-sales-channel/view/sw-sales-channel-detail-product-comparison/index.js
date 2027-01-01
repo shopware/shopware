@@ -14,14 +14,7 @@ const { warn } = Shopware.Utils.debug;
 export default {
     template,
 
-    inject: [
-        'salesChannelService',
-        'repositoryFactory',
-        'productExportService',
-        'entityMappingService',
-        'acl',
-        'feature',
-    ],
+    inject: ['salesChannelService', 'repositoryFactory', 'productExportService', 'entityMappingService', 'acl', 'feature'],
 
     mixins: [Mixin.getByName('notification'), Mixin.getByName('placeholder')],
 

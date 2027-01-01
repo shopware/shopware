@@ -41,12 +41,7 @@ async function createWrapper(props = {}) {
                                 <button class="close-btn" @click="$emit('close')">Close</button>
                             </div>
                         `,
-                        props: [
-                            'type',
-                            'text',
-                            'title',
-                            'textConfirm',
-                        ],
+                        props: ['type', 'text', 'title', 'textConfirm'],
                     },
                 },
                 mocks: {

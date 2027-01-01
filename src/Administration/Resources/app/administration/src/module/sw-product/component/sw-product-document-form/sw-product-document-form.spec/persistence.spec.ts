@@ -153,9 +153,7 @@ describe('sw-product-detail-base document save and reload', () => {
         expect(patchSpy).toHaveBeenCalledTimes(1);
         expect(patchSpy.mock.calls[0][0]).toBe(`/product/${variantId}`);
         expect(patchSpy.mock.calls[0][1]).toMatchObject({
-            documents: [
-                { id: documentId, productId: variantId, title: 'Variant manual', translations },
-            ],
+            documents: [{ id: documentId, productId: variantId, title: 'Variant manual', translations }],
         });
 
         store.product = await loadProduct(variantId, parentId, documentId, 'Variant manual');

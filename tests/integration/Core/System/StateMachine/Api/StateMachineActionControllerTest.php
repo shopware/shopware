@@ -299,7 +299,7 @@ class StateMachineActionControllerTest extends TestCase
         $order = $orderRepository->search(new Criteria([$orderId]), $salesChannelContext->getContext())->getEntities()->first();
         static::assertInstanceOf(OrderEntity::class, $order);
 
-        static::assertSame($order->getLanguageId(), Defaults::LANGUAGE_SYSTEM);
+        static::assertSame(Defaults::LANGUAGE_SYSTEM, $order->getLanguageId());
     }
 
     private function createShippingMethod(): string

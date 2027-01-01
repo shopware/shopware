@@ -135,7 +135,7 @@ class OrderPersisterTest extends TestCase
 
         static::assertNotNull($cart->getLineItems()->first());
 
-        static::assertSame($cart->getLineItems()->first()->getPayloadValue('customFields'), ['test' => 'test']);
+        static::assertSame(['test' => 'test'], $cart->getLineItems()->first()->getPayloadValue('customFields'));
 
         $order = new OrderEntity();
         $order->assign([
@@ -163,6 +163,6 @@ class OrderPersisterTest extends TestCase
 
         static::assertNotNull($cart->getLineItems()->first());
 
-        static::assertSame($cart->getLineItems()->first()->getPayloadValue('customFields'), []);
+        static::assertSame([], $cart->getLineItems()->first()->getPayloadValue('customFields'));
     }
 }

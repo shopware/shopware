@@ -369,7 +369,7 @@ class CartItemAddRouteTest extends TestCase
             ->expects($this->exactly($expectedCacheKey === null ? 0 : 1))
             ->method('ensureAccepted')
             ->willReturnCallback(static function (string $route, string $key, ?string $salesChannelId = null) use ($expectedCacheKey): void {
-                static::assertSame($route, RateLimiter::CART_ADD_LINE_ITEM);
+                static::assertSame(RateLimiter::CART_ADD_LINE_ITEM, $route);
                 static::assertSame($expectedCacheKey, $key);
                 static::assertSame(self::SALES_CHANNEL_ID, $salesChannelId);
             });

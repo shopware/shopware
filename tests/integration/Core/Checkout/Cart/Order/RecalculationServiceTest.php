@@ -852,7 +852,7 @@ class RecalculationServiceTest extends TestCase
         static::assertCount(1, $content['errors']);
 
         $errors = array_values($content['errors']);
-        static::assertSame($errors[0]['translatedMessage'], 'Promo code "some-random-code" could not be found.');
+        static::assertSame('Promo code "some-random-code" could not be found.', $errors[0]['translatedMessage']);
     }
 
     /**
@@ -1720,7 +1720,7 @@ class RecalculationServiceTest extends TestCase
         $order = $this->orderRepository->search($criteria, $versionContext)->getEntities()->get($orderId);
         static::assertNotNull($order);
         static::assertNotNull($order->getLineItems());
-        static::assertSame($order->getLineItems()->count(), 2);
+        static::assertSame(2, $order->getLineItems()->count());
 
         // delete all line items
         $ids = $order->getLineItems()->fmap(static fn (OrderLineItemEntity $lineItem): array => ['id' => $lineItem->getId()]);
@@ -1729,7 +1729,7 @@ class RecalculationServiceTest extends TestCase
         $order = $this->orderRepository->search($criteria, $versionContext)->getEntities()->get($orderId);
         static::assertNotNull($order);
         static::assertNotNull($order->getLineItems());
-        static::assertSame($order->getLineItems()->count(), 0);
+        static::assertSame(0, $order->getLineItems()->count());
 
         // recalculate order 2nd time
         $this->getBrowser()->request(
@@ -2248,18 +2248,18 @@ class RecalculationServiceTest extends TestCase
 
         static::assertNotNull($customLineItem);
         static::assertNotNull($customLineItem->getPrice());
-        static::assertSame($customLineItem->getPrice()->getUnitPrice(), 33.31);
-        static::assertSame($customLineItem->getPrice()->getQuantity(), 10);
-        static::assertSame($customLineItem->getPrice()->getTotalPrice(), 333.1);
+        static::assertSame(33.31, $customLineItem->getPrice()->getUnitPrice());
+        static::assertSame(10, $customLineItem->getPrice()->getQuantity());
+        static::assertSame(333.1, $customLineItem->getPrice()->getTotalPrice());
         $taxRule = $customLineItem->getPrice()->getTaxRules()->first();
         static::assertNotNull($taxRule);
-        static::assertSame($taxRule->getTaxRate(), 19.0);
-        static::assertSame($taxRule->getPercentage(), 100.0);
+        static::assertSame(19.0, $taxRule->getTaxRate());
+        static::assertSame(100.0, $taxRule->getPercentage());
         $calculatedTaxes = $customLineItem->getPrice()->getCalculatedTaxes()->first();
         static::assertNotNull($calculatedTaxes);
-        static::assertSame($calculatedTaxes->getPrice(), 333.1);
-        static::assertSame($calculatedTaxes->getTaxRate(), 19.0);
-        static::assertSame($calculatedTaxes->getTax(), 53.18);
+        static::assertSame(333.1, $calculatedTaxes->getPrice());
+        static::assertSame(19.0, $calculatedTaxes->getTaxRate());
+        static::assertSame(53.18, $calculatedTaxes->getTax());
 
         static::assertSame($order->getOrderDateTime()->format(Defaults::STORAGE_DATE_TIME_FORMAT), $orderDateTime->format(Defaults::STORAGE_DATE_TIME_FORMAT));
         static::assertSame($customLineItem->getPrice()->getTotalPrice() + $oldTotal, $order->getAmountTotal());
@@ -2365,7 +2365,7 @@ class RecalculationServiceTest extends TestCase
         static::assertCount(1, $content['errors']);
 
         $errors = array_values($content['errors']);
-        static::assertSame($errors[0]['translatedMessage'], 'Discount "GET5" has been added');
+        static::assertSame('Discount "GET5" has been added', $errors[0]['translatedMessage']);
         static::assertSame($stateId, $order->getStateId());
 
         return $order;
@@ -2463,7 +2463,7 @@ class RecalculationServiceTest extends TestCase
         static::assertCount(1, $content['errors']);
 
         $errors = array_values($content['errors']);
-        static::assertSame($errors[0]['translatedMessage'], 'Discount "auto promotion" has been added');
+        static::assertSame('Discount "auto promotion" has been added', $errors[0]['translatedMessage']);
         static::assertSame($stateId, $order->getStateId());
     }
 
@@ -2506,8 +2506,8 @@ class RecalculationServiceTest extends TestCase
         static::assertInstanceOf(OrderDeliveryEntity::class, $firstDelivery);
         static::assertInstanceOf(OrderDeliveryEntity::class, $secondDelivery);
 
-        static::assertSame($firstDelivery->getShippingCosts()->getTotalPrice(), 5.0);
-        static::assertSame($secondDelivery->getShippingCosts()->getTotalPrice(), -5.0);
+        static::assertSame(5.0, $firstDelivery->getShippingCosts()->getTotalPrice());
+        static::assertSame(-5.0, $secondDelivery->getShippingCosts()->getTotalPrice());
     }
 
     /**

@@ -188,10 +188,10 @@ class StoreControllerTest extends TestCase
         static::assertIsString($response);
 
         $response = json_decode($response, true, 512, \JSON_THROW_ON_ERROR);
-        static::assertSame($response['userInfo'], [
+        static::assertSame([
             'name' => 'John Doe',
             'email' => 'john.doe@shopware.com',
-        ]);
+        ], $response['userInfo']);
     }
 
     public function testCheckLoginWithMultipleStoreTokens(): void
@@ -223,10 +223,10 @@ class StoreControllerTest extends TestCase
         static::assertIsString($response);
 
         $response = json_decode($response, true, 512, \JSON_THROW_ON_ERROR);
-        static::assertSame($response['userInfo'], [
+        static::assertSame([
             'name' => 'John Doe',
             'email' => 'john.doe@shopware.com',
-        ]);
+        ], $response['userInfo']);
     }
 
     private function getStoreController(

@@ -201,11 +201,11 @@ class WebhookManagerTest extends TestCase
             ],
         ], $payload);
 
-        static::assertSame($message->getLanguageId(), Defaults::LANGUAGE_SYSTEM);
+        static::assertSame(Defaults::LANGUAGE_SYSTEM, $message->getLanguageId());
         static::assertSame($message->getAppId(), $webhook->appId);
         static::assertSame($message->getSecret(), $webhook->appSecret);
-        static::assertSame($message->getShopwareVersion(), '0.0.0');
-        static::assertSame($message->getUrl(), 'https://foo.bar');
+        static::assertSame('0.0.0', $message->getShopwareVersion());
+        static::assertSame('https://foo.bar', $message->getUrl());
         static::assertSame($message->getWebhookId(), $webhook->id);
         static::assertSame(['x-test-header' => 'test-header-val'], $message->getWebhookHeaders());
     }

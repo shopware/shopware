@@ -38,7 +38,7 @@ class HtmlSanitizerTest extends TestCase
         $filteredWithOverride = $this->sanitizer->sanitize($this->unfilteredString, ['h1' => ['style']], true);
         $filteredString = $this->sanitizer->sanitize($this->unfilteredString);
 
-        static::assertSame($filteredWithOverride, 'test');
+        static::assertSame('test', $filteredWithOverride);
         static::assertSame($this->unfilteredString, $filteredString);
     }
 
@@ -46,21 +46,21 @@ class HtmlSanitizerTest extends TestCase
     {
         $filteredString = $this->sanitizer->sanitize($this->unfilteredString, ['h1' => ['style']], true);
 
-        static::assertSame($filteredString, 'test');
+        static::assertSame('test', $filteredString);
     }
 
     public function testAllowedElementForbiddenAttribute(): void
     {
         $filteredString = $this->sanitizer->sanitize($this->unfilteredString, ['div' => []], true);
 
-        static::assertSame($filteredString, '<div>test</div>');
+        static::assertSame('<div>test</div>', $filteredString);
     }
 
     public function testForbiddenElementForbiddenAttribute(): void
     {
         $filteredString = $this->sanitizer->sanitize($this->unfilteredString, [], true);
 
-        static::assertSame($filteredString, 'test');
+        static::assertSame('test', $filteredString);
     }
 
     public function testAllowedElementAllowedAttribute(): void
@@ -98,7 +98,7 @@ class HtmlSanitizerTest extends TestCase
     public function testSanitizeNotThrowingOnNull(): void
     {
         $filteredString = $this->sanitizer->sanitize($this->unfilteredString, null, true);
-        static::assertSame($filteredString, 'test');
+        static::assertSame('test', $filteredString);
     }
 
     public function testAllowedByFieldSetConfig(): void

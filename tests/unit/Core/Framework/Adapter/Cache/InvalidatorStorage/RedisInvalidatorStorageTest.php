@@ -21,7 +21,7 @@ class RedisInvalidatorStorageTest extends TestCase
         $logger = static::createStub(LoggerInterface::class);
         $storage = new RedisInvalidatorStorage(new RedisStub(), $logger);
 
-        static::assertSame($storage->loadAndDelete(), []);
+        static::assertSame([], $storage->loadAndDelete());
 
         $storage->store(['foo', 'bar']);
 

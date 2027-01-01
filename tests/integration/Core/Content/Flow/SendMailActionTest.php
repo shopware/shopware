@@ -192,8 +192,8 @@ class SendMailActionTest extends TestCase
         $oldDocumentOrderVersionId = $oldDocument->getOrderVersionId();
 
         // new version is created
-        static::assertNotSame($newDocumentOrderVersionId, Defaults::LIVE_VERSION);
-        static::assertNotSame($oldDocumentOrderVersionId, Defaults::LIVE_VERSION);
+        static::assertNotSame(Defaults::LIVE_VERSION, $newDocumentOrderVersionId);
+        static::assertNotSame(Defaults::LIVE_VERSION, $oldDocumentOrderVersionId);
 
         $flowFactory = static::getContainer()->get(FlowFactory::class);
         $flow = $flowFactory->create($event);

@@ -296,7 +296,7 @@ class StornoRendererTest extends TestCase
 
         $operationStorno = new DocumentGenerateOperation($orderId);
 
-        static::assertSame($operationStorno->getOrderVersionId(), Defaults::LIVE_VERSION);
+        static::assertSame(Defaults::LIVE_VERSION, $operationStorno->getOrderVersionId());
         static::assertTrue($this->orderVersionExists($orderId, $operationStorno->getOrderVersionId()));
 
         $this->stornoRenderer->render(

@@ -316,7 +316,7 @@ class CreditNoteRendererTest extends TestCase
 
         $operationCreditNote = new DocumentGenerateOperation($orderId);
 
-        static::assertSame($operationCreditNote->getOrderVersionId(), Defaults::LIVE_VERSION);
+        static::assertSame(Defaults::LIVE_VERSION, $operationCreditNote->getOrderVersionId());
         static::assertTrue($this->orderVersionExists($orderId, $operationCreditNote->getOrderVersionId()));
 
         $this->creditNoteRenderer->render(
@@ -386,8 +386,8 @@ class CreditNoteRendererTest extends TestCase
         static::assertArrayHasKey($orderId, $errors);
 
         static::assertSame(
-            $errors[$orderId]->getMessage(),
-            'Unable to generate document. Credit notes can only be generated from the LIVE order context.'
+            'Unable to generate document. Credit notes can only be generated from the LIVE order context.',
+            $errors[$orderId]->getMessage()
         );
     }
 

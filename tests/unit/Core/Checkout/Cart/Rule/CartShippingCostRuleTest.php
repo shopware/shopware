@@ -184,10 +184,10 @@ class CartShippingCostRuleTest extends TestCase
         static::assertCount(2, $constraints);
 
         static::assertArrayHasKey('cartShippingCost', $constraints);
-        static::assertEquals($constraints['cartShippingCost'], [
+        static::assertEquals([
             new NotBlank(),
             new AtLeastOneOf([new Type('float'), new Type('int')]),
-        ]);
+        ], $constraints['cartShippingCost']);
 
         static::assertArrayHasKey('operator', $constraints);
         static::assertEquals(RuleConstraints::numericOperators(false), $constraints['operator']);

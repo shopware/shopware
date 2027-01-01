@@ -608,8 +608,8 @@ class ChangeCustomerProfileRouteTest extends TestCase
             ->fetchAssociative('SELECT * FROM newsletter_recipient WHERE status = "direct" AND email = ?', [$response['email']]);
         static::assertIsArray($newsletterRecipient);
 
-        static::assertSame($newsletterRecipient['first_name'], 'FirstName');
-        static::assertSame($newsletterRecipient['last_name'], 'LastName');
+        static::assertSame('FirstName', $newsletterRecipient['first_name']);
+        static::assertSame('LastName', $newsletterRecipient['last_name']);
     }
 
     public function testChangeWithAllowedAccountType(): void

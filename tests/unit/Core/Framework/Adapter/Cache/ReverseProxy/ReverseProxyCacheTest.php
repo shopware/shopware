@@ -118,7 +118,7 @@ class ReverseProxyCacheTest extends TestCase
         $store->write($request, $response);
 
         static::assertTrue($response->headers->has(HttpCacheKeyGenerator::INVALIDATION_STATES_HEADER));
-        static::assertSame($response->headers->get(HttpCacheKeyGenerator::INVALIDATION_STATES_HEADER), CacheStateSubscriber::STATE_LOGGED_IN);
+        static::assertSame(CacheStateSubscriber::STATE_LOGGED_IN, $response->headers->get(HttpCacheKeyGenerator::INVALIDATION_STATES_HEADER));
     }
 
     public function testPurge(): void

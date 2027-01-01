@@ -220,7 +220,7 @@ class DeliveryNoteRendererTest extends TestCase
 
         $operationDelivery = new DocumentGenerateOperation($orderId);
 
-        static::assertSame($operationDelivery->getOrderVersionId(), Defaults::LIVE_VERSION);
+        static::assertSame(Defaults::LIVE_VERSION, $operationDelivery->getOrderVersionId());
 
         $this->deliveryNoteRenderer->render(
             [$orderId => $operationDelivery],
@@ -228,7 +228,7 @@ class DeliveryNoteRendererTest extends TestCase
             new DocumentRendererConfig()
         );
 
-        static::assertNotSame($operationDelivery->getOrderVersionId(), Defaults::LIVE_VERSION);
+        static::assertNotSame(Defaults::LIVE_VERSION, $operationDelivery->getOrderVersionId());
     }
 
     public function testRenderListsOnlyTheLineItemsOfTheRequestedDelivery(): void

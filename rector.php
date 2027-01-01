@@ -11,6 +11,7 @@ use Rector\CodingStyle\Rector\FuncCall\FunctionFirstClassCallableRector;
 use Rector\Config\RectorConfig;
 use Rector\Php55\Rector\Class_\ClassConstantToSelfClassRector;
 use Rector\Php74\Rector\If_\IfToNullCoalescingAssignRector;
+use Rector\PHPUnit\CodeQuality\Rector\MethodCall\FlipAssertRector;
 use Rector\TypeDeclaration\Rector\ArrowFunction\AddArrowFunctionReturnTypeRector;
 use Rector\TypeDeclaration\Rector\ClassMethod\AddParamTypeBasedOnPHPUnitDataProviderRector;
 use Rector\TypeDeclaration\Rector\ClassMethod\ReturnNeverTypeRector;
@@ -59,6 +60,13 @@ return RectorConfig::configure()
             __DIR__ . '/tests/devops/Core/DevOps/StaticAnalyse/PHPStan/Rules/data/CodeCoverageIgnoreEvaluation/SingleLocalWriteClass.php',
             __DIR__ . '/tests/devops/Core/DevOps/StaticAnalyse/PHPStan/Rules/data/NoCreateMockWithoutExpectationsRule/AbstractBaseCases.php',
         ],
+
+        FlipAssertRector::class => [
+            // PHPStan rule fixture where the argument order is part of the case under test
+            __DIR__ . '/tests/devops/Core/DevOps/StaticAnalyse/PHPStan/Rules/data/AssertEqualsCanonicalizingListArgumentRule/Cases.php',
+            // the expected class comes from the data provider, $exception::class is the actual value
+            __DIR__ . '/tests/integration/Core/Content/ImportExport/Service/MappingServiceTest.php',
+        ],
     ])
     ->withCache(
         cacheDirectory: __DIR__ . '/var/cache/rector',
@@ -76,6 +84,9 @@ return RectorConfig::configure()
         StrlenZeroToIdenticalEmptyStringRector::class,
         TernaryEmptyArrayArrayDimFetchToCoalesceRector::class,
         SimplifyUselessVariableRector::class,
+
+        // tests
+        FlipAssertRector::class,
 
         // return types
         AddArrowFunctionReturnTypeRector::class,

@@ -1503,9 +1503,9 @@ class AppManagerTest extends TestCase
             ])->fetchAssociative();
 
         static::assertIsArray($appFlowAction);
-        static::assertSame($appFlowAction['name'], 'telegram.send.message');
-        static::assertSame($appFlowAction['url'], 'https://test-flow.com');
-        static::assertSame($appFlowAction['sw_icon'], 'default-communication-speech-bubbles');
+        static::assertSame('telegram.send.message', $appFlowAction['name']);
+        static::assertSame('https://test-flow.com', $appFlowAction['url']);
+        static::assertSame('default-communication-speech-bubbles', $appFlowAction['sw_icon']);
         $parameters = json_decode((string) $appFlowAction['parameters'], true, 512, \JSON_THROW_ON_ERROR);
         static::assertNotFalse($parameters);
         static::assertEquals(
@@ -1627,7 +1627,7 @@ class AppManagerTest extends TestCase
             ])->fetchAssociative();
 
         static::assertIsArray($appFlowEvent);
-        static::assertSame($appFlowEvent['name'], 'checkout.order.place.custom');
+        static::assertSame('checkout.order.place.custom', $appFlowEvent['name']);
 
         $aware = json_decode($appFlowEvent['aware'], true);
         static::assertNotNull($aware);

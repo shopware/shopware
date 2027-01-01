@@ -59,7 +59,7 @@ class ShopwarePasswordGrantTypeTest extends TestCase
         static::assertArrayHasKey('expires_in', $responseBodyData);
         static::assertArrayHasKey('access_token', $responseBodyData);
         static::assertArrayHasKey('refresh_token', $responseBodyData);
-        static::assertSame($responseBodyData['token_type'], 'Bearer');
+        static::assertSame('Bearer', $responseBodyData['token_type']);
     }
 
     public function testRespondToAccessTokenWithOAuthUser(): void
@@ -98,7 +98,7 @@ class ShopwarePasswordGrantTypeTest extends TestCase
         static::assertArrayHasKey('expires_in', $responseBodyData);
         static::assertArrayHasKey('access_token', $responseBodyData);
         static::assertArrayHasKey('refresh_token', $responseBodyData);
-        static::assertSame($responseBodyData['token_type'], 'Bearer');
+        static::assertSame('Bearer', $responseBodyData['token_type']);
 
         $tokenResult = $connection->createQueryBuilder()
             ->select('token')

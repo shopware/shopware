@@ -33,7 +33,7 @@ class McpToolResultFormatTest extends TestCase
         $meta = $structured['_meta'] ?? null;
         unset($structured['_meta']);
         static::assertEquals($text, $structured);
-        static::assertEquals(json_decode($result['content'][1]['text'], true, 512, \JSON_THROW_ON_ERROR), ['_meta' => $meta], 'the metadata block and `structuredContent` carry the same metadata');
+        static::assertEquals(['_meta' => $meta], json_decode($result['content'][1]['text'], true, 512, \JSON_THROW_ON_ERROR), 'the metadata block and `structuredContent` carry the same metadata');
         static::assertArrayHasKey('shopware/generatedAt', $result['_meta'] ?? []);
     }
 

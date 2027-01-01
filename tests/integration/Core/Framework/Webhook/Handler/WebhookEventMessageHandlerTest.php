@@ -104,12 +104,12 @@ class WebhookEventMessageHandlerTest extends TestCase
         $body = json_decode($payload, true, 512, \JSON_THROW_ON_ERROR);
 
         static::assertSame('POST', $request->getMethod());
-        static::assertSame($body['body'], 'payload');
+        static::assertSame('payload', $body['body']);
         static::assertGreaterThanOrEqual($body['timestamp'], $timestamp);
         static::assertTrue($request->hasHeader('sw-version'));
-        static::assertSame($request->getHeaderLine('sw-version'), '6.4');
-        static::assertSame($request->getHeaderLine(AuthMiddleware::SHOPWARE_USER_LANGUAGE), 'en-GB');
-        static::assertSame($request->getHeaderLine(AuthMiddleware::SHOPWARE_CONTEXT_LANGUAGE), Defaults::LANGUAGE_SYSTEM);
+        static::assertSame('6.4', $request->getHeaderLine('sw-version'));
+        static::assertSame('en-GB', $request->getHeaderLine(AuthMiddleware::SHOPWARE_USER_LANGUAGE));
+        static::assertSame(Defaults::LANGUAGE_SYSTEM, $request->getHeaderLine(AuthMiddleware::SHOPWARE_CONTEXT_LANGUAGE));
         static::assertTrue($request->hasHeader('shopware-shop-signature'));
         static::assertSame(
             hash_hmac('sha256', $payload, 's3cr3t'),
@@ -119,7 +119,7 @@ class WebhookEventMessageHandlerTest extends TestCase
         $webhookEventLog = $webhookEventLogRepository->search(new Criteria([$webhookEventId]), Context::createDefaultContext())->getEntities()->first();
 
         static::assertInstanceOf(WebhookEventLogEntity::class, $webhookEventLog);
-        static::assertSame($webhookEventLog->getDeliveryStatus(), WebhookEventLogDefinition::STATUS_SUCCESS);
+        static::assertSame(WebhookEventLogDefinition::STATUS_SUCCESS, $webhookEventLog->getDeliveryStatus());
         // Legacy envelopes (no partition key) get no rework headers — dispatch order isn't reliable.
         static::assertFalse($request->hasHeader('X-Shopware-Event-Id'));
         static::assertFalse($request->hasHeader('X-Shopware-Sequence'));
@@ -204,12 +204,12 @@ class WebhookEventMessageHandlerTest extends TestCase
         $body = json_decode($payload, true, 512, \JSON_THROW_ON_ERROR);
 
         static::assertSame('POST', $request->getMethod());
-        static::assertSame($body['body'], 'payload');
+        static::assertSame('payload', $body['body']);
         static::assertGreaterThanOrEqual($body['timestamp'], $timestamp);
         static::assertTrue($request->hasHeader('sw-version'));
-        static::assertSame($request->getHeaderLine('sw-version'), '6.4');
-        static::assertSame($request->getHeaderLine(AuthMiddleware::SHOPWARE_USER_LANGUAGE), 'en-GB');
-        static::assertSame($request->getHeaderLine(AuthMiddleware::SHOPWARE_CONTEXT_LANGUAGE), Defaults::LANGUAGE_SYSTEM);
+        static::assertSame('6.4', $request->getHeaderLine('sw-version'));
+        static::assertSame('en-GB', $request->getHeaderLine(AuthMiddleware::SHOPWARE_USER_LANGUAGE));
+        static::assertSame(Defaults::LANGUAGE_SYSTEM, $request->getHeaderLine(AuthMiddleware::SHOPWARE_CONTEXT_LANGUAGE));
         static::assertTrue($request->hasHeader('shopware-shop-signature'));
         static::assertSame(
             hash_hmac('sha256', $payload, 's3cr3t'),
@@ -219,7 +219,7 @@ class WebhookEventMessageHandlerTest extends TestCase
         $webhookEventLog = $webhookEventLogRepository->search(new Criteria([$webhookEventId]), Context::createDefaultContext())->getEntities()->first();
 
         static::assertInstanceOf(WebhookEventLogEntity::class, $webhookEventLog);
-        static::assertSame($webhookEventLog->getDeliveryStatus(), WebhookEventLogDefinition::STATUS_SUCCESS);
+        static::assertSame(WebhookEventLogDefinition::STATUS_SUCCESS, $webhookEventLog->getDeliveryStatus());
     }
 
     /**
@@ -276,12 +276,12 @@ class WebhookEventMessageHandlerTest extends TestCase
         $body = json_decode($payload, true, 512, \JSON_THROW_ON_ERROR);
 
         static::assertSame('POST', $request->getMethod());
-        static::assertSame($body['body'], 'payload');
+        static::assertSame('payload', $body['body']);
         static::assertGreaterThanOrEqual($body['timestamp'], $timestamp);
         static::assertTrue($request->hasHeader('sw-version'));
-        static::assertSame($request->getHeaderLine('sw-version'), '6.4');
-        static::assertSame($request->getHeaderLine(AuthMiddleware::SHOPWARE_USER_LANGUAGE), 'en-GB');
-        static::assertSame($request->getHeaderLine(AuthMiddleware::SHOPWARE_CONTEXT_LANGUAGE), Defaults::LANGUAGE_SYSTEM);
+        static::assertSame('6.4', $request->getHeaderLine('sw-version'));
+        static::assertSame('en-GB', $request->getHeaderLine(AuthMiddleware::SHOPWARE_USER_LANGUAGE));
+        static::assertSame(Defaults::LANGUAGE_SYSTEM, $request->getHeaderLine(AuthMiddleware::SHOPWARE_CONTEXT_LANGUAGE));
         static::assertTrue($request->hasHeader('shopware-shop-signature'));
         static::assertSame(
             hash_hmac('sha256', $payload, 's3cr3t'),
@@ -358,12 +358,12 @@ class WebhookEventMessageHandlerTest extends TestCase
         $webhookEventLog = $webhookEventLogRepository->search(new Criteria([$webhookEventId]), Context::createDefaultContext())->getEntities()->first();
 
         static::assertInstanceOf(WebhookEventLogEntity::class, $webhookEventLog);
-        static::assertSame($webhookEventLog->getDeliveryStatus(), WebhookEventLogDefinition::STATUS_QUEUED);
-        static::assertSame($webhookEventLog->getResponseStatusCode(), 500);
-        static::assertEquals($webhookEventLog->getResponseContent(), [
+        static::assertSame(WebhookEventLogDefinition::STATUS_QUEUED, $webhookEventLog->getDeliveryStatus());
+        static::assertSame(500, $webhookEventLog->getResponseStatusCode());
+        static::assertEquals([
             'headers' => [],
             'body' => '<h1>not json</h1>',
-        ]);
+        ], $webhookEventLog->getResponseContent());
     }
 
     public function testNetworkErrorThrowsWebhookFailed(): void

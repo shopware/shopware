@@ -97,7 +97,7 @@ class RepositoryIteratorTest extends TestCase
         while ($iterator->fetchIds()) {
             ++$totalFetchedIds;
         }
-        static::assertSame($totalFetchedIds, 3);
+        static::assertSame(3, $totalFetchedIds);
     }
 
     public function testFetchAutoIncrementDoesNotSkipBatches(): void

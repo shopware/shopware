@@ -339,9 +339,9 @@ class DocumentGeneratorTest extends TestCase
 
         $document = $generator->preview('invoice', $operation, 'deepLinkCode', $context);
 
-        static::assertSame($document->getContent(), 'html');
-        static::assertSame($document->getFileExtension(), 'html');
-        static::assertSame($document->getContentType(), 'text/html');
+        static::assertSame('html', $document->getContent());
+        static::assertSame('html', $document->getFileExtension());
+        static::assertSame('text/html', $document->getContentType());
     }
 
     #[TestWith([InvoiceRenderer::TYPE])]
@@ -710,8 +710,8 @@ class DocumentGeneratorTest extends TestCase
             static function (RenderedDocument|DocumentException $renderedDocument): void {
                 static::assertInstanceOf(RenderedDocument::class, $renderedDocument);
 
-                static::assertSame($renderedDocument->getFileExtension(), HtmlRenderer::FILE_EXTENSION);
-                static::assertSame($renderedDocument->getContentType(), HtmlRenderer::FILE_CONTENT_TYPE);
+                static::assertSame(HtmlRenderer::FILE_EXTENSION, $renderedDocument->getFileExtension());
+                static::assertSame(HtmlRenderer::FILE_CONTENT_TYPE, $renderedDocument->getContentType());
             },
         ];
 
@@ -727,8 +727,8 @@ class DocumentGeneratorTest extends TestCase
             static function (RenderedDocument|DocumentException $renderedDocument): void {
                 static::assertInstanceOf(RenderedDocument::class, $renderedDocument);
 
-                static::assertSame($renderedDocument->getFileExtension(), PdfRenderer::FILE_EXTENSION);
-                static::assertSame($renderedDocument->getContentType(), PdfRenderer::FILE_CONTENT_TYPE);
+                static::assertSame(PdfRenderer::FILE_EXTENSION, $renderedDocument->getFileExtension());
+                static::assertSame(PdfRenderer::FILE_CONTENT_TYPE, $renderedDocument->getContentType());
             },
         ];
 
@@ -744,8 +744,8 @@ class DocumentGeneratorTest extends TestCase
             static function (RenderedDocument|DocumentException $renderedDocument): void {
                 static::assertInstanceOf(DocumentException::class, $renderedDocument);
 
-                static::assertSame($renderedDocument->getErrorCode(), DocumentException::DOCUMENT_INVALID_RENDERER_TYPE);
-                static::assertSame($renderedDocument->getMessage(), 'Unable to find a document renderer with type "invoice"');
+                static::assertSame(DocumentException::DOCUMENT_INVALID_RENDERER_TYPE, $renderedDocument->getErrorCode());
+                static::assertSame('Unable to find a document renderer with type "invoice"', $renderedDocument->getMessage());
             },
         ];
     }

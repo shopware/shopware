@@ -48,9 +48,11 @@ data
 computed
   documentNumber: any
   documentNumberErrorMessage: any
+  documentNumberHint: any
   documentPreconditionsFulfilled: any
   htmlPreviewDisabled: any
   invalidInput: any
+  isTestOrder: any
   mediaRepository: any
   modalTitle: any
 

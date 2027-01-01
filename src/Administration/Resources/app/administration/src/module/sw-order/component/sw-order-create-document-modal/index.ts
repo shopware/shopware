@@ -80,8 +80,17 @@ export default Component.wrapComponentConfig({
             return this.selectedTechnicalName;
         },
 
+        /** The server derives the document numbers of test orders from the order number. */
+        isTestOrder(): boolean {
+            return !!this.order.isTest;
+        },
+
+        documentNumberHint(): string | null {
+            return this.isTestOrder ? this.$t('sw-order.documentModal.hintTestOrderDocumentNumber') : null;
+        },
+
         documentNumberErrorMessage(): { detail: string } | null {
-            if (!this.currentTechnicalName || this.documentConfig.documentNumber) {
+            if (!this.currentTechnicalName || this.documentConfig.documentNumber || this.isTestOrder) {
                 return null;
             }
 
@@ -148,7 +157,7 @@ export default Component.wrapComponentConfig({
         invalidInput(): boolean {
             return (
                 !this.currentTechnicalName ||
-                !this.documentConfig.documentNumber ||
+                (!this.isTestOrder && !this.documentConfig.documentNumber) ||
                 !this.documentConfig.documentDate ||
                 this.documentConfig.requestedFileFormats.length === 0 ||
                 (this.isReferencingOtherDocument && !this.referencedDocumentNumber) ||
@@ -296,6 +305,10 @@ export default Component.wrapComponentConfig({
         },
 
         async reserveDocumentNumber(technicalName: string, isPreview = false): Promise<string> {
+            if (this.isTestOrder) {
+                return '';
+            }
+
             const numberRangeService = this.numberRangeService as {
                 reserve: (type: string, salesChannelId: string, preview: boolean) => Promise<{ number: string }>;
             };

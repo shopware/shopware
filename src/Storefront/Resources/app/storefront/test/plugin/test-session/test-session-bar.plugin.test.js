@@ -6,11 +6,12 @@ import TestSessionBarPlugin from 'src/plugin/test-session/test-session-bar.plugi
 describe('TestSessionBarPlugin', () => {
     let bar;
     let resize;
+    let observe;
     let disconnect;
 
     beforeEach(() => {
         document.body.innerHTML = `
-            <div class="test-session-bar" data-test-session-bar="true" hidden>
+            <div class="test-session-bar sticky-top d-none" data-test-session-bar="true">
                 <p>Test session active: all orders will be marked as test orders.</p>
                 <form action="/test-session/end" method="post">
                     <button type="submit">End test session</button>
@@ -22,11 +23,12 @@ describe('TestSessionBarPlugin', () => {
 
         // jsdom has no ResizeObserver, so the tests call its callback
         resize = null;
+        observe = jest.fn();
         disconnect = jest.fn();
         global.ResizeObserver = jest.fn((callback) => {
             resize = callback;
 
-            return { observe: jest.fn(), disconnect };
+            return { observe, disconnect };
         });
     });
 
@@ -38,7 +40,7 @@ describe('TestSessionBarPlugin', () => {
     it('shows the bar', () => {
         new TestSessionBarPlugin(bar);
 
-        expect(bar.hidden).toBe(false);
+        expect(bar.classList.contains('d-none')).toBe(false);
     });
 
     it('shares the height of the shown bar, so the sticky cart summary sticks below it', () => {
@@ -53,6 +55,22 @@ describe('TestSessionBarPlugin', () => {
         Object.defineProperty(bar, 'offsetHeight', { configurable: true, value: 122 });
         resize();
 
+        expect(document.documentElement.style.getPropertyValue('--test-session-bar-height')).toBe('122px');
+    });
+
+    it('sticks below the staging notice', () => {
+        const notice = document.createElement('div');
+        notice.classList.add('storefront-staging-info');
+        document.body.prepend(notice);
+        Object.defineProperty(notice, 'offsetHeight', { value: 56 });
+        Object.defineProperty(bar, 'offsetHeight', { value: 66 });
+
+        new TestSessionBarPlugin(bar);
+        resize();
+
+        // the notice can wrap on its own
+        expect(observe).toHaveBeenCalledWith(notice);
+        expect(bar.style.top).toBe('56px');
         expect(document.documentElement.style.getPropertyValue('--test-session-bar-height')).toBe('122px');
     });
 

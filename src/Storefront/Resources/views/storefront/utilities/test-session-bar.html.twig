@@ -1,11 +1,10 @@
 {# @sw-package checkout #}
 
 {% block utilities_test_session_bar %}
-    <div class="test-session-bar sticky-top"
+    <div class="test-session-bar sticky-top d-none"
          role="region"
          aria-labelledby="test-session-bar-status"
-         data-test-session-bar="true"
-         hidden>
+         data-test-session-bar="true">
         {% block utilities_test_session_bar_inner %}
             <div class="container test-session-bar-container d-flex flex-wrap align-items-center justify-content-between gap-2">
                 {% block utilities_test_session_bar_message %}

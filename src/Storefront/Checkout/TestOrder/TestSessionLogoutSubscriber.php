@@ -49,7 +49,7 @@ class TestSessionLogoutSubscriber implements EventSubscriberInterface
         }
 
         // the customer imitation logs the current customer out first, but its admin goes on testing
-        if ($request->attributes->get('_route') === 'frontend.account.login.imitate-customer') {
+        if (\in_array($request->attributes->get('_route'), ['frontend.account.login.imitate-customer', 'store-api.account.imitate-customer-login'], true)) {
             return;
         }
 

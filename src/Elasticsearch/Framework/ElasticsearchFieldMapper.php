@@ -123,12 +123,10 @@ class ElasticsearchFieldMapper
             }
 
             $itemId = $item['id'] ?? '';
-            if (!isset($groupedItems[$itemId])) {
-                $groupedItems[$itemId] = [
-                    'id' => $itemId,
-                    '_count' => 1,
-                ];
-            }
+            $groupedItems[$itemId] ??= [
+                'id' => $itemId,
+                '_count' => 1,
+            ];
 
             foreach ($translatedFields as $field) {
                 if (($item[$field] ?? '') !== '') {
@@ -207,9 +205,7 @@ class ElasticsearchFieldMapper
 
             if ($type === CustomFieldTypes::HTML) {
                 if (\is_string($customField) && $customField !== '') {
-                    $text = ElasticsearchIndexingUtils::stripText(str_replace('<', ' <', $customField));
-                    $text = html_entity_decode($text, \ENT_QUOTES | \ENT_HTML5, 'UTF-8');
-                    $customFields[$name] = trim(preg_replace('/\s+/u', ' ', $text) ?? $text);
+                    $customFields[$name] = ElasticsearchIndexingUtils::stripHtml($customField);
                 }
 
                 continue;

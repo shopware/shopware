@@ -4,12 +4,7 @@
 import { mount } from '@vue/test-utils';
 import { setupCmsEnvironment } from 'src/module/sw-cms/test-utils';
 
-const currentDemoProducts = [
-    { id: 'PRODUCT-0' },
-    { id: 'PRODUCT-1' },
-    { id: 'PRODUCT-2' },
-    { id: 'PRODUCT-3' },
-];
+const currentDemoProducts = [{ id: 'PRODUCT-0' }, { id: 'PRODUCT-1' }, { id: 'PRODUCT-2' }, { id: 'PRODUCT-3' }];
 
 const defaultConfig = {
     config: {

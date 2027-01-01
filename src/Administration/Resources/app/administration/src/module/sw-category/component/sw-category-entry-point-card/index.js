@@ -79,10 +79,7 @@ export default {
         },
 
         hasHomePageSalesChannels() {
-            const unsupportedTypeIds = [
-                Shopware.Defaults.productComparisonTypeId,
-                Shopware.Defaults.agenticCommerceTypeId,
-            ];
+            const unsupportedTypeIds = [Shopware.Defaults.productComparisonTypeId, Shopware.Defaults.agenticCommerceTypeId];
 
             return this.category.navigationSalesChannels.some(
                 (salesChannel) => !unsupportedTypeIds.includes(salesChannel.typeId),

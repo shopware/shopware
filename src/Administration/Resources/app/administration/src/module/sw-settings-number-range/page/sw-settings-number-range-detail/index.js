@@ -15,13 +15,7 @@ const { mapPropertyErrors } = Component.getComponentHelper();
 export default {
     template,
 
-    inject: [
-        'numberRangeService',
-        'documentV2ApiService',
-        'repositoryFactory',
-        'acl',
-        'customFieldDataProviderService',
-    ],
+    inject: ['numberRangeService', 'documentV2ApiService', 'repositoryFactory', 'acl', 'customFieldDataProviderService'],
 
     mixins: [Mixin.getByName('notification'), Mixin.getByName('placeholder')],
 

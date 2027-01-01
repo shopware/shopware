@@ -4,6 +4,7 @@ namespace Shopware\Tests\Unit\Core\Content\Seo;
 
 use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
@@ -15,17 +16,21 @@ use Shopware\Core\Content\Seo\SeoUrlPersister;
 use Shopware\Core\Content\Seo\SeoUrlRoute\SeoUrlRouteInterface;
 use Shopware\Core\Content\Seo\SeoUrlRoute\SeoUrlRouteRegistry;
 use Shopware\Core\Content\Seo\SeoUrlUpdater;
+use Shopware\Core\Defaults;
+use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
-use Shopware\Core\System\Language\LanguageCollection;
-use Shopware\Core\System\Language\LanguageEntity;
+use Shopware\Core\System\Language\LanguageLoaderInterface;
 use Shopware\Core\System\SalesChannel\SalesChannelCollection;
 use Shopware\Core\System\SalesChannel\SalesChannelEntity;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 use Shopware\Storefront\Framework\Seo\SeoUrlRoute\ProductPageSeoUrlRoute;
+use Shopware\Tests\Unit\Core\System\Language\Stubs\StaticLanguageLoader;
 
 /**
  * @internal
+ *
+ * @phpstan-import-type LanguageData from LanguageLoaderInterface
  */
 #[Package('inventory')]
 #[CoversClass(SeoUrlUpdater::class)]
@@ -116,9 +121,7 @@ class SeoUrlUpdaterTest extends TestCase
         );
 
         $seoUrlUpdater = $this->createSeoUrlUpdater(
-            [
-                new LanguageCollection([]),
-            ],
+            [],
             [
                 new SalesChannelCollection([]),
             ],
@@ -151,15 +154,8 @@ class SeoUrlUpdaterTest extends TestCase
         $salesChannel = new SalesChannelEntity();
         $salesChannel->setId('testSalsesChannelId');
 
-        $language = new LanguageEntity();
-        $language->setId('testLanguageId');
-
         $seoUrlUpdater = $this->createSeoUrlUpdater(
-            [
-                new LanguageCollection([
-                    $language,
-                ]),
-            ],
+            ['testLanguageId' => ['id' => 'testLanguageId', 'code' => 'en-GB']],
             [
                 new SalesChannelCollection([
                     $salesChannel,
@@ -174,6 +170,56 @@ class SeoUrlUpdaterTest extends TestCase
         $this->seoUrlPersister->expects($this->once())->method('updateSeoUrls');
 
         $seoUrlUpdater->update(ProductPageSeoUrlRoute::ROUTE_NAME, []);
+    }
+
+    /**
+     * @return iterable<string, array{string, list<string>}>
+     */
+    public static function languageChainProvider(): iterable
+    {
+        yield 'language with a parent language' => ['child-language-id', ['child-language-id', 'parent-language-id', Defaults::LANGUAGE_SYSTEM]];
+        yield 'system language' => [Defaults::LANGUAGE_SYSTEM, [Defaults::LANGUAGE_SYSTEM]];
+        yield 'language with the system language as parent' => ['system-child-language-id', ['system-child-language-id', Defaults::LANGUAGE_SYSTEM]];
+    }
+
+    /**
+     * @param list<string> $expectedChain
+     */
+    #[DataProvider('languageChainProvider')]
+    public function testUpdateGeneratesInTheLanguageChainOfTheDomainLanguage(string $languageId, array $expectedChain): void
+    {
+        $this->connection->method('fetchAllAssociative')->willReturn([
+            ['salesChannelId' => 'sales-channel-id', 'languageId' => $languageId],
+        ]);
+        $this->connection->method('fetchAllKeyValue')->willReturn(['' => '{{ product.productNumber }}']);
+
+        $salesChannel = new SalesChannelEntity();
+        $salesChannel->setId('sales-channel-id');
+
+        $seoUrlUpdater = $this->createSeoUrlUpdater(
+            [
+                'child-language-id' => ['id' => 'child-language-id', 'code' => 'de-CH', 'parentId' => 'parent-language-id'],
+                'parent-language-id' => ['id' => 'parent-language-id', 'code' => 'de-DE', 'parentId' => null],
+                Defaults::LANGUAGE_SYSTEM => ['id' => Defaults::LANGUAGE_SYSTEM, 'code' => 'en-GB', 'parentId' => null],
+                'system-child-language-id' => ['id' => 'system-child-language-id', 'code' => 'en-US', 'parentId' => Defaults::LANGUAGE_SYSTEM],
+            ],
+            [new SalesChannelCollection([$salesChannel])],
+            [new ProductPageSeoUrlRoute(new ProductDefinition())]
+        );
+
+        $languageChains = [];
+        $this->seoUrlGenerator->expects($this->once())->method('generate')->willReturnCallback(
+            static function (array $ids, string $template, SeoUrlRouteInterface $route, Context $context) use (&$languageChains): array {
+                $languageChains[] = $context->getLanguageIdChain();
+
+                return [];
+            }
+        );
+        $this->seoUrlPersister->expects($this->once())->method('updateSeoUrls');
+
+        $seoUrlUpdater->update(ProductPageSeoUrlRoute::ROUTE_NAME, []);
+
+        static::assertSame([$expectedChain], $languageChains);
     }
 
     public function testResetToTemplateForceUpdatesTheGeneratedUrlWithoutWriteProtection(): void
@@ -256,35 +302,31 @@ class SeoUrlUpdaterTest extends TestCase
 
     private function createSeoUrlUpdaterForReset(): SeoUrlUpdater
     {
-        $language = new LanguageEntity();
-        $language->setId('language-id');
-
         $salesChannel = new SalesChannelEntity();
         $salesChannel->setId('sales-channel-id');
 
         return $this->createSeoUrlUpdater(
-            [new LanguageCollection([$language])],
+            ['language-id' => ['id' => 'language-id', 'code' => 'en-GB']],
             [new SalesChannelCollection([$salesChannel])],
             [new ProductPageSeoUrlRoute(new ProductDefinition())]
         );
     }
 
     /**
-     * @param LanguageCollection[] $languageSearches
+     * @param LanguageData $languages
      * @param SalesChannelCollection[] $salesChannelSearches
      * @param SeoUrlRouteInterface[] $seoUrlRoutes
      */
     private function createSeoUrlUpdater(
-        array $languageSearches = [],
+        array $languages = [],
         array $salesChannelSearches = [],
         array $seoUrlRoutes = []
     ): SeoUrlUpdater {
-        $languageRepository = new StaticEntityRepository($languageSearches);
         $this->seoUrlRouteRegistry = new SeoUrlRouteRegistry($seoUrlRoutes);
         $salesChannelRepository = new StaticEntityRepository($salesChannelSearches);
 
         return new SeoUrlUpdater(
-            $languageRepository,
+            new StaticLanguageLoader($languages),
             $this->seoUrlRouteRegistry,
             $this->seoUrlGenerator,
             $this->seoUrlPersister,

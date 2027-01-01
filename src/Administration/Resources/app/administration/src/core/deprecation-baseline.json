@@ -1,10 +1,4 @@
 {
-    "The component \"sw-agentic-commerce-tracking-config\" is deprecated and will be removed in Shopware v6.8.0.0.\nWill be removed.": {
-        "sw-agentic-commerce-tracking-config": [
-            "default",
-            "major"
-        ]
-    },
     "The component \"sw-order-document-settings-credit-note-modal\" is deprecated and will be removed in Shopware v6.9.0.0.\nRemoved with document generation v1.": {
         "sw-order-document-card > sw-order-document-settings-credit-note-modal": [
             "default",

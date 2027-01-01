@@ -48,6 +48,10 @@ export default function createLicenseViolationsService(storeService) {
             other: [],
         });
 
+        if (!Shopware.Service('acl').can('system.plugin_maintain')) {
+            return emptyViolationsResponse;
+        }
+
         if (hostname === '[::1]' || hostname === '127.0.0.1') {
             return emptyViolationsResponse;
         }
@@ -86,16 +90,7 @@ export default function createLicenseViolationsService(storeService) {
         }
 
         const hostnameParts = hostname.split('.').pop();
-        const allowlistDomains = [
-            'localhost',
-            'test',
-            'local',
-            'invalid',
-            'development',
-            'vm',
-            'next',
-            'example',
-        ];
+        const allowlistDomains = ['localhost', 'test', 'local', 'invalid', 'development', 'vm', 'next', 'example'];
 
         // if the user is on a allowlisted domain
         if (allowlistDomains.includes(hostnameParts) || hostname === 'ddev.site' || hostname.endsWith('.ddev.site')) {

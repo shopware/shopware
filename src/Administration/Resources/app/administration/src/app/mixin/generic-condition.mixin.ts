@@ -215,10 +215,7 @@ export default Mixin.register(
                     fieldClone.name,
                 ];
 
-                const placeholderPath = [
-                    ...snippetBasePath,
-                    SNIPPET.PLACEHOLDER,
-                ].join('.');
+                const placeholderPath = [...snippetBasePath, SNIPPET.PLACEHOLDER].join('.');
 
                 if (FIELD_TYPE_GROUP.ENTITY_SELECT.includes(fieldClone.type) && fieldClone.config.criteria) {
                     fieldClone.config.criteria = createCriteriaFromArray(fieldClone.config.criteria);

@@ -48,6 +48,18 @@ class ApiExceptionTest extends TestCase
         static::assertSame('message', $exception->getMessage());
     }
 
+    public function testAuthThrottled(): void
+    {
+        $previous = new \RuntimeException('limit exceeded');
+        $exception = ApiException::authThrottled(30, $previous);
+
+        static::assertSame(Response::HTTP_TOO_MANY_REQUESTS, $exception->getStatusCode());
+        static::assertSame(ApiException::API_AUTH_THROTTLED, $exception->getErrorCode());
+        static::assertSame('Auth throttled for 30 seconds.', $exception->getMessage());
+        static::assertSame(['seconds' => 30], $exception->getParameters());
+        static::assertSame($previous, $exception->getPrevious());
+    }
+
     public function testResolverNotFoundException(): void
     {
         $exception = ApiException::resolverNotFoundException('name');

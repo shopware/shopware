@@ -64,16 +64,7 @@ export async function probeTsMode(
     const relativePath = target.tsconfig.path;
     const tscPath = path.join(administrationRoot, 'node_modules', 'typescript', 'bin', 'tsc');
     const tsconfigPath = path.resolve(projectRoot, relativePath);
-    const probe = await runCommand(
-        process.execPath,
-        [
-            tscPath,
-            '--showConfig',
-            '--project',
-            tsconfigPath,
-        ],
-        projectRoot,
-    );
+    const probe = await runCommand(process.execPath, [tscPath, '--showConfig', '--project', tsconfigPath], projectRoot);
 
     if (probe.status !== 0) {
         const firstErrorLine =
@@ -123,12 +114,7 @@ export async function probeEslintMode(
     const eslintPath = path.join(administrationRoot, 'node_modules', 'eslint', 'bin', 'eslint.js');
     const probe = await runCommand(
         process.execPath,
-        [
-            eslintPath,
-            ...eslintBaseArguments,
-            '--print-config',
-            sampleFile,
-        ],
+        [eslintPath, ...eslintBaseArguments, '--print-config', sampleFile],
         projectRoot,
     );
 

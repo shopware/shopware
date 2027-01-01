@@ -51,9 +51,7 @@ class ExtensionLoader
      */
     public function loadFromArray(Context $context, array $data, ?string $locale = null): ExtensionStruct
     {
-        if ($locale === null) {
-            $locale = $this->localeProvider->getLocaleFromContext($context);
-        }
+        $locale ??= $this->localeProvider->getLocaleFromContext($context);
 
         $localeWithUnderscore = str_replace('-', '_', $locale);
         $data = $this->prepareArrayData($data, $localeWithUnderscore);
@@ -139,9 +137,7 @@ class ExtensionLoader
 
     public function getLocaleCodeFromLanguageId(Context $context, ?string $languageId = null): ?string
     {
-        if ($languageId === null) {
-            $languageId = $context->getLanguageId();
-        }
+        $languageId ??= $context->getLanguageId();
 
         $id = $this->getLocalesCodesFromLanguageIds([$languageId]);
 

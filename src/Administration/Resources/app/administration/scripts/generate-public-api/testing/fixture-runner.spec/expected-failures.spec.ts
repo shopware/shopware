@@ -85,10 +85,7 @@ describe('fixtureTests expected failures', () => {
             'report section blocks for the unit kind block-tree',
             inBothSnapshots(withFile('app/component/base/sw-example-card.api.md', 'blocks\n', 'slots\n')),
         ],
-        [
-            'index key blocks for the unit kind block-tree',
-            inBothSnapshots(withFile('index.json', '"blocks"', '"slots"')),
-        ],
+        ['index key blocks for the unit kind block-tree', inBothSnapshots(withFile('index.json', '"blocks"', '"slots"'))],
         [
             'contract member blocks for the unit kind block-contract',
             inBothSnapshots(withFile('app/component/base/sw-example-card.d.ts', 'blocks: {', 'slots: {')),

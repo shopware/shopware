@@ -40,15 +40,7 @@ export default {
     },
 
     computed: {
-        ...mapState(
-            () => Store.get('swFlow'),
-            [
-                'restrictedRules',
-                'flow',
-                'invalidSequences',
-                'sequences',
-            ],
-        ),
+        ...mapState(() => Store.get('swFlow'), ['restrictedRules', 'flow', 'invalidSequences', 'sequences']),
 
         sequenceRepository() {
             return this.repositoryFactory.create('flow_sequence');

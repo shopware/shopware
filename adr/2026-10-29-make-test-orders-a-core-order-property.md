@@ -60,8 +60,7 @@ There are two ways to get the state:
 Both need a dedicated ACL permission.
 A listener on context creation turns the session mark or the header token into the state once per request.
 Assembling a context for an existing order adds or removes the state to match `order.isTest`, so recalculation, admin edits and payment finalization see the order's mode and the converter keeps writing the flag consistently.
-A payment that starts after the order, for example a retry from the customer account, runs in the request's context, so the payment processor aligns the state with the order while the handler's `pay()` runs.
-Recurring payments and refunds keep the caller's context.
+A payment that starts after the order, for example a retry from the customer account, a renewal or a refund, runs in the caller's context, so the payment processors align the state with the order while the handler runs.
 
 Apps decide about the payment environment before the order exists, for example when they render a payment button.
 Every sales channel context core sends to an app, in the payment validation, checkout gateway, context gateway and tax provider payloads, carries `testMode: true` while the state is set, as does the token for app storefront requests; apps should not rely on how the states serialize.

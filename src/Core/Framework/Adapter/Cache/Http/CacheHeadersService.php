@@ -46,7 +46,7 @@ class CacheHeadersService
         $response->headers->set(PlatformRequest::HEADER_CURRENCY_ID, $context->getCurrencyId());
 
         $newVaryArray = array_merge($response->getVary(), HttpCacheVariantHeaders::HEADERS);
-        $newVaryArray = array_unique(array_map(static fn (string $v): string => \trim($v), $newVaryArray));
+        $newVaryArray = array_unique(array_map(\trim(...), $newVaryArray));
 
         $response->setVary($newVaryArray);
     }

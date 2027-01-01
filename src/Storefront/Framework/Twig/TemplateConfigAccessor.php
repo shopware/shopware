@@ -161,7 +161,7 @@ class TemplateConfigAccessor
 
         if (isset($importMap['styles'])) {
             $importMap['styles'] = array_map(
-                fn (string $path): string => $package->getUrl($path),
+                $package->getUrl(...),
                 $importMap['styles'],
             );
         }

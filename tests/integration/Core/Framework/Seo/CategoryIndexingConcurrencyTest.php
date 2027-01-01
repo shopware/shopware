@@ -410,7 +410,7 @@ class CategoryIndexingConcurrencyTest extends TestCase
         $this->connection->executeStatement('DELETE FROM seo_url WHERE route_name = :route', ['route' => self::ROUTE_NAME]);
 
         $categoryIds = array_map(
-            static fn (string $hex): string => Uuid::fromHexToBytes($hex),
+            Uuid::fromHexToBytes(...),
             [...$this->parentCategoryIds, ...$this->childCategoryIds],
         );
 

@@ -146,7 +146,7 @@ class SchemaUpdater
      */
     private function addAssociationFields(CustomEntitySchema $schema, string $name, array $fields): void
     {
-        $filtered = array_filter($fields, fn (array $field): bool => $this->isAssociation($field));
+        $filtered = array_filter($fields, $this->isAssociation(...));
         $this->addColumns($schema, $name, $filtered);
     }
 

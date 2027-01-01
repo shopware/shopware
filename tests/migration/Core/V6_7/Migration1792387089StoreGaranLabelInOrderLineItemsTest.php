@@ -292,7 +292,7 @@ class Migration1792387089StoreGaranLabelInOrderLineItemsTest extends TestCase
 
         static::assertCount(\count($lineItemIds), $payloads);
 
-        return array_map(static fn (string $payload): array => Json::decodeToArray($payload), $payloads);
+        return array_map(Json::decodeToArray(...), $payloads);
     }
 
     /**

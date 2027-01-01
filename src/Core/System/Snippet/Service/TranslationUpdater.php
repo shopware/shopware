@@ -35,7 +35,7 @@ readonly class TranslationUpdater
 
         $localesToLink = array_values(array_filter(
             $notRequiringUpdate,
-            fn (string $locale): bool => $this->translationLoader->hasTranslationFiles($locale),
+            $this->translationLoader->hasTranslationFiles(...),
         ));
 
         $known = $metadata->getKeys();
@@ -60,7 +60,7 @@ readonly class TranslationUpdater
     {
         $localesToLink = array_values(array_filter(
             $locales,
-            fn (string $locale): bool => $this->translationLoader->hasTranslationFiles($locale),
+            $this->translationLoader->hasTranslationFiles(...),
         ));
 
         return new TranslationInstallPlan(

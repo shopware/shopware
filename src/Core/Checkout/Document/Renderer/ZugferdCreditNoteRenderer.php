@@ -430,7 +430,7 @@ final class ZugferdCreditNoteRenderer extends AbstractDocumentRenderer
             'liveVersionId' => Uuid::fromHexToBytes(Defaults::LIVE_VERSION),
         ]);
 
-        return array_map(static fn ($id): string => Uuid::fromBytesToHex($id), $binaryIds);
+        return array_map(Uuid::fromBytesToHex(...), $binaryIds);
     }
 
     /**
@@ -463,6 +463,6 @@ final class ZugferdCreditNoteRenderer extends AbstractDocumentRenderer
             'creditTechnicalName' => ArrayParameterType::STRING,
         ]);
 
-        return array_map(static fn ($id): string => Uuid::fromBytesToHex($id), $binaryIds);
+        return array_map(Uuid::fromBytesToHex(...), $binaryIds);
     }
 }

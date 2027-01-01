@@ -48,7 +48,7 @@ class CartTotalPurchasePriceRuleTest extends TestCase
     public function testMatchWithCartRuleScope(string $operator, array $prices, float $total, bool $matches): void
     {
         $cart = new Cart('test-token');
-        $cart->setLineItems(new LineItemCollection(array_map(fn (float $price): LineItem => $this->createLineItem($price), $prices)));
+        $cart->setLineItems(new LineItemCollection(array_map($this->createLineItem(...), $prices)));
 
         $ruleScope = new CartRuleScope($cart, static::createStub(SalesChannelContext::class));
 

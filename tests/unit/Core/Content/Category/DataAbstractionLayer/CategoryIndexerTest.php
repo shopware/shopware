@@ -183,7 +183,7 @@ class CategoryIndexerTest extends TestCase
 
     public function testOnlySelectedUpdatersRunForQueuedCategoriesAndProductsAfterAMove(): void
     {
-        $children = array_map(static fn (): string => Uuid::randomHex(), range(1, 50));
+        $children = array_map(Uuid::randomHex(...), range(1, 50));
         $this->connectionMock->method('fetchFirstColumn')->willReturn([Uuid::randomHex()], $children);
         $decorator = static::createStub(CategoryIndexer::class);
         $decorator->method('getOptions')->willReturn([...$this->indexer->getOptions(), 'category.plugin']);
@@ -245,7 +245,7 @@ class CategoryIndexerTest extends TestCase
     #[DataProvider('productBatchCases')]
     public function testMovedCategoryQueuesItsProductsWithOnlyTheCategoryRelatedUpdaters(int $batchSize, int $productCount, array $expectedSizes): void
     {
-        $productIds = array_map(static fn (): string => Uuid::randomHex(), range(1, $productCount));
+        $productIds = array_map(Uuid::randomHex(...), range(1, $productCount));
 
         $connection = static::createStub(Connection::class);
         $connection->method('fetchFirstColumn')->willReturn($productIds, []);
@@ -327,7 +327,7 @@ class CategoryIndexerTest extends TestCase
     #[DataProvider('categoryBatchCases')]
     public function testUpdateChunksCategoriesUsingTheConfiguredBatchSize(int $batchSize, int $count, array $expectedSizes, bool $descendants): void
     {
-        $ids = array_map(static fn (): string => Uuid::randomHex(), range(1, $count));
+        $ids = array_map(Uuid::randomHex(...), range(1, $count));
         $written = $descendants ? [$ids[0]] : $ids;
         $context = Context::createDefaultContext();
         $event = new EntityWrittenContainerEvent($context, new NestedEventCollection([

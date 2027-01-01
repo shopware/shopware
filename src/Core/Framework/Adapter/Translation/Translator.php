@@ -99,7 +99,7 @@ class Translator extends AbstractTranslator
         }
 
         $defaultFallbackLocales = array_filter(array_map(
-            static fn (string $fallbackLocale): ?string => locale_canonicalize($fallbackLocale),
+            locale_canonicalize(...),
             $translator->getFallbackLocales()
         ));
 

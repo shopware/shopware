@@ -145,7 +145,7 @@ class SeoUrlTemplateChangeSubscriber implements EventSubscriberInterface
     private function loadRoutesForTemplates(array $templateIds): array
     {
         $bytes = array_values(array_map(
-            static fn (string $id): string => Uuid::fromHexToBytes($id),
+            Uuid::fromHexToBytes(...),
             $templateIds
         ));
 

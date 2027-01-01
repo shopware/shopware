@@ -2,7 +2,6 @@
 
 namespace Shopware\Core\Framework\DataAbstractionLayer\Search;
 
-use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\Filter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Parser\AggregationParser;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Parser\QueryStringParser;
 use Shopware\Core\Framework\Log\Package;
@@ -63,12 +62,12 @@ class CriteriaArrayConverter
 
         /** @var array<string, mixed> $array */
         if ($criteria->getFilters() !== []) {
-            $array['filter'] = array_map(static fn (Filter $filter): array => QueryStringParser::toArray($filter), $criteria->getFilters());
+            $array['filter'] = array_map(QueryStringParser::toArray(...), $criteria->getFilters());
         }
 
         /** @var array<string, mixed> $array */
         if ($criteria->getPostFilters() !== []) {
-            $array['post-filter'] = array_map(static fn (Filter $filter): array => QueryStringParser::toArray($filter), $criteria->getPostFilters());
+            $array['post-filter'] = array_map(QueryStringParser::toArray(...), $criteria->getPostFilters());
         }
 
         /** @var array<string, mixed> $array */

@@ -449,14 +449,14 @@ class OrderConverterTest extends TestCase
                 static fn (): ShopwareHttpException => CartException::addressNotFound(''),
             ],
             [
-                static fn (): ShopwareHttpException => OrderException::deliveryWithoutAddress(),
+                OrderException::deliveryWithoutAddress(...),
             ],
             [
-                static fn (): ShopwareHttpException => CartException::customerNotLoggedIn(),
+                CartException::customerNotLoggedIn(...),
                 false,
             ],
             [
-                static fn (): ShopwareHttpException => CartException::customerNotLoggedIn(),
+                CartException::customerNotLoggedIn(...),
                 false,
                 false,
             ],

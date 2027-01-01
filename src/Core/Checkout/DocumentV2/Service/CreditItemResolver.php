@@ -98,7 +98,7 @@ final readonly class CreditItemResolver
             'liveVersionId' => Uuid::fromHexToBytes(Defaults::LIVE_VERSION),
         ]);
 
-        return array_map(static fn ($id): string => Uuid::fromBytesToHex($id), $binaryIds);
+        return array_map(Uuid::fromBytesToHex(...), $binaryIds);
     }
 
     /**
@@ -127,6 +127,6 @@ final readonly class CreditItemResolver
             'creditTechnicalName' => ArrayParameterType::STRING,
         ]);
 
-        return array_map(static fn ($id): string => Uuid::fromBytesToHex($id), $binaryIds);
+        return array_map(Uuid::fromBytesToHex(...), $binaryIds);
     }
 }

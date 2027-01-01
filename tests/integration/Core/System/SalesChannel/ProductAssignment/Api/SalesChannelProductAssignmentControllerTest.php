@@ -102,7 +102,7 @@ class SalesChannelProductAssignmentControllerTest extends TestCase
     public function testItRejectsMoreProductGroupsThanTheLimitAllows(): void
     {
         $streamIds = array_map(
-            static fn (): string => Uuid::randomHex(),
+            Uuid::randomHex(...),
             range(1, SalesChannelProductAssignmentRequest::MAX_PRODUCT_STREAM_IDS + 1),
         );
 

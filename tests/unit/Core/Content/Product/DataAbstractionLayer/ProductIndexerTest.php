@@ -55,7 +55,7 @@ class ProductIndexerTest extends TestCase
     #[DataProvider('writtenProductBatchCases')]
     public function testUpdateChunksWrittenProducts(int $batchSize, int $count, array $expectedSizes): void
     {
-        $ids = array_map(static fn (): string => Uuid::randomHex(), range(1, $count));
+        $ids = array_map(Uuid::randomHex(...), range(1, $count));
         $context = Context::createDefaultContext();
         $event = new EntityWrittenContainerEvent($context, new NestedEventCollection([
             new EntityWrittenEvent(ProductDefinition::ENTITY_NAME, array_map(
@@ -105,7 +105,7 @@ class ProductIndexerTest extends TestCase
     public function testUpdateChunksRelatedProducts(int $batchSize, int $childCount, int $returnedSize, array $expectedQueuedSizes): void
     {
         $parent = Uuid::randomHex();
-        $children = array_map(static fn (): string => Uuid::randomHex(), range(1, $childCount));
+        $children = array_map(Uuid::randomHex(...), range(1, $childCount));
         $connection = static::createStub(Connection::class);
         $connection->method('fetchFirstColumn')->willReturn($children, []);
         $bus = new CollectingMessageBus();
@@ -257,7 +257,7 @@ class ProductIndexerTest extends TestCase
 
     public function testOnlySelectedUpdatersRunForSeparatelyQueuedVariantsAndWrittenProducts(): void
     {
-        $variants = array_map(static fn (): string => Uuid::randomHex(), range(1, 50));
+        $variants = array_map(Uuid::randomHex(...), range(1, 50));
         $connection = static::createStub(Connection::class);
         $connection->method('fetchFirstColumn')->willReturn($variants, []);
         $context = Context::createDefaultContext();

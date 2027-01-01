@@ -53,7 +53,7 @@ class ProductSearchKeywordAnalyzer implements ProductSearchKeywordAnalyzerInterf
                 $values[] = implode(' ', $values);
             }
 
-            $values = array_filter($values, static fn (string|array|Struct $value): bool => \is_scalar($value)); // Keep only scalar values
+            $values = array_filter($values, \is_scalar(...)); // Keep only scalar values
             $values = array_unique($values);
 
             foreach ($values as $value) {

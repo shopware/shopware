@@ -24913,6 +24913,9 @@
         "global.sw-condition.condition.orderDocumentTypeSentRule": [
             "app"
         ],
+        "global.sw-condition.condition.orderIsTestRule": [
+            "app"
+        ],
         "global.sw-condition.condition.orderStatusRule": [
             "app"
         ],

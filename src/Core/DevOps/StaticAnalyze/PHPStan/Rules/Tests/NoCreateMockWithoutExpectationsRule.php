@@ -866,7 +866,7 @@ class NoCreateMockWithoutExpectationsRule implements Rule
         }
 
         $setUp = $this->findSetUp($methods);
-        $testMethods = array_filter($methods, fn (ClassMethod $m): bool => $this->isTestMethod($m));
+        $testMethods = array_filter($methods, $this->isTestMethod(...));
         $helperMethods = array_filter(
             $methods,
             fn (ClassMethod $m): bool => !$this->isTestMethod($m) && mb_strtolower($m->name->name) !== 'setup'

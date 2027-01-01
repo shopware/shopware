@@ -462,7 +462,7 @@ class ProductStreamUpdaterTest extends TestCase
             ->withAnyParameters()
             ->willReturnCallback(static fn (callable $operation) => $operation());
 
-        $firstPage = array_map(static fn (): string => Uuid::randomHex(), range(1, $pageSize));
+        $firstPage = array_map(Uuid::randomHex(...), range(1, $pageSize));
         $allMatches = [...$firstPage, Uuid::randomHex()];
 
         $definition = new ProductDefinition();

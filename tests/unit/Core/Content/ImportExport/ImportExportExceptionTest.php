@@ -39,7 +39,7 @@ class ImportExportExceptionTest extends TestCase
     public static function exceptionProvider(): iterable
     {
         yield [
-            'exceptionFunction' => static fn (): ShopwareHttpException => ImportExportException::invalidFileAccessToken(),
+            'exceptionFunction' => ImportExportException::invalidFileAccessToken(...),
             'statusCode' => Response::HTTP_BAD_REQUEST,
             'errorCode' => 'CONTENT__IMPORT_EXPORT_FILE_INVALID_ACCESS_TOKEN',
             'message' => 'Access to file denied due to invalid access token',
@@ -109,7 +109,7 @@ class ImportExportExceptionTest extends TestCase
         ];
 
         yield [
-            'exceptionFunction' => static fn (): ImportExportException => ImportExportException::couldNotWriteToBuffer(),
+            'exceptionFunction' => ImportExportException::couldNotWriteToBuffer(...),
             'statusCode' => Response::HTTP_INTERNAL_SERVER_ERROR,
             'errorCode' => 'CONTENT__IMPORT_EXPORT__COULD_NOT_WRITE_TO_BUFFER',
             'message' => 'Could not write to buffer',
@@ -137,7 +137,7 @@ class ImportExportExceptionTest extends TestCase
         ];
 
         yield [
-            'exceptionFunction' => static fn (): ImportExportException => ImportExportException::filePathNotFound(),
+            'exceptionFunction' => ImportExportException::filePathNotFound(...),
             'statusCode' => Response::HTTP_BAD_REQUEST,
             'errorCode' => 'CONTENT__IMPORT_EXPORT__FILE_PATH_NOT_FOUND',
             'message' => 'File path does not exist.',
@@ -200,7 +200,7 @@ class ImportExportExceptionTest extends TestCase
         ];
 
         yield [
-            'exceptionFunction' => static fn (): ImportExportException => ImportExportException::profileSearchEmpty(),
+            'exceptionFunction' => ImportExportException::profileSearchEmpty(...),
             'statusCode' => Response::HTTP_NOT_FOUND,
             'errorCode' => 'CONTENT__IMPORT_EXPORT__PROFILE_SEARCH_EMPTY',
             'message' => 'The search for profiles returned no results.',

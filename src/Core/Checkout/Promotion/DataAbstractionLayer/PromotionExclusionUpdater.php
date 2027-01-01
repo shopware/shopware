@@ -248,12 +248,12 @@ class PromotionExclusionUpdater
             return [];
         }
 
-        $validValues = array_values(array_filter($hexIds, static fn (string $hexId): bool => Uuid::isValid($hexId)));
+        $validValues = array_values(array_filter($hexIds, Uuid::isValid(...)));
 
         if ($validValues === []) {
             return [];
         }
 
-        return array_map(static fn (string $id): string => Uuid::fromHexToBytes($id), $validValues);
+        return array_map(Uuid::fromHexToBytes(...), $validValues);
     }
 }

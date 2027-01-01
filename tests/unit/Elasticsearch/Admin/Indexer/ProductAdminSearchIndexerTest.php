@@ -326,7 +326,7 @@ class ProductAdminSearchIndexerTest extends TestCase
     {
         $productId = Uuid::randomHex();
         $documentId = Uuid::randomHex();
-        $variantIds = array_map(static fn (): string => Uuid::randomHex(), range(1, $variantCount));
+        $variantIds = array_map(Uuid::randomHex(...), range(1, $variantCount));
 
         $connection = $this->createMock(Connection::class);
         $connection->expects($this->once())->method('fetchFirstColumn')
@@ -412,7 +412,7 @@ class ProductAdminSearchIndexerTest extends TestCase
     public function testGetUpdatedIdsCountsVariantsWithOwnDocumentsOnceForTheFamilySize(): void
     {
         $productId = Uuid::randomHex();
-        $variantIds = array_map(static fn (): string => Uuid::randomHex(), range(1, 35));
+        $variantIds = array_map(Uuid::randomHex(...), range(1, 35));
         $variantsWithDocuments = \array_slice($variantIds, 0, 15);
 
         $connection = static::createStub(Connection::class);
@@ -695,7 +695,7 @@ class ProductAdminSearchIndexerTest extends TestCase
     public function testGetUpdatedIdsKeepsWrittenVariantsOnInheritedChange(int $batchSize, int $variantCount, bool $includeVariants): void
     {
         $productId = Uuid::randomHex();
-        $variantIds = array_map(static fn (): string => Uuid::randomHex(), range(1, $variantCount));
+        $variantIds = array_map(Uuid::randomHex(...), range(1, $variantCount));
         $writtenVariantId = $variantIds[0];
 
         $connection = static::createStub(Connection::class);

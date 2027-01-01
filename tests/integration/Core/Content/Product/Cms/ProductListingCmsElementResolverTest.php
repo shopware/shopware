@@ -523,6 +523,6 @@ class ProductListingCmsElementResolverTest extends TestCase
     {
         $sortings = $this->connection->fetchAllKeyValue('SELECT url_key, id FROM product_sorting;');
 
-        return array_map(static fn ($value): string => Uuid::fromBytesToHex($value), $sortings);
+        return array_map(Uuid::fromBytesToHex(...), $sortings);
     }
 }

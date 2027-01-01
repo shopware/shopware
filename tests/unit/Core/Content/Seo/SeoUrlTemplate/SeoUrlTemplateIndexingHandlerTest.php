@@ -347,6 +347,6 @@ class SeoUrlTemplateIndexingHandlerTest extends TestCase
      */
     private function randomHexIds(int $count): array
     {
-        return array_map(static fn (): string => Uuid::randomHex(), range(1, $count));
+        return array_map(Uuid::randomHex(...), range(1, $count));
     }
 }

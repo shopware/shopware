@@ -77,7 +77,7 @@ WHERE #table#.id IN (:ids)
 #table_version_aware#
 SQL;
 
-        $bytes = array_map(static fn ($id): string => Uuid::fromHexToBytes($id), $ids);
+        $bytes = array_map(Uuid::fromHexToBytes(...), $ids);
 
         /** @var ManyToManyIdField $field */
         foreach ($fields as $field) {

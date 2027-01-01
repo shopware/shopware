@@ -169,7 +169,7 @@ class ElasticsearchProductFetchTest extends TestCase
     private function fetch(string ...$keys): array
     {
         return static::getContainer()->get(ElasticsearchProductDefinition::class)->fetch(
-            Uuid::fromHexToBytesList(array_map(fn (string $key): string => $this->ids->get($key), $keys)),
+            Uuid::fromHexToBytesList(array_map($this->ids->get(...), $keys)),
             Context::createDefaultContext()
         );
     }

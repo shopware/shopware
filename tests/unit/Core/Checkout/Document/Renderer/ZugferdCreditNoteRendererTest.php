@@ -362,10 +362,10 @@ class ZugferdCreditNoteRendererTest extends TestCase
         $connection->method('fetchFirstColumn')
             ->willReturnCallback(static function (string $sql, array $params) use ($invoicedCreditIds, $creditNoteCreditIds): array {
                 if (\array_key_exists('creditTechnicalName', $params)) {
-                    return array_map(static fn (string $id): string => Uuid::fromHexToBytes($id), $creditNoteCreditIds);
+                    return array_map(Uuid::fromHexToBytes(...), $creditNoteCreditIds);
                 }
 
-                return array_map(static fn (string $id): string => Uuid::fromHexToBytes($id), $invoicedCreditIds);
+                return array_map(Uuid::fromHexToBytes(...), $invoicedCreditIds);
             });
 
         $eventDispatcher = static::createStub(EventDispatcherInterface::class);

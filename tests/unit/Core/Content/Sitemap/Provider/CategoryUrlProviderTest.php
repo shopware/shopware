@@ -346,7 +346,7 @@ class CategoryUrlProviderTest extends TestCase
             $categoryIds,
             $context
         );
-        \array_map(static fn (string $categoryId) => $categoryIdsFetchedEvent->filterId($categoryId), $filterIds);
+        \array_map($categoryIdsFetchedEvent->filterId(...), $filterIds);
 
         return $categoryIdsFetchedEvent;
     }

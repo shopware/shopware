@@ -1008,7 +1008,7 @@ class Migration1536233560BasicData extends MigrationStep
     private function getMediaFolderName(string $entity): string
     {
         $capitalizedEntityParts = array_map(
-            static fn (string $part): string => ucfirst($part),
+            ucfirst(...),
             explode('_', $entity)
         );
 

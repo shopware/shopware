@@ -18,13 +18,8 @@ describe('src/module/sw-order/acl', () => {
      * @see adr/2026-10-29-make-test-orders-a-core-order-property.md
      */
     it('should grant only the test order privilege with the test order permission', () => {
-        const privileges = Shopware.Service('privileges').getPrivilegesForAdminPrivilegeKeys([
-            'orders.create_test_orders',
-        ]);
+        const privileges = Shopware.Service('privileges').getPrivilegesForAdminPrivilegeKeys(['orders.create_test_orders']);
 
-        expect(privileges).toEqual([
-            'order:create:test',
-            'orders.create_test_orders',
-        ]);
+        expect(privileges).toEqual(['order:create:test', 'orders.create_test_orders']);
     });
 });

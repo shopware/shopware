@@ -16,6 +16,7 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\RateLimiter\Exception\RateLimitExceededException;
 use Shopware\Core\Framework\RateLimiter\RateLimiter;
 use Shopware\Core\Framework\RateLimiter\RateLimitKey;
+use Shopware\Core\Test\Annotation\DisabledFeatures;
 use Symfony\Bridge\PsrHttpMessage\Factory\PsrHttpFactory;
 use Symfony\Component\HttpFoundation\Request;
 
@@ -156,11 +157,34 @@ class AuthControllerTest extends TestCase
             static::createStub(Connection::class),
         );
 
-        $this->expectException(ApiException::class);
+        try {
+            $controller->token(Request::create('/api/oauth/token', 'POST'));
+            static::fail('A throttled login must throw an ApiException');
+        } catch (ApiException $exception) {
+            static::assertSame(ApiException::API_AUTH_THROTTLED, $exception->getErrorCode());
+        }
+    }
 
-        $request = Request::create('/api/oauth/token', 'POST', server: ['REMOTE_ADDR' => '10.0.0.1']);
-        $request->request->set('username', 'admin');
-        $controller->token($request);
+    #[DisabledFeatures(['v6.8.0.0'])]
+    public function testRateLimitThrowsNotificationCodeUntilNextMajor(): void
+    {
+        $rateLimiter = static::createStub(RateLimiter::class);
+        $rateLimiter->method('ensureAccepted')
+            ->willThrowException(new RateLimitExceededException(time() + 60));
+
+        $controller = new AuthController(
+            static::createStub(AuthorizationServer::class),
+            $this->createPsrFactory(),
+            $rateLimiter,
+            static::createStub(Connection::class),
+        );
+
+        try {
+            $controller->token(Request::create('/api/oauth/token', 'POST'));
+            static::fail('A throttled login must throw an ApiException');
+        } catch (ApiException $exception) {
+            static::assertSame(ApiException::API_NOTIFICATION_THROTTLED, $exception->getErrorCode());
+        }
     }
 
     #[DataProvider('transactionalGrantTypes')]

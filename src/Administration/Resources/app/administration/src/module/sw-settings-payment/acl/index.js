@@ -31,12 +31,7 @@ Shopware.Service('privileges').addPrivilegeMappingEntry({
             dependencies: ['payment.viewer', 'payment.editor'],
         },
         deleter: {
-            privileges: [
-                'payment_method:delete',
-                'customer:read',
-                'sales_channel:read',
-                'order_transaction:read',
-            ],
+            privileges: ['payment_method:delete', 'customer:read', 'sales_channel:read', 'order_transaction:read'],
             dependencies: ['payment.viewer', 'payment.editor'],
         },
     },

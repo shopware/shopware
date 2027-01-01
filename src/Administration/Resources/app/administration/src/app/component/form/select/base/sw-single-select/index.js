@@ -16,14 +16,7 @@ export default {
 
     inject: ['feature'],
 
-    emits: [
-        'update:value',
-        'item-selected',
-        'on-open-change',
-        'before-selection-clear',
-        'search',
-        'paginate',
-    ],
+    emits: ['update:value', 'item-selected', 'on-open-change', 'before-selection-clear', 'search', 'paginate'],
 
     mixins: [Mixin.getByName('remove-api-error')],
 

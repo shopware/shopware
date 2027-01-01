@@ -18,12 +18,7 @@ export default Component.wrapComponentConfig({
 
     inject: ['acl'],
 
-    emits: [
-        'auto-promotion-toggle',
-        'send-order-confirmation-mail-toggle',
-        'promotions-change',
-        'shipping-cost-change',
-    ],
+    emits: ['auto-promotion-toggle', 'send-order-confirmation-mail-toggle', 'promotions-change', 'shipping-cost-change'],
 
     props: {
         promotionCodes: {

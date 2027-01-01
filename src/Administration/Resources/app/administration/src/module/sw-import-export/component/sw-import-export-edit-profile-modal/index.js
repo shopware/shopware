@@ -14,12 +14,7 @@ const { mapPropertyErrors } = Shopware.Component.getComponentHelper();
 export default {
     template,
 
-    inject: [
-        'repositoryFactory',
-        'feature',
-        'importExportProfileMapping',
-        'importExportUpdateByMapping',
-    ],
+    inject: ['repositoryFactory', 'feature', 'importExportProfileMapping', 'importExportUpdateByMapping'],
 
     emits: ['profile-close', 'profile-save'],
 
@@ -52,13 +47,7 @@ export default {
     },
 
     computed: {
-        ...mapPropertyErrors('profile', [
-            'name',
-            'sourceEntity',
-            'delimiter',
-            'enclosure',
-            'type',
-        ]),
+        ...mapPropertyErrors('profile', ['name', 'sourceEntity', 'delimiter', 'enclosure', 'type']),
 
         isNew() {
             if (!this.profile || !this.profile.isNew) {

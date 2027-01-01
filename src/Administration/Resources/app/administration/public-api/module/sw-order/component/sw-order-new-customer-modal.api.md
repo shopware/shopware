@@ -102,5 +102,5 @@ position-ids
   sw-order-new-customer-modal  tabs  host=mt-tabs  block=sw_order_new_customer_modal_mt_tabs  [from v6.8.0]
 
 notes
-  unresolved computed ...mapPageErrors({ 'sw.order.new.customer.detail': { customer: [ 'firstName', 'l...
+  unresolved computed ...mapPageErrors({ 'sw.order.new.customer.detail': { customer: ['firstName', 'la...
 ```

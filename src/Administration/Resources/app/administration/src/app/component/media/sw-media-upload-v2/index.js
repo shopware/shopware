@@ -33,20 +33,9 @@ function isDuplicationException(error) {
 export default {
     template,
 
-    inject: [
-        'repositoryFactory',
-        'mediaService',
-        'mediaPresignedUploadService',
-        'feature',
-        'fileValidationService',
-    ],
+    inject: ['repositoryFactory', 'mediaService', 'mediaPresignedUploadService', 'feature', 'fileValidationService'],
 
-    emits: [
-        'media-drop',
-        'media-upload-sidebar-open',
-        'media-upload-remove-image',
-        'media-upload-add-file',
-    ],
+    emits: ['media-drop', 'media-upload-sidebar-open', 'media-upload-remove-image', 'media-upload-add-file'],
 
     mixins: [Mixin.getByName('notification')],
 

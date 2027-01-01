@@ -48,13 +48,7 @@ const errorText = (error: unknown): string => (error instanceof Error ? error.me
 
 const KEBAB_NAME = /^[a-z][a-z0-9]*(-[a-z0-9]+)+$/;
 const ADMIN_SRC = path.resolve(__dirname, '../../../src');
-const COMPONENT_CLASSES: ComponentReport['registration'][] = [
-    'register',
-    'extend',
-    'override',
-    'unregistered',
-    'ambiguous',
-];
+const COMPONENT_CLASSES: ComponentReport['registration'][] = ['register', 'extend', 'override', 'unregistered', 'ambiguous'];
 
 const SW_PACKAGE = /@sw-package\s+(\S+)/;
 const PUBLIC_ANNOTATION = /@public\b/;
@@ -166,19 +160,10 @@ function writeComponent(input: {
  * outside a work tree, where there is nothing to protect.
  */
 function findDirtyPaths(targetDir: string): string[] {
-    const status = spawnSync(
-        'git',
-        [
-            'status',
-            '--porcelain',
-            '--',
-            targetDir,
-        ],
-        {
-            cwd: targetDir,
-            encoding: 'utf8',
-        },
-    );
+    const status = spawnSync('git', ['status', '--porcelain', '--', targetDir], {
+        cwd: targetDir,
+        encoding: 'utf8',
+    });
 
     if (status.status !== 0) {
         return [];

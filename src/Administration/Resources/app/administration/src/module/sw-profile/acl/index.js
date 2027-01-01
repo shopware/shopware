@@ -7,13 +7,7 @@ Shopware.Service('privileges').addPrivilegeMappingEntry({
     key: 'user',
     roles: {
         update_profile: {
-            privileges: [
-                'user_change_me',
-                'user:read',
-                'user_config:read',
-                'user_config:update',
-                'user_config:create',
-            ],
+            privileges: ['user_change_me', 'user:read', 'user_config:read', 'user_config:update', 'user_config:create'],
             dependencies: [],
         },
     },

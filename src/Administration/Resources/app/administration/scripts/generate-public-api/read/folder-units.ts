@@ -52,16 +52,14 @@ export function folderUnits<Value>(
     parts: (folder: string, value: Value) => FolderParts,
 ): FolderUnit[] {
     const units = [...byFolder]
-        .map(
-            ([folder, value]): FolderUnit => ({
-                name: folderUnitName(folder),
-                folder,
-                file: folderReportFile(folder),
-                visibility: 'public',
-                states: BOTH_STATES,
-                ...parts(folder, value),
-            }),
-        )
+        .map(([folder, value]): FolderUnit => ({
+            name: folderUnitName(folder),
+            folder,
+            file: folderReportFile(folder),
+            visibility: 'public',
+            states: BOTH_STATES,
+            ...parts(folder, value),
+        }))
         .sort((a, b) => byCodePoint(a.name, b.name));
 
     assertUniqueFolderNames(word, units);

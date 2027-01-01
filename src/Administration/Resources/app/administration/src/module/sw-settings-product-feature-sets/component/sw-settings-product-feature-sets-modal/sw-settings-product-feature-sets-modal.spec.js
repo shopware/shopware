@@ -394,12 +394,7 @@ describe('src/module/sw-settings-product-feature-sets/component/sw-settings-prod
             return customFieldSearch[0];
         }
 
-        const fields = [
-            'name',
-            'type',
-            'config.label.de-DE',
-            'config.label.en-GB',
-        ];
+        const fields = ['name', 'type', 'config.label.de-DE', 'config.label.en-GB'];
 
         it('should rank exact matches above partial matches and sort by score first', async () => {
             const criteria = await searchCustomFields('Material');
@@ -441,11 +436,7 @@ describe('src/module/sw-settings-product-feature-sets/component/sw-settings-prod
             const criteria = await searchCustomFields('Material');
 
             expect(criteria.queries).toEqual(
-                [
-                    'name',
-                    'type',
-                    'config.label.en-GB',
-                ].flatMap((field) => [
+                ['name', 'type', 'config.label.en-GB'].flatMap((field) => [
                     { score: 500, query: { type: 'equals', field, value: 'Material' } },
                     { score: 250, query: { type: 'contains', field, value: 'Material' } },
                 ]),
@@ -458,11 +449,7 @@ describe('src/module/sw-settings-product-feature-sets/component/sw-settings-prod
             const criteria = await searchCustomFields('Material');
 
             expect(criteria.queries).toEqual(
-                [
-                    'name',
-                    'type',
-                    'config.label.de-DE',
-                ].flatMap((field) => [
+                ['name', 'type', 'config.label.de-DE'].flatMap((field) => [
                     { score: 500, query: { type: 'equals', field, value: 'Material' } },
                     { score: 250, query: { type: 'contains', field, value: 'Material' } },
                 ]),

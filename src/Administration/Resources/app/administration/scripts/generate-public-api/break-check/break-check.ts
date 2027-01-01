@@ -53,10 +53,7 @@ function foundBy(rule: Rule, change: ComparedUnit): Found[] {
             byElement.set(key, {
                 rule,
                 detection: known?.detection ?? detection,
-                states: [
-                    ...(known?.states ?? []),
-                    state,
-                ],
+                states: [...(known?.states ?? []), state],
             });
         });
     });
@@ -194,10 +191,9 @@ export function explainChanges(base: Model, head: Model): ExplainedFinding[] {
     const before = checkedUnits(base);
     const after = checkedUnits(head);
 
-    return [
-        ...reportedOnce(findingsBetween(before, after, head.flags)),
-        ...unitFindings(before, after, head.flags),
-    ].sort(inSummaryOrder);
+    return [...reportedOnce(findingsBetween(before, after, head.flags)), ...unitFindings(before, after, head.flags)].sort(
+        inSummaryOrder,
+    );
 }
 
 /**

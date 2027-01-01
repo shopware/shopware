@@ -2642,6 +2642,38 @@ After:
 <mt-url-field v-model="myValue" />
 ```
 
+### "mt-url-field" has no property "size" with value "medium" anymore
+
+Replace the value "medium" of the "size" prop with "default"
+
+Before:
+
+```html
+<sw-url-field size="medium" />
+```
+
+After:
+
+```html
+<mt-url-field size="default" />
+```
+
+### "mt-url-field" has no property "isInvalid" anymore
+
+Remove all occurrences of the "isInvalid" prop
+
+Before:
+
+```html
+<sw-url-field isInvalid />
+```
+
+After:
+
+```html
+<mt-url-field />
+```
+
 ### "mt-url-field" has no event "update:value" anymore
 Replace all occurrences of the "update:value" event with "update:model-value"
 
@@ -2673,22 +2705,6 @@ After:
 </mt-url-field>
 ```
 
-### "mt-url-field" has no slot "hint" anymore
-Remove all occurrences of the "hint" slot. There is no replacement for this slot.
-
-Before:
-```html
-<sw-url-field>
-    <template #hint>
-        My Hint
-    </template>
-</sw-url-field>
-```
-
-After:
-```html
-<mt-url-field />
-```
 ### Removal of "sw-progress-bar":
 The old "sw-progress-bar" component will be removed in the next major version. Please use the new "mt-progress-bar" component instead.
 

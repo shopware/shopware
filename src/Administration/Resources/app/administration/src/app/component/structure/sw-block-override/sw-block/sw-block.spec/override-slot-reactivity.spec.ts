@@ -72,14 +72,8 @@ describe('src/app/component/structure/sw-block-override/sw-block: override slot 
      * @see https://github.com/shopware/shopware/issues/19546
      */
     it.each([
-        [
-            'the default block is declared first',
-            false,
-        ],
-        [
-            'the override is declared first',
-            true,
-        ],
+        ['the default block is declared first', false],
+        ['the override is declared first', true],
     ])('re-renders overridden content when the surrounding slot scope changes, %s', async (_label, overrideFirst) => {
         const wrapper = await mountWithOverride({
             name: `override-reactivity-${overrideFirst ? 'first' : 'last'}`,

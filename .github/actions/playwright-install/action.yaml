@@ -1,23 +1,78 @@
 name: "Playwright install"
-description: "Install Chromium and its system packages for Playwright, timing out and retrying a stalled apt mirror"
+description: "Install Chromium (or chromium-headless-shell) and its system packages for Playwright, caching browsers and skipping apt when shared libraries are present"
 author: "shopware AG"
 
 inputs:
   working-directory:
     required: true
     description: Directory of the Playwright project
+  only-shell:
+    required: false
+    default: "true"
+    description: "Install only chromium-headless-shell and skip apt when its linked shared libraries are present; set to false for projects requiring full Chromium or font packages."
 
 runs:
   using: "composite"
   steps:
+    - name: Read Playwright metadata
+      id: playwright
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        SCRIPT: ${{ github.action_path }}/../../bin/js/playwright-browser.ts
+      run: node "$SCRIPT" meta .
+
+    - name: Restore Playwright browsers
+      id: browser-cache
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ steps.playwright.outputs.browsers-path }}
+        key: playwright-browsers-${{ runner.os }}-${{ runner.arch }}-${{ inputs.only-shell == 'true' && 'shell' || 'full' }}-${{ steps.playwright.outputs.version }}
+
+    - name: Check whether the Playwright browser is installed
+      id: browser-installed
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        SCRIPT: ${{ github.action_path }}/../../bin/js/playwright-browser.ts
+        ONLY_SHELL: ${{ inputs.only-shell }}
+      run: node "$SCRIPT" check-installed . "$ONLY_SHELL"
+
+    - name: Install Playwright browser
+      if: ${{ steps.browser-installed.outputs.installed != 'true' }}
+      uses: shopware/github-actions/npm-ci-retry@main
+      with:
+        working-directory: ${{ inputs.working-directory }}
+        # Retry transient CDN stalls or resets when downloading Chromium; time each attempt out so a hang triggers a retry.
+        command: ${{ inputs.only-shell == 'true' && 'timeout 10m npx playwright install --only-shell chromium' || 'timeout 10m npx playwright install chromium' }}
+
+    - name: Verify Playwright browser and check system libraries
+      id: deps-check
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        SCRIPT: ${{ github.action_path }}/../../bin/js/playwright-browser.ts
+        ONLY_SHELL: ${{ inputs.only-shell }}
+      run: node "$SCRIPT" check-deps . "$ONLY_SHELL"
+
+    # Save only when nothing was restored from cache and the runner did not already ship the browser;
+    # exact-key caching creates a single shared entry per Playwright version, OS, arch, and mode.
+    - name: Save Playwright browsers
+      if: ${{ steps.browser-cache.outputs.cache-hit != 'true' && steps.browser-installed.outputs.installed != 'true' }}
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ steps.playwright.outputs.browsers-path }}
+        key: playwright-browsers-${{ runner.os }}-${{ runner.arch }}-${{ inputs.only-shell == 'true' && 'shell' || 'full' }}-${{ steps.playwright.outputs.version }}
+
     - name: Wait for the dpkg lock instead of failing on it
+      if: ${{ steps.deps-check.outputs.needs-deps == 'true' }}
       shell: bash
       # timeout cannot stop the apt-get that Playwright runs through sudo, so it outlives a timed-out attempt and keeps holding the lock.
       run: echo 'DPkg::Lock::Timeout "300";' | sudo tee /etc/apt/apt.conf.d/99-dpkg-lock-timeout
 
     - name: Read the Playwright version and the runner image
       id: version
-      if: runner.environment == 'github-hosted'
+      if: ${{ steps.deps-check.outputs.needs-deps == 'true' && runner.environment == 'github-hosted' }}
       shell: bash
       working-directory: ${{ inputs.working-directory }}
       env:
@@ -27,7 +82,7 @@ runs:
     # Our runner image ships the system packages, so only the hosted runners download them.
     - name: Restore the system packages Playwright downloads
       id: apt-cache
-      if: runner.environment == 'github-hosted'
+      if: ${{ steps.deps-check.outputs.needs-deps == 'true' && runner.environment == 'github-hosted' }}
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ~/.cache/playwright-apt
@@ -36,22 +91,23 @@ runs:
           playwright-apt-${{ steps.version.outputs.image }}-${{ steps.version.outputs.version }}-
 
     - name: Hand the restored packages to apt
-      if: runner.environment == 'github-hosted'
+      if: ${{ steps.deps-check.outputs.needs-deps == 'true' && runner.environment == 'github-hosted' }}
       shell: bash
       env:
         SCRIPT: ${{ github.action_path }}/../../bin/js/playwright-apt-cache.ts
       run: node "$SCRIPT" restore ~/.cache/playwright-apt
 
-    - name: Install Playwright Browsers
+    - name: Install Playwright system packages
+      if: ${{ steps.deps-check.outputs.needs-deps == 'true' }}
       uses: shopware/github-actions/npm-ci-retry@main
       with:
         working-directory: ${{ inputs.working-directory }}
         # A stalled apt mirror hangs without failing, so the retry loop never fires; time each attempt out so it can retry (normal runtime is under a minute).
         # The dry run fails only when system packages are missing, so runners that have them (our runner image) skip apt and its mirrors.
-        command: timeout 10m bash -c 'npx playwright install-deps --dry-run chromium > /dev/null || { sudo apt-get update --allow-releaseinfo-change && npx playwright install-deps chromium; } && npx playwright install chromium'
+        command: timeout 10m bash -c 'npx playwright install-deps --dry-run chromium > /dev/null || { sudo apt-get update --allow-releaseinfo-change && npx playwright install-deps chromium; }'
 
     - name: Keep the downloaded packages for the next run
-      if: runner.environment == 'github-hosted'
+      if: ${{ steps.deps-check.outputs.needs-deps == 'true' && runner.environment == 'github-hosted' }}
       shell: bash
       env:
         SCRIPT: ${{ github.action_path }}/../../bin/js/playwright-apt-cache.ts
@@ -60,7 +116,7 @@ runs:
     # A pull request or merge queue run saves only when it restored nothing: its copy is of no use to other
     # pull requests and counts against the cache limit of the repository. The other runs keep the entry fresh.
     - name: Save the system packages
-      if: ${{ runner.environment == 'github-hosted' && steps.apt-cache.outputs.cache-hit != 'true' && (steps.apt-cache.outputs.cache-matched-key == '' || (github.event_name != 'pull_request' && github.event_name != 'merge_group')) }}
+      if: ${{ steps.deps-check.outputs.needs-deps == 'true' && runner.environment == 'github-hosted' && steps.apt-cache.outputs.cache-hit != 'true' && (steps.apt-cache.outputs.cache-matched-key == '' || (github.event_name != 'pull_request' && github.event_name != 'merge_group')) }}
       uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ~/.cache/playwright-apt

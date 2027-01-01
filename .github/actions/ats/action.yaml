@@ -94,12 +94,11 @@ runs:
         identity: CreatePR
       continue-on-error: true
 
-    - name: Start redis
+    - name: Start redis and mailpit in background
       shell: bash
-      run: docker run --name redis -p 6379:6379 -d "${DOCKER_HUB_REGISTRY:-docker.io}/library/redis:alpine"
-    - name: Start mailpit
-      shell: bash
-      run: docker run --name mailpit -p 1025:1025 -p 8025:8025 -d "${DOCKER_HUB_REGISTRY:-docker.io}/axllent/mailpit"
+      env:
+        SCRIPT: ${{ github.action_path }}/../../bin/js/ats-services.mjs
+      run: node "$SCRIPT" start
 
     - name: Define environment
       shell: bash
@@ -177,6 +176,13 @@ runs:
       uses: ./.github/actions/playwright-install
       with:
         working-directory: ${{ inputs.directory }}
+        only-shell: ${{ !contains(inputs.project, 'Visual') && 'true' || 'false' }}
+
+    - name: Wait for redis and mailpit
+      shell: bash
+      env:
+        SCRIPT: ${{ github.action_path }}/../../bin/js/ats-services.mjs
+      run: node "$SCRIPT" wait
 
     - name: Run your tests
       shell: bash
@@ -200,6 +206,19 @@ runs:
         name: ${{ inputs.artifact-prefix }}-${{ inputs.project }}-${{ inputs.shard }}-php${{ inputs.php-version }}${{ inputs.major && format('-{0}', inputs.major) || '' }}
         path: ${{ inputs.directory }}/test-results/
         retention-days: 3
+      continue-on-error: true
+
+    - name: Upload shop logs on failure
+      if: failure()
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: ${{ inputs.artifact-prefix }}-logs-${{ inputs.project }}-${{ inputs.shard }}-php${{ inputs.php-version }}${{ inputs.major && format('-{0}', inputs.major) || '' }}
+        path: |
+          var/log/
+          ${{ runner.temp }}/ats-services.log
+        if-no-files-found: ignore
+        retention-days: 3
+      # diagnostics only: a failed log upload must not mask the test result
       continue-on-error: true
 
     - name: Check if this run should attempt AWS operations

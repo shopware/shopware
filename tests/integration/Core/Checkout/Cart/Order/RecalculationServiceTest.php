@@ -1720,7 +1720,7 @@ class RecalculationServiceTest extends TestCase
         $order = $this->orderRepository->search($criteria, $versionContext)->getEntities()->get($orderId);
         static::assertNotNull($order);
         static::assertNotNull($order->getLineItems());
-        static::assertSame(2, $order->getLineItems()->count());
+        static::assertCount(2, $order->getLineItems());
 
         // delete all line items
         $ids = $order->getLineItems()->fmap(static fn (OrderLineItemEntity $lineItem): array => ['id' => $lineItem->getId()]);
@@ -1729,7 +1729,7 @@ class RecalculationServiceTest extends TestCase
         $order = $this->orderRepository->search($criteria, $versionContext)->getEntities()->get($orderId);
         static::assertNotNull($order);
         static::assertNotNull($order->getLineItems());
-        static::assertSame(0, $order->getLineItems()->count());
+        static::assertCount(0, $order->getLineItems());
 
         // recalculate order 2nd time
         $this->getBrowser()->request(

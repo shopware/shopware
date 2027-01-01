@@ -42,12 +42,7 @@ export function createSkeletonAdmin(projectRoot: string): string {
         'administration',
     );
 
-    for (const fileName of [
-        'admin-types.d.ts',
-        'spec-types.d.ts',
-        'eslint.mjs',
-        'legacy-twig.mjs',
-    ]) {
+    for (const fileName of ['admin-types.d.ts', 'spec-types.d.ts', 'eslint.mjs', 'legacy-twig.mjs']) {
         writeFile(path.join(administrationRoot, 'extension-tooling', fileName));
     }
 

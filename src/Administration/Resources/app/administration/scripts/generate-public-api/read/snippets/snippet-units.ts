@@ -106,10 +106,7 @@ function markersOf(files: string[], tree: SourceTree): Map<string, Marker[]> {
                 );
             }
 
-            markers.set(key, [
-                ...(markers.get(key) ?? []),
-                ...markersIn(text),
-            ]);
+            markers.set(key, [...(markers.get(key) ?? []), ...markersIn(text)]);
         });
     });
 

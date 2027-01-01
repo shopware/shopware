@@ -36,10 +36,7 @@ describe('components/sw-select-result-list', () => {
         const wrapper = mount(await wrapTestComponent('sw-select-result-list', { sync: true }), {
             attachTo: document.body,
             props: {
-                options: [
-                    { id: 'first' },
-                    { id: 'second' },
-                ],
+                options: [{ id: 'first' }, { id: 'second' }],
             },
             slots: {
                 'result-item': `<template #result-item="{ index }">

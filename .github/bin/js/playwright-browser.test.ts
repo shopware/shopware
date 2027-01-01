@@ -1,0 +1,154 @@
+import assert from 'node:assert/strict';
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import {
+    browserRevisions,
+    findInstalledExecutable,
+    missingSharedLibraries,
+    parseOnlyShell,
+    playwrightVersion,
+    resolveBrowsersPath,
+    shouldInstallDeps,
+} from './playwright-browser.ts';
+
+test('playwrightVersion reads playwright-core from the lockfile and fails when absent', () => {
+    assert.equal(playwrightVersion({ packages: { 'node_modules/playwright-core': { version: '1.62.1' } } }), '1.62.1');
+    assert.throws(() => playwrightVersion({ packages: {} }), /no node_modules\/playwright-core package/);
+    assert.throws(() => playwrightVersion({}), /no node_modules\/playwright-core package/);
+});
+
+test('parseOnlyShell accepts true and false and rejects other strings', () => {
+    assert.equal(parseOnlyShell('true'), true);
+    assert.equal(parseOnlyShell('false'), false);
+    assert.throws(() => parseOnlyShell(''), /Invalid only-shell value/);
+    assert.throws(() => parseOnlyShell('yes'), /Invalid only-shell value/);
+});
+
+test('resolveBrowsersPath follows Playwright defaults and PLAYWRIGHT_BROWSERS_PATH overrides', () => {
+    assert.equal(
+        resolveBrowsersPath('/repo/tests/acceptance', {}, '/home/runner', 'linux'),
+        '/home/runner/.cache/ms-playwright',
+    );
+    assert.equal(
+        resolveBrowsersPath('/repo/tests/acceptance', { XDG_CACHE_HOME: '/custom/cache' }, '/home/runner', 'linux'),
+        '/custom/cache/ms-playwright',
+    );
+    assert.equal(
+        resolveBrowsersPath('/repo/tests/acceptance', { PLAYWRIGHT_BROWSERS_PATH: '0' }, '/home/runner', 'linux'),
+        '/repo/tests/acceptance/node_modules/playwright-core/.local-browsers',
+    );
+    assert.equal(
+        resolveBrowsersPath('/repo/tests/acceptance', { PLAYWRIGHT_BROWSERS_PATH: '/opt/pw' }, '/home/runner', 'linux'),
+        '/opt/pw',
+    );
+    assert.equal(
+        resolveBrowsersPath('/repo/tests/acceptance', { PLAYWRIGHT_BROWSERS_PATH: 'local-pw' }, '/home/runner', 'linux'),
+        '/repo/tests/acceptance/local-pw',
+    );
+    assert.equal(
+        resolveBrowsersPath('/repo/tests/acceptance', {}, '/Users/dev', 'darwin'),
+        '/Users/dev/Library/Caches/ms-playwright',
+    );
+});
+
+test('browserRevisions returns default and override revisions and fails when missing', () => {
+    const browsersJson = {
+        browsers: [
+            { name: 'chromium-headless-shell', revision: '1234' },
+            { name: 'webkit', revision: '2336', revisionOverrides: { 'ubuntu20.04-x64': '2092', mac14: '2336' } },
+        ],
+    };
+
+    assert.deepEqual(browserRevisions(browsersJson, 'chromium-headless-shell'), ['1234']);
+    assert.deepEqual(browserRevisions(browsersJson, 'webkit'), ['2336', '2092']);
+    assert.throws(() => browserRevisions(browsersJson, 'chromium'), /has no "chromium" entry/);
+});
+
+test('findInstalledExecutable requires INSTALLATION_COMPLETE and an executable binary', () => {
+    const root = mkdtempSync(join(tmpdir(), 'playwright-browser-test-'));
+    try {
+        const incompleteDir = join(root, 'chromium_headless_shell-1000', 'chrome-headless-shell-linux64');
+        mkdirSync(incompleteDir, { recursive: true });
+        const incompleteBin = join(incompleteDir, 'chrome-headless-shell');
+        writeFileSync(incompleteBin, '#!/bin/sh\n');
+        chmodSync(incompleteBin, 0o755);
+
+        // Missing INSTALLATION_COMPLETE marker must not count as installed
+        assert.equal(findInstalledExecutable(root, 'chromium-headless-shell', ['1000']), null);
+
+        const nonExecDir = join(root, 'chromium_headless_shell-1001', 'chrome-headless-shell-linux64');
+        mkdirSync(nonExecDir, { recursive: true });
+        writeFileSync(join(root, 'chromium_headless_shell-1001', 'INSTALLATION_COMPLETE'), '');
+        const nonExecBin = join(nonExecDir, 'chrome-headless-shell');
+        writeFileSync(nonExecBin, '#!/bin/sh\n');
+        chmodSync(nonExecBin, 0o644);
+
+        assert.equal(findInstalledExecutable(root, 'chromium-headless-shell', ['1001']), null);
+
+        // Complete x64 install
+        const completeX64Dir = join(root, 'chromium_headless_shell-1234', 'chrome-headless-shell-linux64');
+        mkdirSync(completeX64Dir, { recursive: true });
+        writeFileSync(join(root, 'chromium_headless_shell-1234', 'INSTALLATION_COMPLETE'), '');
+        const x64Bin = join(completeX64Dir, 'chrome-headless-shell');
+        writeFileSync(x64Bin, '#!/bin/sh\n');
+        chmodSync(x64Bin, 0o755);
+
+        assert.equal(findInstalledExecutable(root, 'chromium-headless-shell', ['1234']), x64Bin);
+
+        // Complete arm64 install uses `headless_shell`
+        const completeArmDir = join(root, 'chromium_headless_shell-1235', 'chrome-linux');
+        mkdirSync(completeArmDir, { recursive: true });
+        writeFileSync(join(root, 'chromium_headless_shell-1235', 'INSTALLATION_COMPLETE'), '');
+        const armBin = join(completeArmDir, 'headless_shell');
+        writeFileSync(armBin, '#!/bin/sh\n');
+        chmodSync(armBin, 0o755);
+
+        assert.equal(findInstalledExecutable(root, 'chromium-headless-shell', ['1235']), armBin);
+    } finally {
+        rmSync(root, { recursive: true, force: true });
+    }
+});
+
+test('missingSharedLibraries parses resolved, missing, and unrecognized ldd output', () => {
+    const allPresent = [
+        '\tlinux-vdso.so.1 (0x00007fff12340000)',
+        '\tlibnss3.so => /lib/x86_64-linux-gnu/libnss3.so (0x00007f0000001000)',
+        '\tlibgbm.so.1 => /lib/x86_64-linux-gnu/libgbm.so.1 (0x00007f0000002000)',
+        '\t/lib64/ld-linux-x86-64.so.2 (0x00007f0000003000)',
+    ].join('\n');
+
+    assert.deepEqual(missingSharedLibraries(allPresent), []);
+
+    const someMissing = [
+        '\tlibnss3.so => /lib/x86_64-linux-gnu/libnss3.so (0x00007f0000001000)',
+        '\tlibxcb-dri3.so.0 => not found',
+        '\tlibatk-bridge-2.0.so.0 => not found',
+        '\tlibxcb-dri3.so.0 => not found',
+    ].join('\n');
+
+    assert.deepEqual(missingSharedLibraries(someMissing), ['libatk-bridge-2.0.so.0', 'libxcb-dri3.so.0']);
+    assert.equal(missingSharedLibraries(''), null);
+    assert.equal(missingSharedLibraries('not a dynamic executable'), null);
+});
+
+test('shouldInstallDeps skips apt only when only-shell is true and ldd resolves every library', () => {
+    const resolvedLdd = {
+        ok: true,
+        output: '\tlibnss3.so => /lib/x86_64-linux-gnu/libnss3.so (0x00007f0000001000)\n',
+    };
+
+    assert.equal(shouldInstallDeps(true, resolvedLdd).needsDeps, false);
+    assert.equal(shouldInstallDeps(false, resolvedLdd).needsDeps, true);
+    assert.equal(shouldInstallDeps(true, null).needsDeps, true);
+    assert.equal(shouldInstallDeps(true, { ok: false, output: resolvedLdd.output }).needsDeps, true);
+    assert.equal(shouldInstallDeps(true, { ok: true, output: '' }).needsDeps, true);
+
+    const missingDecision = shouldInstallDeps(true, {
+        ok: true,
+        output: '\tlibnss3.so => /lib/x86_64-linux-gnu/libnss3.so\n\tlibgbm.so.1 => not found\n',
+    });
+    assert.equal(missingDecision.needsDeps, true);
+    assert.match(missingDecision.reason, /libgbm\.so\.1/);
+});

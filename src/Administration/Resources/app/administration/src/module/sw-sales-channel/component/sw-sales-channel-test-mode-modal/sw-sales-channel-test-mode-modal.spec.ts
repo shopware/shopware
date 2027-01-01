@@ -38,7 +38,7 @@ const SAVED_DOMAINS: DomainEntity[] = [
 
 type WrapperOptions = {
     domains?: DomainEntity[];
-    savedDomains?: DomainEntity[];
+    savedDomains?: DomainEntity[] | null;
     isSavedActive?: boolean;
     isSavedInMaintenance?: boolean;
     isInMaintenance?: boolean;
@@ -251,8 +251,11 @@ describe('src/module/sw-sales-channel/component/sw-sales-channel-test-mode-modal
     });
 
     /** @characterization */
-    it('shows a hint without creating a test session while no domain of the sales channel is saved', async () => {
-        const { wrapper, create } = await createWrapper({ savedDomains: [] });
+    it.each([
+        ['no domain of the sales channel is saved', []],
+        ['the domains of the sales channel are not loaded', null],
+    ])('shows a hint without creating a test session while %s', async (_, savedDomains) => {
+        const { wrapper, create } = await createWrapper({ savedDomains });
 
         expect(create).not.toHaveBeenCalled();
         expect(wrapper.find('.sw-sales-channel-test-mode-modal__no-domains').text()).toBe(

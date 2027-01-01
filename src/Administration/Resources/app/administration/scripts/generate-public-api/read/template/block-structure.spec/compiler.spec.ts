@@ -12,10 +12,7 @@ import { staticAttribute } from '../template-nodes';
 import { runtimeComponents, vueTemplate } from './runtime-templates';
 import type { RuntimeComponent } from './runtime-templates';
 
-const TAG_ERRORS: number[] = [
-    ErrorCodes.X_INVALID_END_TAG,
-    ErrorCodes.X_MISSING_END_TAG,
-];
+const TAG_ERRORS: number[] = [ErrorCodes.X_INVALID_END_TAG, ErrorCodes.X_MISSING_END_TAG];
 
 const PROBE_TAG = 'sw-probe';
 
@@ -103,15 +100,7 @@ function containment(unit: ComponentUnit): (outer: string, inner: string | null)
             return false;
         }
 
-        return (
-            inner === outer ||
-            [...(parents.get(inner) ?? [])].some((parent) =>
-                inside(outer, parent, [
-                    ...seen,
-                    inner,
-                ]),
-            )
-        );
+        return inner === outer || [...(parents.get(inner) ?? [])].some((parent) => inside(outer, parent, [...seen, inner]));
     };
 
     return inside;
@@ -148,12 +137,7 @@ function acceptsElseIf(component: RuntimeComponent, block: string): boolean | nu
 /** `block: variable` for every variable of `candidates` that Vue resolves in every place of the block. */
 function scopeVariables(component: RuntimeComponent, candidates: string[]): string[] {
     const occurrences = blockOccurrences(component);
-    const attributes = [
-        UNKNOWN_VARIABLE,
-        ...candidates,
-    ]
-        .map((variable, index) => `:probe-${index}="${variable}"`)
-        .join(' ');
+    const attributes = [UNKNOWN_VARIABLE, ...candidates].map((variable, index) => `:probe-${index}="${variable}"`).join(' ');
     const { probes } = transformed(
         vueTemplate(
             component.tokens,

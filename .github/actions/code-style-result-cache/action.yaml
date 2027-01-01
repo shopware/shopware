@@ -1,0 +1,41 @@
+name: Restore the code style result cache
+description: Download the PHP-CS-Fixer result cache that the last trunk run of static-analysis-cache-warm.yml uploaded
+
+# An artifact, not an Actions cache: the repository's caches are above the 10 GB limit, and the small
+# result cache of trunk was evicted before a pull request read it. The calling job needs `actions: read`.
+# A missing or failed download only costs a check of all files: the fixer validates the cache per file.
+
+runs:
+  using: composite
+  steps:
+    - name: Find the latest result cache of trunk
+      id: find
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+      # a failed lookup must not fail the lint job, it leaves the output empty and all files are checked
+      continue-on-error: true
+      run: |
+        set -euo pipefail
+        run_id=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=code-style-result-cache&per_page=30" --jq '
+          [.artifacts[] | select(
+            .expired == false
+            and .workflow_run.head_branch == "trunk"
+            and .workflow_run.head_repository_id == .workflow_run.repository_id
+          )] | sort_by(.created_at) | last | .workflow_run.id // empty
+        ')
+        echo "run-id=$run_id" >> "$GITHUB_OUTPUT"
+        if [ -z "$run_id" ]; then
+          echo "::notice::No code style result cache of trunk found, all files are checked."
+        fi
+
+    - name: Download the result cache
+      if: steps.find.outputs.run-id != ''
+      # a failed download must not fail the lint job, all files are checked instead
+      continue-on-error: true
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      with:
+        name: code-style-result-cache
+        run-id: ${{ steps.find.outputs.run-id }}
+        github-token: ${{ github.token }}
+        path: var/cache/cs_fixer

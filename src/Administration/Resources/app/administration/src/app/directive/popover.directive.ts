@@ -39,14 +39,7 @@ const defaultConfig: PopoverConfig = {
     style: {},
 };
 
-const customStylingBlacklist = [
-    'width',
-    'position',
-    'top',
-    'left',
-    'right',
-    'bottom',
-];
+const customStylingBlacklist = ['width', 'position', 'top', 'left', 'right', 'bottom'];
 
 Directive.register('popover', {
     mounted(element, binding) {

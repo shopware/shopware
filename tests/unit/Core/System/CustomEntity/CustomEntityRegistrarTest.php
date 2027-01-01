@@ -133,4 +133,22 @@ class CustomEntityRegistrarTest extends TestCase
         static::assertSame('ce_test_one', $definitions[0]->getEntityName());
         static::assertInstanceOf(EntityRepository::class, $container->get($definitions[0]->getEntityName() . '.repository'));
     }
+
+    public function testCreatesTheRepositoryServicesOnFirstUse(): void
+    {
+        $container = new Container();
+        $definition = DynamicEntityDefinition::create('ce_test_one', [], [], $container);
+
+        // the container has none of the repository services yet, so this throws if the repository is not lazy
+        $repository = CustomEntityRegistrar::createRepository($container, $definition);
+
+        $container->set(EntityReaderInterface::class, static::createStub(EntityReaderInterface::class));
+        $container->set(VersionManager::class, static::createStub(VersionManager::class));
+        $container->set(EntitySearcherInterface::class, static::createStub(EntitySearcherInterface::class));
+        $container->set(EntityAggregatorInterface::class, static::createStub(EntityAggregatorInterface::class));
+        $container->set('event_dispatcher', static::createStub(EventDispatcherInterface::class));
+        $container->set(EntityLoadedEventFactory::class, static::createStub(EntityLoadedEventFactory::class));
+
+        static::assertSame($definition, $repository->getDefinition());
+    }
 }

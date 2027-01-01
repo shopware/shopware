@@ -111,10 +111,7 @@ describe('src/app/component/form/sw-maintain-currencies-modal', () => {
 
     it('should be able to restore inheritance', async () => {
         const wrapper = await createWrapper({
-            prices: [
-                ...prices,
-                { currencyId: '124' },
-            ],
+            prices: [...prices, { currencyId: '124' }],
         });
         await flushPromises();
 

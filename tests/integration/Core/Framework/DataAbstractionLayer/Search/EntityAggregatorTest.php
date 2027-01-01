@@ -1323,6 +1323,33 @@ class EntityAggregatorTest extends TestCase
         ];
     }
 
+    public function testDateHistogramKeysWeeksByTheirIsoWeekYear(): void
+    {
+        static::getContainer()->get('product.repository')->create([
+            (new ProductBuilder($this->ids, 'week-2020-01'))->price(100)->releaseDate('2019-12-30 10:00:00')->build(),
+            (new ProductBuilder($this->ids, 'week-2020-53-december'))->price(100)->releaseDate('2020-12-28 10:00:00')->build(),
+            (new ProductBuilder($this->ids, 'week-2020-53-january'))->price(100)->releaseDate('2021-01-01 10:00:00')->build(),
+        ], Context::createDefaultContext());
+
+        $criteria = new Criteria(
+            $this->ids->getList(['p-1', 'p-2', 'week-2020-01', 'week-2020-53-december', 'week-2020-53-january'])
+        );
+
+        $criteria->addAggregation(
+            new DateHistogramAggregation('release-histogram', 'product.releaseDate', DateHistogramAggregation::PER_WEEK)
+        );
+
+        $histogram = $this->aggregator
+            ->aggregate($this->definition, $criteria, Context::createDefaultContext())
+            ->get('release-histogram');
+
+        static::assertInstanceOf(DateHistogramResult::class, $histogram);
+        static::assertSame(
+            [['2019 01', 2], ['2020 01', 1], ['2020 53', 2]],
+            array_map(static fn (Bucket $bucket): array => [$bucket->getKey(), $bucket->getCount()], $histogram->getBuckets())
+        );
+    }
+
     public function testDateHistogramWithNestedAvg(): void
     {
         $context = Context::createDefaultContext();

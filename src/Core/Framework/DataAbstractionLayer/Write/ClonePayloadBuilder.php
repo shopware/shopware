@@ -45,7 +45,7 @@ use Symfony\Component\Validator\ConstraintViolationList;
  * @internal
  */
 #[Package('framework')]
-final class ClonePayloadBuilder
+final readonly class ClonePayloadBuilder
 {
     /**
      * How many levels of a parent-child tree (product variants, category children) a clone reads along.
@@ -54,7 +54,7 @@ final class ClonePayloadBuilder
      */
     private const MAX_CHILDREN_DEPTH = 30;
 
-    public function __construct(private readonly ClockInterface $clock)
+    public function __construct(private ClockInterface $clock)
     {
     }
 

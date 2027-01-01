@@ -16,9 +16,9 @@ use Shopware\Core\Service\Event\CommercialLicenseProvidedEvent;
  * @internal
  */
 #[Package('framework')]
-final class ServiceWebhookPolicy implements Policy
+final readonly class ServiceWebhookPolicy implements Policy
 {
-    public function __construct(private readonly ActiveAppsLoader $activeAppsLoader)
+    public function __construct(private ActiveAppsLoader $activeAppsLoader)
     {
     }
 

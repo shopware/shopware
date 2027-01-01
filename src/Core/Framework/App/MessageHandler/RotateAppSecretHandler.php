@@ -13,10 +13,10 @@ use Symfony\Component\Messenger\Attribute\AsMessageHandler;
  */
 #[Package('framework')]
 #[AsMessageHandler]
-final class RotateAppSecretHandler
+final readonly class RotateAppSecretHandler
 {
     public function __construct(
-        private readonly AppSecretRotationService $rotationService
+        private AppSecretRotationService $rotationService
     ) {
     }
 

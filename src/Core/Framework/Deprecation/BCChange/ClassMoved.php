@@ -21,11 +21,11 @@ use Shopware\Core\Framework\Log\Package;
  */
 #[Package('framework')]
 #[\Attribute(\Attribute::TARGET_CLASS | \Attribute::IS_REPEATABLE)]
-final class ClassMoved implements CallSiteCompatibilityChange, ExtenderCompatibilityChange
+final readonly class ClassMoved implements CallSiteCompatibilityChange, ExtenderCompatibilityChange
 {
     public function __construct(
-        public readonly string $version,
-        public readonly string $previousClassName,
+        public string $version,
+        public string $previousClassName,
     ) {
     }
 }

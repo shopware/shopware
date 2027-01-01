@@ -16,15 +16,15 @@ use Shopware\Core\Framework\Log\Package;
  */
 #[Package('framework')]
 #[\Attribute(\Attribute::TARGET_CLASS)]
-final class ClassHierarchyChange implements CallSiteCompatibilityChange, ExtenderCompatibilityChange
+final readonly class ClassHierarchyChange implements CallSiteCompatibilityChange, ExtenderCompatibilityChange
 {
     public function __construct(
-        public readonly string $version,
-        public readonly string $description,
+        public string $version,
+        public string $description,
         /**
          * @var class-string|null
          */
-        public readonly ?string $newParentClass = null,
+        public ?string $newParentClass = null,
     ) {
     }
 }

@@ -15,12 +15,12 @@ use Shopware\Core\Framework\Log\Package;
  */
 #[Package('framework')]
 #[\Attribute(\Attribute::TARGET_PROPERTY)]
-final class PropertyTypeNarrowing implements CallSiteCompatibilityChange, ExtenderCompatibilityChange
+final readonly class PropertyTypeNarrowing implements CallSiteCompatibilityChange, ExtenderCompatibilityChange
 {
     public function __construct(
-        public readonly string $version,
-        public readonly string $newType,
-        public readonly ?string $description = null,
+        public string $version,
+        public string $newType,
+        public ?string $description = null,
     ) {
     }
 }

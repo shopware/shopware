@@ -15,11 +15,11 @@ use Shopware\Core\Framework\Log\Package;
  */
 #[Package('framework')]
 #[\Attribute(\Attribute::TARGET_METHOD)]
-final class BecomesAbstract implements ExtenderCompatibilityChange
+final readonly class BecomesAbstract implements ExtenderCompatibilityChange
 {
     public function __construct(
-        public readonly string $version,
-        public readonly ?string $description = null,
+        public string $version,
+        public ?string $description = null,
     ) {
     }
 }

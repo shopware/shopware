@@ -27,16 +27,16 @@ use Symfony\Component\EventDispatcher\EventSubscriberInterface;
  * @internal
  */
 #[Package('fundamentals@after-sales')]
-final class CustomerNumberRangeSubscriber implements EventSubscriberInterface
+final readonly class CustomerNumberRangeSubscriber implements EventSubscriberInterface
 {
     /**
      * @param EntityRepository<CustomerCollection> $customerRepository
      */
     public function __construct(
-        private readonly CustomerNumberRangeConfigService $numberPatternConfigService,
-        private readonly CustomerNumberRangePatternMatcher $numberPatternMatcher,
-        private readonly AbstractIncrementStorage $incrementStorage,
-        private readonly EntityRepository $customerRepository,
+        private CustomerNumberRangeConfigService $numberPatternConfigService,
+        private CustomerNumberRangePatternMatcher $numberPatternMatcher,
+        private AbstractIncrementStorage $incrementStorage,
+        private EntityRepository $customerRepository,
     ) {
     }
 

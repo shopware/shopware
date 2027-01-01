@@ -15,15 +15,15 @@ use Shopware\Core\System\SalesChannel\SalesChannelContext;
  * @codeCoverageIgnore
  */
 #[Package('checkout')]
-final class LineItemsAddedBeforeCalculationEvent implements ShopwareSalesChannelEvent, CartEvent
+final readonly class LineItemsAddedBeforeCalculationEvent implements ShopwareSalesChannelEvent, CartEvent
 {
     /**
      * @param array<LineItem> $lineItems
      */
     public function __construct(
-        private readonly array $lineItems,
-        private readonly Cart $cart,
-        private readonly SalesChannelContext $salesChannelContext,
+        private array $lineItems,
+        private Cart $cart,
+        private SalesChannelContext $salesChannelContext,
     ) {
     }
 

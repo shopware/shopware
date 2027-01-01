@@ -14,7 +14,7 @@ use Shopware\Core\Framework\Log\Package;
  * @internal
  */
 #[Package('framework')]
-final class McpAllowlist
+final readonly class McpAllowlist
 {
     public const TOOLS = 'tools';
     public const RESOURCES = 'resources';
@@ -26,9 +26,9 @@ final class McpAllowlist
      * @param list<string>|null $prompts null = all prompts allowed
      */
     public function __construct(
-        public readonly ?array $tools,
-        public readonly ?array $resources,
-        public readonly ?array $prompts,
+        public ?array $tools,
+        public ?array $resources,
+        public ?array $prompts,
     ) {
     }
 

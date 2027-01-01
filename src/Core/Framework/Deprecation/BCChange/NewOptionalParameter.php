@@ -15,18 +15,18 @@ use Shopware\Core\Framework\Log\Package;
  */
 #[Package('framework')]
 #[\Attribute(\Attribute::TARGET_METHOD | \Attribute::IS_REPEATABLE)]
-final class NewOptionalParameter implements ExtenderCompatibilityChange
+final readonly class NewOptionalParameter implements ExtenderCompatibilityChange
 {
     /**
      * @param string $parameterName the name of the new parameter, without the leading `$`
      * @param mixed $defaultValue the default value of the new parameter
      */
     public function __construct(
-        public readonly string $version,
-        public readonly string $parameterName,
-        public readonly string $parameterType,
-        public readonly mixed $defaultValue = null,
-        public readonly ?string $description = null,
+        public string $version,
+        public string $parameterName,
+        public string $parameterType,
+        public mixed $defaultValue = null,
+        public ?string $description = null,
     ) {
     }
 }

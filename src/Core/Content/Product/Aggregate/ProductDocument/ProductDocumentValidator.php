@@ -27,7 +27,7 @@ use Symfony\Component\Validator\ConstraintViolationList;
  * @internal
  */
 #[Package('inventory')]
-final class ProductDocumentValidator implements EventSubscriberInterface
+final readonly class ProductDocumentValidator implements EventSubscriberInterface
 {
     public const VIOLATION_FILE_EXTENSION_NOT_ALLOWED = 'PRODUCT_DOCUMENT_FILE_EXTENSION_NOT_ALLOWED';
 
@@ -44,10 +44,10 @@ final class ProductDocumentValidator implements EventSubscriberInterface
      * @param EntityRepository<ProductDocumentCollection> $productDocumentRepository
      */
     public function __construct(
-        private readonly WriteOutcome $writeOutcome,
-        private readonly EntityRepository $mediaRepository,
-        private readonly ProductDocumentConfig $config,
-        private readonly EntityRepository $productDocumentRepository,
+        private WriteOutcome $writeOutcome,
+        private EntityRepository $mediaRepository,
+        private ProductDocumentConfig $config,
+        private EntityRepository $productDocumentRepository,
     ) {
     }
 

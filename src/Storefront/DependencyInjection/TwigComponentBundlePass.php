@@ -17,12 +17,12 @@ use Symfony\Component\Filesystem\Path;
  * @internal
  */
 #[Package('discovery')]
-final class TwigComponentBundlePass implements CompilerPassInterface
+final readonly class TwigComponentBundlePass implements CompilerPassInterface
 {
     private const COMPONENT_DIRECTORY = 'Resources/views/components';
 
     public function __construct(
-        private readonly Filesystem $filesystem = new Filesystem(),
+        private Filesystem $filesystem = new Filesystem(),
     ) {
     }
 

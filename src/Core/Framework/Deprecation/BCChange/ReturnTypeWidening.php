@@ -15,12 +15,12 @@ use Shopware\Core\Framework\Log\Package;
  */
 #[Package('framework')]
 #[\Attribute(\Attribute::TARGET_METHOD)]
-final class ReturnTypeWidening implements CallSiteCompatibilityChange
+final readonly class ReturnTypeWidening implements CallSiteCompatibilityChange
 {
     public function __construct(
-        public readonly string $version,
-        public readonly string $newType,
-        public readonly ?string $description = null,
+        public string $version,
+        public string $newType,
+        public ?string $description = null,
     ) {
     }
 }

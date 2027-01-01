@@ -24,20 +24,20 @@ use Symfony\Component\Messenger\MessageBusInterface;
  */
 #[Package('inventory')]
 #[AsMessageHandler]
-final class SeoUrlTemplateIndexingHandler
+final readonly class SeoUrlTemplateIndexingHandler
 {
     /**
      * @param iterable<EntitySeoUrlRouteInterface> $entitySeoUrlRoutes
      * @param positive-int $indexingBatchSize
      */
     public function __construct(
-        private readonly SeoUrlUpdater $seoUrlUpdater,
-        private readonly IteratorFactory $iteratorFactory,
-        private readonly DefinitionInstanceRegistry $definitionRegistry,
-        private readonly SeoUrlRouteRegistry $seoUrlRouteRegistry,
-        private readonly MessageBusInterface $messageBus,
-        private readonly iterable $entitySeoUrlRoutes,
-        private readonly int $indexingBatchSize = ProductIndexer::DEFAULT_INDEXING_BATCH_SIZE,
+        private SeoUrlUpdater $seoUrlUpdater,
+        private IteratorFactory $iteratorFactory,
+        private DefinitionInstanceRegistry $definitionRegistry,
+        private SeoUrlRouteRegistry $seoUrlRouteRegistry,
+        private MessageBusInterface $messageBus,
+        private iterable $entitySeoUrlRoutes,
+        private int $indexingBatchSize = ProductIndexer::DEFAULT_INDEXING_BATCH_SIZE,
     ) {
     }
 

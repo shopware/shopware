@@ -18,15 +18,15 @@ use Shopware\Core\Framework\Log\Package;
  */
 #[Package('framework')]
 #[\Attribute(\Attribute::TARGET_METHOD)]
-final class ExceptionChange implements CallSiteCompatibilityChange
+final readonly class ExceptionChange implements CallSiteCompatibilityChange
 {
     /**
      * @param list<class-string<\Throwable>> $newExceptions
      */
     public function __construct(
-        public readonly string $version,
-        public readonly array $newExceptions,
-        public readonly ?string $description = null,
+        public string $version,
+        public array $newExceptions,
+        public ?string $description = null,
     ) {
     }
 }

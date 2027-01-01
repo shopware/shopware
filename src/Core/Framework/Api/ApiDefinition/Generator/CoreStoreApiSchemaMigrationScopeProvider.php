@@ -8,7 +8,7 @@ use Shopware\Core\Framework\Log\Package;
  * @internal
  */
 #[Package('framework')]
-final class CoreStoreApiSchemaMigrationScopeProvider implements StoreApiSchemaMigrationScopeProviderInterface
+final readonly class CoreStoreApiSchemaMigrationScopeProvider implements StoreApiSchemaMigrationScopeProviderInterface
 {
     public const SCOPE = 'core';
 
@@ -19,7 +19,7 @@ final class CoreStoreApiSchemaMigrationScopeProvider implements StoreApiSchemaMi
         'Shopware\\Storefront\\',
     ];
 
-    private readonly string $schemaPath;
+    private string $schemaPath;
 
     public function __construct(
         ?string $schemaPath = null,

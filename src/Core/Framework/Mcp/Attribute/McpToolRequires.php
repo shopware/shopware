@@ -74,7 +74,7 @@ use Shopware\Core\Framework\Log\Package;
  */
 #[Package('framework')]
 #[\Attribute(\Attribute::TARGET_CLASS | \Attribute::IS_REPEATABLE)]
-final class McpToolRequires
+final readonly class McpToolRequires
 {
     /**
      * @param list<string> $operations
@@ -87,16 +87,16 @@ final class McpToolRequires
      * @param string|null $modeArgument the argument that names the one operation of $operations the call performs, or `upsert` to decide by the other conditions
      */
     public function __construct(
-        public readonly ?string $privilege = null,
-        public readonly ?string $entityParam = null,
-        public readonly array $operations = [],
-        public readonly ?string $whenArgument = null,
-        public readonly ?string $whenArgumentEquals = null,
-        public readonly bool $exceptDryRun = false,
-        public readonly ?string $recordsArgument = null,
-        public readonly ?string $operationsArgument = null,
-        public readonly ?string $entityKey = null,
-        public readonly ?string $modeArgument = null,
+        public ?string $privilege = null,
+        public ?string $entityParam = null,
+        public array $operations = [],
+        public ?string $whenArgument = null,
+        public ?string $whenArgumentEquals = null,
+        public bool $exceptDryRun = false,
+        public ?string $recordsArgument = null,
+        public ?string $operationsArgument = null,
+        public ?string $entityKey = null,
+        public ?string $modeArgument = null,
     ) {
     }
 }

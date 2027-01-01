@@ -8,7 +8,7 @@ use Shopware\Core\Framework\Log\Package;
  * @internal
  */
 #[Package('framework')]
-final class StoreApiSchemaMigrationReport implements \JsonSerializable
+final readonly class StoreApiSchemaMigrationReport implements \JsonSerializable
 {
     /**
      * @param list<string> $jsonOverridesPhpGenerated
@@ -16,9 +16,9 @@ final class StoreApiSchemaMigrationReport implements \JsonSerializable
      * @param list<string> $jsonWithoutPhpGenerated
      */
     public function __construct(
-        public readonly array $jsonOverridesPhpGenerated,
-        public readonly array $phpGeneratedOnly,
-        public readonly array $jsonWithoutPhpGenerated,
+        public array $jsonOverridesPhpGenerated,
+        public array $phpGeneratedOnly,
+        public array $jsonWithoutPhpGenerated,
     ) {
     }
 

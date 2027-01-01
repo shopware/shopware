@@ -15,16 +15,16 @@ use Shopware\Core\Framework\Log\Package;
  */
 #[Package('framework')]
 #[\Attribute(\Attribute::TARGET_METHOD | \Attribute::IS_REPEATABLE)]
-final class ParameterTypeWidening implements ExtenderCompatibilityChange
+final readonly class ParameterTypeWidening implements ExtenderCompatibilityChange
 {
     /**
      * @param string $parameterName the name of the parameter, without the leading `$`
      */
     public function __construct(
-        public readonly string $version,
-        public readonly string $parameterName,
-        public readonly string $newType,
-        public readonly ?string $description = null,
+        public string $version,
+        public string $parameterName,
+        public string $newType,
+        public ?string $description = null,
     ) {
     }
 }

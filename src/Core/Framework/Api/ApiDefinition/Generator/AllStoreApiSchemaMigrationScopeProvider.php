@@ -9,14 +9,14 @@ use Shopware\Core\Framework\Log\Package;
  * @internal
  */
 #[Package('framework')]
-final class AllStoreApiSchemaMigrationScopeProvider implements StoreApiSchemaMigrationScopeProviderInterface
+final readonly class AllStoreApiSchemaMigrationScopeProvider implements StoreApiSchemaMigrationScopeProviderInterface
 {
     public const SCOPE = 'all';
 
-    private readonly string $schemaPath;
+    private string $schemaPath;
 
     public function __construct(
-        private readonly BundleSchemaPathCollection $bundleSchemaPathCollection,
+        private BundleSchemaPathCollection $bundleSchemaPathCollection,
         ?string $schemaPath = null,
     ) {
         $this->schemaPath = $schemaPath ?? __DIR__ . '/Schema/StoreApi';

@@ -21,18 +21,18 @@ use Shopware\Core\Framework\Sso\UserService\UserService;
  * @internal
  */
 #[Package('framework')]
-final class GrantTypeFactory
+final readonly class GrantTypeFactory
 {
     public function __construct(
-        private readonly UserRepositoryInterface $userRepository,
-        private readonly RefreshTokenRepository $refreshTokenRepository,
-        private readonly AuthCodeRepositoryInterface $authCodeRepository,
-        private readonly UserService $userService,
-        private readonly ExternalTokenService $tokenService,
-        private readonly ClockInterface $clock,
-        private readonly PublicClientRegistry $publicClients,
-        private readonly string $refreshTokenTtl = 'P1W',
-        private readonly string $authCodeTtl = 'PT5M',
+        private UserRepositoryInterface $userRepository,
+        private RefreshTokenRepository $refreshTokenRepository,
+        private AuthCodeRepositoryInterface $authCodeRepository,
+        private UserService $userService,
+        private ExternalTokenService $tokenService,
+        private ClockInterface $clock,
+        private PublicClientRegistry $publicClients,
+        private string $refreshTokenTtl = 'P1W',
+        private string $authCodeTtl = 'PT5M',
     ) {
     }
 

@@ -15,15 +15,15 @@ use Shopware\Core\Framework\Log\Package;
  */
 #[Package('framework')]
 #[\Attribute(\Attribute::TARGET_METHOD | \Attribute::TARGET_PROPERTY)]
-final class VisibilityChange implements CallSiteCompatibilityChange, ExtenderCompatibilityChange
+final readonly class VisibilityChange implements CallSiteCompatibilityChange, ExtenderCompatibilityChange
 {
     /**
      * @param 'protected'|'private' $newVisibility
      */
     public function __construct(
-        public readonly string $version,
-        public readonly string $newVisibility,
-        public readonly ?string $description = null,
+        public string $version,
+        public string $newVisibility,
+        public ?string $description = null,
     ) {
     }
 }

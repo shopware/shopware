@@ -18,11 +18,11 @@ use Shopware\Core\Framework\Log\Package;
  * @implements Rule<FuncCall>
  */
 #[Package('framework')]
-final class NoLocaleAwareSprintfFloatRule implements Rule
+final readonly class NoLocaleAwareSprintfFloatRule implements Rule
 {
     private const ERROR_MESSAGE = 'Do not use the locale-aware %f specifier in sprintf(). Use %F for locale-independent float serialization.';
 
-    public function __construct(private readonly ReflectionProvider $reflectionProvider)
+    public function __construct(private ReflectionProvider $reflectionProvider)
     {
     }
 

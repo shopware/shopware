@@ -15,16 +15,16 @@ use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
  * @internal
  */
 #[Package('framework')]
-final class SalesChannelFileStoreApiMcpSubscriber implements EventSubscriberInterface
+final readonly class SalesChannelFileStoreApiMcpSubscriber implements EventSubscriberInterface
 {
     private const STORE_API_MCP_ROUTE = 'store-api.mcp.endpoint';
 
     private const FILE_NAMES = ['llms.txt', '.well-known/ai-catalog.json'];
 
     public function __construct(
-        private readonly UrlGeneratorInterface $urlGenerator,
-        private readonly string $appUrl,
-        private readonly SystemConfigService $systemConfigService,
+        private UrlGeneratorInterface $urlGenerator,
+        private string $appUrl,
+        private SystemConfigService $systemConfigService,
     ) {
     }
 

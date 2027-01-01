@@ -341,6 +341,25 @@ class AdminSearcherTest extends TestCase
         yield 'operators inside words are preserved' => ['candy orange', 'candy orange'];
     }
 
+    public function testSearchStripsPunctuationAroundWordsFromTheCompletionQueryOnly(): void
+    {
+        $this->client
+            ->expects($this->once())
+            ->method('msearch')
+            ->with(static::callback(static function (array $params): bool {
+                $should = $params['body'][1]['query']['bool']['should'];
+
+                static::assertSame('LG G6 83', $should[0]['match']['completion']['query']);
+                static::assertSame('LG G6, 83!', $should[1]['match']['completion.ngram']['query']);
+                static::assertSame('LG G6, 83!', $should[2]['simple_query_string']['query']);
+
+                return true;
+            }))
+            ->willReturn($this->getMockResponse('product'));
+
+        $this->searcher->search('LG G6, 83!', ['product'], Context::createDefaultContext());
+    }
+
     private function createSearcher(AdminSearchRegistry&Stub $registry, DefinitionInstanceRegistry&Stub $definitionRegistry): AdminSearcher
     {
         return new AdminSearcher(

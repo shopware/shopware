@@ -6,6 +6,7 @@ import './acl';
 import defaultSearchConfiguration from './default-search-configuration';
 import ProductStorefrontUrlApiService from './service/product-storefront-url.api.service';
 import ProductDocumentVariantService from './service/product-document-variant.service';
+import ProductDocumentApiService from './service/product-document.api.service';
 
 const { Module } = Shopware;
 
@@ -78,9 +79,7 @@ Shopware.Component.extend(
     'sw-product-variants-configurator-selection',
     'sw-property-search',
     () =>
-        import(
-            './component/sw-product-variants/sw-product-variants-configurator/sw-product-variants-configurator-selection'
-        ),
+        import('./component/sw-product-variants/sw-product-variants-configurator/sw-product-variants-configurator-selection'),
 );
 Shopware.Component.register(
     'sw-product-variants-configurator-prices',
@@ -89,9 +88,7 @@ Shopware.Component.register(
 Shopware.Component.register(
     'sw-product-variants-configurator-restrictions',
     () =>
-        import(
-            './component/sw-product-variants/sw-product-variants-configurator/sw-product-variants-configurator-restrictions'
-        ),
+        import('./component/sw-product-variants/sw-product-variants-configurator/sw-product-variants-configurator-restrictions'),
 );
 Shopware.Component.register(
     'sw-product-variants-delivery-order',
@@ -153,6 +150,12 @@ Shopware.Service().register('productDocumentVariantService', () => {
     return new ProductDocumentVariantService(
         Shopware.Service().get('repositoryFactory'),
         Shopware.Service().get('syncService'),
+    );
+});
+Shopware.Service().register('productDocumentApiService', () => {
+    return new ProductDocumentApiService(
+        Shopware.Application.getContainer('init').httpClient,
+        Shopware.Service().get('loginService'),
     );
 });
 Shopware.Service().register('productStorefrontUrlApiService', () => {

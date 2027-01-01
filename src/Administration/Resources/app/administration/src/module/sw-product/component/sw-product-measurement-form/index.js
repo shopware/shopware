@@ -37,12 +37,7 @@ export default {
             return Shopware.Store.get('swProductDetail').weightUnit;
         },
 
-        ...mapPropertyErrors('product', [
-            'width',
-            'height',
-            'length',
-            'weight',
-        ]),
+        ...mapPropertyErrors('product', ['width', 'height', 'length', 'weight']),
     },
 
     methods: {

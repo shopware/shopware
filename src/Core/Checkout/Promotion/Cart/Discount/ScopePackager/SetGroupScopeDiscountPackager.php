@@ -60,9 +60,7 @@ class SetGroupScopeDiscountPackager extends DiscountPackager
 
         $result = $resultGroups->getResult($definition->getId());
 
-        if ($result === null) {
-            $result = $this->groupBuilder->findGroupPackages([$definition], $cart, $context);
-        }
+        $result ??= $this->groupBuilder->findGroupPackages([$definition], $cart, $context);
 
         $units = [];
 

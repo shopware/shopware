@@ -80,13 +80,7 @@ export default function createRouter(Router, View, moduleFactory, LoginService) 
 
             setModuleFavicon(to, assetPath);
             const loggedIn = LoginService.isLoggedIn();
-            const loginAllowlist = [
-                '/login/',
-                '/login',
-                '/login/info',
-                '/login/recovery',
-                '/sso/error',
-            ];
+            const loginAllowlist = ['/login/', '/login', '/login/info', '/login/recovery', '/sso/error'];
 
             if (to.meta && to.meta.forceRoute === true) {
                 return true;

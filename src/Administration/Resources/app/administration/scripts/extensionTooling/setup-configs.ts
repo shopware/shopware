@@ -27,12 +27,7 @@ import {
 } from './shared';
 import type { ExtensionToolingProject, ManagedFileState } from './shared';
 
-const SOURCE_EXTENSIONS = [
-    'ts',
-    'tsx',
-    'vue',
-    'js',
-];
+const SOURCE_EXTENSIONS = ['ts', 'tsx', 'vue', 'js'];
 /**
  * Test files are split off from the runtime program (whose preset sets
  * `types: []`, so its runner globals are absent) into a dedicated spec program
@@ -225,12 +220,7 @@ export function createIdeBootstraps(
                 'js/ts.tsdk.path': tsdk,
                 'eslint.nodePath': nodePath,
                 ...(flags.length > 0 ? { 'eslint.options': { flags } } : {}),
-                'eslint.validate': [
-                    'javascript',
-                    'typescript',
-                    'vue',
-                    'twig',
-                ],
+                'eslint.validate': ['javascript', 'typescript', 'vue', 'twig'],
                 'files.associations': { '*.html.twig': 'twig' },
             },
         },

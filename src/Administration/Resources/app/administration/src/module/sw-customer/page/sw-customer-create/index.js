@@ -331,10 +331,7 @@ export default {
         createErrorMessageForContactPerson() {
             this.isLoading = false;
 
-            [
-                'firstName',
-                'lastName',
-            ].forEach((field) => {
+            ['firstName', 'lastName'].forEach((field) => {
                 if (this.customer[field]?.trim().length) {
                     return;
                 }
@@ -354,10 +351,7 @@ export default {
 
         createErrorMessageForCompanyField() {
             this.isLoading = false;
-            [
-                `customer.${this.customer.id}.company`,
-                `customer_address.${this.address.id}.company`,
-            ].forEach((expression) => {
+            [`customer.${this.customer.id}.company`, `customer_address.${this.address.id}.company`].forEach((expression) => {
                 Shopware.Store.get('error').addApiError({
                     expression,
                     error: new Shopware.Classes.ShopwareError({

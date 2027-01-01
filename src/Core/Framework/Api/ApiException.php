@@ -65,7 +65,11 @@ class ApiException extends HttpException
     public const API_EXPECTED_USER = 'FRAMEWORK__API_EXPECTED_USER';
     public const API_INVALID_SCOPE_ACCESS_TOKEN = 'FRAMEWORK__INVALID_SCOPE_ACCESS_TOKEN';
     public const API_ROUTES_ARE_LOADED_ALREADY = 'FRAMEWORK__API_ROUTES_ARE_LOADED_ALREADY';
+    /**
+     * @deprecated tag:v6.8.0 - Will be removed, the API does not throw it anymore. Use `API_AUTH_THROTTLED` instead
+     */
     public const API_NOTIFICATION_THROTTLED = 'FRAMEWORK__NOTIFICATION_THROTTLED';
+    public const API_AUTH_THROTTLED = 'FRAMEWORK__AUTH_THROTTLED';
     public const API_DIRECTORY_NOT_CREATED = 'FRAMEWORK__API_DIRECTORY_NOT_CREATED';
     public const API_MISSING_REQUEST_PARAMETER_CODE = 'FRAMEWORK__API_REQUEST_PARAMETER_MISSING';
     public const API_INVALID_IDS_PARAMETER = 'FRAMEWORK__API_INVALID_IDS_PARAMETER';
@@ -572,12 +576,31 @@ class ApiException extends HttpException
         );
     }
 
+    /**
+     * @deprecated tag:v6.8.0 - Will be removed, use `authThrottled` instead
+     */
     public static function notificationThrottled(int $waitTime, \Throwable $e): self
     {
+        Feature::triggerDeprecationOrThrow(
+            'v6.8.0.0',
+            Feature::deprecatedMethodMessage(self::class, __METHOD__, 'v6.8.0.0', 'ApiException::authThrottled'),
+        );
+
         return new self(
             Response::HTTP_TOO_MANY_REQUESTS,
             self::API_NOTIFICATION_THROTTLED,
             'Notification throttled for {{ seconds }} seconds.',
+            ['seconds' => $waitTime],
+            $e
+        );
+    }
+
+    public static function authThrottled(int $waitTime, \Throwable $e): self
+    {
+        return new self(
+            Response::HTTP_TOO_MANY_REQUESTS,
+            self::API_AUTH_THROTTLED,
+            'Auth throttled for {{ seconds }} seconds.',
             ['seconds' => $waitTime],
             $e
         );

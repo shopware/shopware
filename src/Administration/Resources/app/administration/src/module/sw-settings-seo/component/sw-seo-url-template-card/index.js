@@ -363,10 +363,7 @@ export default {
                 });
         },
         removeSeoUrlTemplatesOfRoute(routeName) {
-            [
-                this.seoUrlTemplates,
-                this.defaultSeoUrlTemplates,
-            ].forEach((collection) => {
+            [this.seoUrlTemplates, this.defaultSeoUrlTemplates].forEach((collection) => {
                 collection
                     .filter((seoUrlTemplate) => seoUrlTemplate.routeName === routeName)
                     .forEach((seoUrlTemplate) => collection.remove(seoUrlTemplate.id));

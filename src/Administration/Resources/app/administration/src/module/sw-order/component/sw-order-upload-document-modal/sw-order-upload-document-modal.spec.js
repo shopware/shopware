@@ -19,12 +19,7 @@ async function createWrapper(props = {}) {
     const {
         supportedDocumentTypes = {
             invoice: {
-                formats: [
-                    'pdf',
-                    'html',
-                    'zugferd_embedded_pdf',
-                    'zugferd_xml',
-                ],
+                formats: ['pdf', 'html', 'zugferd_embedded_pdf', 'zugferd_xml'],
             },
             storno: {
                 formats: ['pdf', 'html'],

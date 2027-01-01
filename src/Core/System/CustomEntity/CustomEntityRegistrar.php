@@ -17,6 +17,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\VersionManager;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\CustomEntity\Schema\DynamicEntityDefinition;
 use Symfony\Component\DependencyInjection\ContainerInterface;
+use Symfony\Component\VarExporter\LazyGhostTrait;
 
 /**
  * @internal
@@ -74,7 +75,7 @@ class CustomEntityRegistrar
      */
     public static function createRepository(ContainerInterface $container, EntityDefinition $definition): EntityRepository
     {
-        return EntityRepository::createLazyGhost(static function (EntityRepository $instance) use ($definition, $container): void {
+        $initializer = static function (EntityRepository $instance) use ($definition, $container): void {
             // @phpstan-ignore constructor.call (We have to call the __construct function on the instance and not create a completly new instance)
             $instance->__construct(
                 $definition,
@@ -85,6 +86,15 @@ class CustomEntityRegistrar
                 $container->get('event_dispatcher'),
                 $container->get(EntityLoadedEventFactory::class)
             );
-        });
+        };
+
+        // @deprecated tag:v6.8.0 - remove the check and the `createLazyGhost()` call, Symfony 8 removed `LazyGhostTrait`
+        // @phpstan-ignore classConstant.deprecatedTrait (only checks whether Symfony still has the trait)
+        if (!trait_exists(LazyGhostTrait::class)) {
+            // @phpstan-ignore method.notFound (native lazy objects need PHP 8.4, which Symfony 8 requires)
+            return (new \ReflectionClass(EntityRepository::class))->newLazyGhost($initializer);
+        }
+
+        return EntityRepository::createLazyGhost($initializer);
     }
 }

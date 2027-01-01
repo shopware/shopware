@@ -17,6 +17,8 @@ use Shopware\Core\Content\Seo\MainCategory\MainCategoryDefinition;
 use Shopware\Core\Content\Seo\MainCategory\SalesChannel\SalesChannelMainCategoryDefinition;
 use Shopware\Core\Content\Seo\SalesChannel\SeoUrlRoute as SalesChannelSeoUrlRoute;
 use Shopware\Core\Content\Seo\SalesChannel\StoreApiSeoResolver;
+use Shopware\Core\Content\Seo\ScheduledTask\CleanupSeoUrlTask;
+use Shopware\Core\Content\Seo\ScheduledTask\CleanupSeoUrlTaskHandler;
 use Shopware\Core\Content\Seo\SeoResolver;
 use Shopware\Core\Content\Seo\SeoUrl\SalesChannel\SalesChannelSeoUrlDefinition;
 use Shopware\Core\Content\Seo\SeoUrl\SeoUrlDefinition;
@@ -54,6 +56,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\RequestCriteriaBuilder;
 use Shopware\Core\Framework\Extensions\ExtensionDispatcher;
 use Shopware\Core\Framework\Util\HtmlSanitizer;
 use Shopware\Core\Framework\Validation\DataValidator;
+use Shopware\Core\System\Language\LanguageLoader;
 use Shopware\Core\System\SalesChannel\Entity\SalesChannelDefinitionInstanceRegistry;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
 use Twig\Environment;
@@ -131,6 +134,19 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service('router'),
             tagged_iterator('shopware.entity.seo_url.route'),
         ]);
+
+    $services->set(CleanupSeoUrlTask::class)
+        ->tag('shopware.scheduled.task');
+
+    $services->set(CleanupSeoUrlTaskHandler::class)
+        ->args([
+            service('scheduled_task.repository'),
+            service('logger'),
+            service(Connection::class),
+            service(SeoUrlRouteRegistry::class),
+            tagged_iterator('shopware.entity.seo_url.route'),
+        ])
+        ->tag('messenger.message_handler');
 
     $services->set(EmptyPathInfoResolver::class)
         ->public()
@@ -251,7 +267,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
 
     $services->set(SeoUrlUpdater::class)
         ->args([
-            service('language.repository'),
+            service(LanguageLoader::class),
             service(SeoUrlRouteRegistry::class),
             service(SeoUrlGenerator::class),
             service(SeoUrlPersister::class),

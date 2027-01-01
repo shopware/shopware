@@ -1,0 +1,70 @@
+{
+    "openapi": "3.2.0",
+    "info": [],
+    "paths": {
+        "/_action/test-session/{salesChannelId}": {
+            "post": {
+                "tags": [
+                    "Order Management"
+                ],
+                "summary": "Create a test session token for a sales channel",
+                "description": "Issues a signed token that starts a test session in the given sales channel. Only active sales channels with a checkout get test sessions. Orders placed in a test session are test orders, see `order.isTest`.\n\nIn a storefront, the token starts a test session when it is posted as form field `token` to `/test-session/start` on one of its domains. A headless frontend sends it in the `sw-test-session` header of every Store API request instead; a Store API request with an invalid or expired token is rejected with status 401. The token can be used until it expires, its lifetime is configured with `shopware.checkout.test_session_token_ttl`.\n\nRequires the privilege `order:create:test`.",
+                "operationId": "createTestSession",
+                "parameters": [
+                    {
+                        "name": "salesChannelId",
+                        "in": "path",
+                        "description": "Identifier of the sales channel the test session belongs to.",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{32}$"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The test session token and its expiry.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "token",
+                                        "expiresAt"
+                                    ],
+                                    "properties": {
+                                        "token": {
+                                            "description": "Signed token that starts a test session in the sales channel. It is bound to the sales channel and can be used until it expires.",
+                                            "type": "string"
+                                        },
+                                        "expiresAt": {
+                                            "description": "Expiry of the token.",
+                                            "type": "string",
+                                            "format": "date-time"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "The sales channel has no checkout, for example a product comparison sales channel (`CHECKOUT__TEST_SESSION_SALES_CHANNEL_WITHOUT_CHECKOUT`).",
+                        "$ref": "#/components/responses/400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/401"
+                    },
+                    "403": {
+                        "description": "Missing privilege `order:create:test`.",
+                        "$ref": "#/components/responses/403"
+                    },
+                    "404": {
+                        "description": "There is no active sales channel with this identifier (`CHECKOUT__TEST_SESSION_SALES_CHANNEL_NOT_FOUND`).",
+                        "$ref": "#/components/responses/404"
+                    }
+                }
+            }
+        }
+    }
+}

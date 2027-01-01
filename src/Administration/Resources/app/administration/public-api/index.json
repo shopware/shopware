@@ -35935,6 +35935,9 @@
         "sw-privileges.additional_permissions.orders.create_discounts": [
             "sw-order"
         ],
+        "sw-privileges.additional_permissions.orders.create_test_orders": [
+            "sw-order"
+        ],
         "sw-privileges.additional_permissions.orders.label": [
             "sw-users-permissions"
         ],
@@ -47420,6 +47423,9 @@
             "sw-order"
         ],
         "orders.create_discounts": [
+            "sw-order"
+        ],
+        "orders.create_test_orders": [
             "sw-order"
         ],
         "payment.creator": [

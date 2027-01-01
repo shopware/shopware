@@ -22,6 +22,7 @@ use Shopware\Core\System\SalesChannel\Context\SalesChannelContextFactory;
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextPersister;
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextService;
 use Shopware\Core\System\SalesChannel\Event\SalesChannelContextRestoredEvent;
+use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Shopware\Core\Test\Generator;
 use Symfony\Component\EventDispatcher\EventDispatcher;
 use Symfony\Component\HttpFoundation\RequestStack;
@@ -190,6 +191,48 @@ class CartRestorerTest extends TestCase
 
         static::assertSame($customerContext, $result);
         static::assertTrue($result->hasState('foo'));
+    }
+
+    public function testRestoreWithStoredCustomerContextCalculatesItsCartWithTheStatesOfTheCurrentContext(): void
+    {
+        $currentContext = Generator::generateSalesChannelContext();
+        $currentContext->addState('foo');
+
+        $this->persister->expects($this->once())->method('load')->willReturn([
+            'token' => 'customerToken',
+            'expired' => false,
+        ]);
+
+        $customerContext = Generator::generateSalesChannelContext(token: 'customerToken');
+        $this->salesChannelContextFactory->expects($this->once())->method('create')->willReturn($customerContext);
+
+        $statesOfTheCalculation = null;
+        $this->cartService->method('getCart')->willReturnCallback(static fn (string $token): Cart => new Cart($token));
+        $this->cartService->method('recalculate')->willReturnCallback(
+            static function (Cart $cart, SalesChannelContext $context) use (&$statesOfTheCalculation): Cart {
+                $statesOfTheCalculation = $context->getStates();
+
+                return $cart;
+            }
+        );
+
+        $cartCalculator = static::createStub(CartCalculator::class);
+        $cartCalculator->method('calculateByToken')->willReturnCallback(static fn (string $token): Cart => new Cart($token));
+
+        $cartRestorer = new CartRestorer(
+            $this->salesChannelContextFactory,
+            $this->persister,
+            $this->cartService,
+            $cartCalculator,
+            $this->cartPersister,
+            $this->eventDispatcher,
+            $this->requestStack
+        );
+
+        $result = $cartRestorer->restore('myCustomer', $currentContext);
+
+        static::assertSame($customerContext, $result);
+        static::assertSame(['foo'], $statesOfTheCalculation);
     }
 
     public function testRestoreWithSameCustomerInContextKeepsContext(): void

@@ -1,0 +1,46 @@
+<?php declare(strict_types=1);
+
+namespace Shopware\Tests\Unit\Core\Checkout\TestOrder;
+
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\TestCase;
+use Shopware\Core\Checkout\TestOrder\TestOrderException;
+use Shopware\Core\Framework\Log\Package;
+use Symfony\Component\HttpFoundation\Response;
+
+/**
+ * @internal
+ */
+#[Package('checkout')]
+#[CoversClass(TestOrderException::class)]
+class TestOrderExceptionTest extends TestCase
+{
+    public function testInvalidTestSessionToken(): void
+    {
+        $exception = TestOrderException::invalidTestSessionToken();
+
+        static::assertSame(Response::HTTP_UNAUTHORIZED, $exception->getStatusCode());
+        static::assertSame(TestOrderException::TEST_SESSION_TOKEN_INVALID, $exception->getErrorCode());
+        static::assertSame('The test session token is invalid or has expired. Request a new one to continue the test session.', $exception->getMessage());
+    }
+
+    public function testTestSessionSalesChannelNotFound(): void
+    {
+        $exception = TestOrderException::testSessionSalesChannelNotFound('sales-channel-id');
+
+        static::assertSame(Response::HTTP_NOT_FOUND, $exception->getStatusCode());
+        static::assertSame(TestOrderException::TEST_SESSION_SALES_CHANNEL_NOT_FOUND, $exception->getErrorCode());
+        static::assertSame('There is no active sales channel "sales-channel-id".', $exception->getMessage());
+        static::assertSame(['salesChannelId' => 'sales-channel-id'], $exception->getParameters());
+    }
+
+    public function testTestSessionSalesChannelWithoutCheckout(): void
+    {
+        $exception = TestOrderException::testSessionSalesChannelWithoutCheckout('sales-channel-id');
+
+        static::assertSame(Response::HTTP_BAD_REQUEST, $exception->getStatusCode());
+        static::assertSame(TestOrderException::TEST_SESSION_SALES_CHANNEL_WITHOUT_CHECKOUT, $exception->getErrorCode());
+        static::assertSame('The sales channel "sales-channel-id" has no checkout, so it gets no test session.', $exception->getMessage());
+        static::assertSame(['salesChannelId' => 'sales-channel-id'], $exception->getParameters());
+    }
+}

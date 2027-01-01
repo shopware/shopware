@@ -2,6 +2,7 @@
 
 namespace Shopware\Core\Framework\Routing;
 
+use Shopware\Core\Checkout\TestOrder\CheckoutTestMode;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Util\Random;
 use Shopware\Core\PlatformRequest;
@@ -37,6 +38,11 @@ class SessionContextTokenAccessor
      * Holds a freshly minted context token on the request that created it, so context resolution can skip guaranteed-empty DB lookups.
      */
     public const ATTRIBUTE_NEW_CONTEXT_TOKEN = 'sw-new-context-token';
+
+    /**
+     * Set on Store API requests whose session is a test session.
+     */
+    public const ATTRIBUTE_TEST_SESSION = 'sw-test-session-from-session';
 
     public const SESSION_ID_KEY = 'sessionId';
 
@@ -129,6 +135,11 @@ class SessionContextTokenAccessor
         if ($session !== null) {
             try {
                 $token = $this->readToken($session, $salesChannelId);
+
+                // reading it later would open and lock the session a second time
+                if ($session->has(CheckoutTestMode::SESSION_KEY)) {
+                    $request->attributes->set(self::ATTRIBUTE_TEST_SESSION, true);
+                }
             } finally {
                 $this->release($session);
             }

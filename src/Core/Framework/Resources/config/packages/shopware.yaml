@@ -590,6 +590,10 @@ shopware:
         deep_link:
             expire_days: 30
 
+    checkout:
+        # lifetime of test session tokens, as ISO 8601 duration
+        test_session_token_ttl: "PT15M"
+
     number_range:
         # supported types: mysql, redis
         # for redis also the shopware.number_range.config.connection is required to point to a valid redis connection
@@ -705,6 +709,7 @@ shopware:
             CHECKOUT__REFUND_PROCESS_INTERRUPTED: notice
             CHECKOUT__PAYMENT_TOKEN_EXPIRED: notice
             CHECKOUT__PAYMENT_TOKEN_INVALIDATED: notice
+            CHECKOUT__TEST_SESSION_TOKEN_INVALID: notice
             CHECKOUT__CART_LINE_ITEM_NOT_STACKABLE: notice
             CHECKOUT__CART_LINE_ITEM_TYPE_NOT_UPDATABLE: notice
             CHECKOUT__INVALID_PAYMENT_TOKEN: notice

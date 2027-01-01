@@ -46,11 +46,15 @@ use Shopware\Core\Checkout\Order\Subscriber\OrderTransactionVersionMergeSubscrib
 use Shopware\Core\Checkout\Order\Telemetry\OrderMetricsSubscriber;
 use Shopware\Core\Checkout\Order\Validation\OrderValidationFactory;
 use Shopware\Core\Checkout\Payment\Cart\PaymentRefundProcessor;
+use Shopware\Core\Checkout\TestOrder\Api\TestSessionController;
+use Shopware\Core\Checkout\TestOrder\Subscriber\TestSessionSubscriber;
+use Shopware\Core\Checkout\TestOrder\TestSessionTokenGenerator;
 use Shopware\Core\Framework\Event\BusinessEventCollector;
 use Shopware\Core\Framework\Extensions\ExtensionDispatcher;
 use Shopware\Core\Framework\Telemetry\Metrics\Meter;
 use Shopware\Core\Framework\Validation\DataValidator;
 use Shopware\Core\System\NumberRange\ValueGenerator\NumberRangeValueGeneratorInterface;
+use Shopware\Core\System\SalesChannel\Capability\SalesChannelTypeCapabilityRegistry;
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextFactory;
 use Shopware\Core\System\SalesChannel\Telemetry\SalesChannelTypeResolver;
 use Shopware\Core\System\StateMachine\Loader\InitialStateIdLoader;
@@ -58,6 +62,7 @@ use Shopware\Core\System\StateMachine\StateMachineRegistry;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
 
+use function Symfony\Component\DependencyInjection\Loader\Configurator\env;
 use function Symfony\Component\DependencyInjection\Loader\Configurator\param;
 use function Symfony\Component\DependencyInjection\Loader\Configurator\service;
 
@@ -276,4 +281,30 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ])
         ->tag('kernel.event_subscriber')
         ->tag('shopware.telemetry.subscriber');
+
+    // test sessions
+    $services->set(TestSessionTokenGenerator::class)
+        ->args([
+            env('APP_SECRET'),
+            service(ClockInterface::class),
+            param('shopware.checkout.test_session_token_ttl'),
+        ]);
+
+    $services->set(TestSessionController::class)
+        ->public()
+        ->args([
+            service('sales_channel.repository'),
+            service(TestSessionTokenGenerator::class),
+            service(SalesChannelTypeCapabilityRegistry::class),
+        ])
+        ->call('setContainer', [
+            service('service_container'),
+        ]);
+
+    $services->set(TestSessionSubscriber::class)
+        ->args([
+            service('request_stack'),
+            service(TestSessionTokenGenerator::class),
+        ])
+        ->tag('kernel.event_subscriber');
 };

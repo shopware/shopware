@@ -396,6 +396,48 @@ class CacheStoreTest extends TestCase
         static::assertCount(1, $bus->getMessages());
     }
 
+    public function testSoftPurgeStopsServingStaleResponsesAtTheRevalidationLimit(): void
+    {
+        $clock = new MockClock('2026-01-01 12:00:00 UTC');
+        $cache = new TagAwareAdapter(new ArrayAdapter(clock: $clock));
+        $bus = new CollectingMessageBus();
+        $dispatcher = new EventDispatcher();
+        $maintenanceResolver = static::createStub(MaintenanceModeResolver::class);
+        $maintenanceResolver->method('shouldBeCached')->willReturn(true);
+        $collector = static::createStub(CacheTagCollector::class);
+        $collector->method('get')->willReturn(['product']);
+        $store = new CacheStore(
+            $cache,
+            null,
+            $dispatcher,
+            new HttpCacheKeyGenerator('test', $dispatcher, []),
+            $maintenanceResolver,
+            [],
+            $collector,
+            true,
+            $bus,
+            $clock
+        );
+
+        $request = Request::create('https://shop.example/product');
+        $response = new Response('old price');
+        $response->setDate($clock->now());
+        $response->setSharedMaxAge(7200);
+        $response->headers->addCacheControlDirective('stale-while-revalidate', '60');
+        $store->write($request, $response);
+        $cache->save($cache->getItem('http_invalidation_product_timestamp')->set($clock->now()->getTimestamp()));
+
+        $clock->sleep(59);
+        static::assertSame('old price', $store->lookup($request)?->getContent());
+        static::assertCount(1, $bus->getMessages());
+
+        $clock->sleep(1);
+        static::assertNull($store->lookup($request));
+
+        $clock->sleep(65);
+        static::assertNull($store->lookup($request));
+    }
+
     /**
      * Only checks that the refresh message is built from the request. What it keeps and drops is covered here:
      *

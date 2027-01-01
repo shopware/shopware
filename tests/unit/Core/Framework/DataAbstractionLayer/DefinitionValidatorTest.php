@@ -38,6 +38,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\DefinitionValidator;
 use Shopware\Core\Framework\DataAbstractionLayer\Entity;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityDefinition;
 use Shopware\Core\Framework\DataAbstractionLayer\Exception\DefinitionNotFoundException;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\BoolField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Inherited;
 use Shopware\Core\Framework\DataAbstractionLayer\FieldCollection;
 use Shopware\Core\Framework\DataAbstractionLayer\Version\Aggregate\VersionCommit\VersionCommitDefinition;
@@ -179,6 +180,41 @@ class DefinitionValidatorTest extends TestCase
         static::assertContains(
             \sprintf('ENTITY_NAME constant Missing in %s', $definition->getClass()),
             $violations[$definition->getClass()] ?? []
+        );
+    }
+
+    public function testBoolFieldStartingWithIsAcceptsAGetterWithTheSameName(): void
+    {
+        $definition = new class extends EntityDefinition {
+            public const ENTITY_NAME = 'definition_validator_test';
+
+            public function getEntityName(): string
+            {
+                return self::ENTITY_NAME;
+            }
+
+            public function getEntityClass(): string
+            {
+                return EntityWithIsGetter::class;
+            }
+
+            protected function defineFields(): FieldCollection
+            {
+                return new FieldCollection([
+                    new BoolField('is_visible', 'isVisible'),
+                    new BoolField('is_locked', 'isLocked'),
+                ]);
+            }
+        };
+
+        $violations = $this->createValidatorWithTable($definition, ['id'])->validate();
+
+        static::assertSame(
+            [\sprintf('No getter function for property isLocked in %s', EntityWithIsGetter::class)],
+            array_values(array_filter(
+                $violations[$definition->getClass()] ?? [],
+                static fn (string $violation): bool => str_contains($violation, 'getter')
+            ))
         );
     }
 
@@ -1233,4 +1269,19 @@ class CriterionEntity extends Entity
 
     #[ManyToOne(entity: 'criterion')]
     public ?CriterionEntity $parent = null;
+}
+
+/**
+ * @internal
+ */
+class EntityWithIsGetter extends Entity
+{
+    protected bool $isVisible;
+
+    protected bool $isLocked;
+
+    public function isVisible(): bool
+    {
+        return $this->isVisible;
+    }
 }

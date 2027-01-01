@@ -1326,6 +1326,7 @@
     "order.customerComment",
     "order.source",
     "order.taxCalculationType",
+    "order.isTest",
     "order.stateMachineState",
     "order.customFields",
     "order.createdById",

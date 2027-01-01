@@ -385,6 +385,7 @@ class DefinitionValidator
 
             if ($field instanceof BoolField) {
                 $getterMethods[] = 'is' . $propertyName;
+                $getterMethods[] = 'is' . preg_replace('/^is/', '', $propertyName);
                 $getterMethods[] = 'has' . $propertyName;
                 $getterMethods[] = 'has' . preg_replace('/^has/', '', $propertyName);
                 $getterMethods[] = 'was' . preg_replace('/^was/', '', $propertyName);

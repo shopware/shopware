@@ -48,6 +48,7 @@ use Shopware\Core\Checkout\Promotion\Cart\PromotionProcessor;
 use Shopware\Core\Checkout\Shipping\Aggregate\ShippingMethodPrice\ShippingMethodPriceCollection;
 use Shopware\Core\Checkout\Shipping\ShippingMethodCollection;
 use Shopware\Core\Checkout\Shipping\ShippingMethodEntity;
+use Shopware\Core\Checkout\TestOrder\CheckoutTestMode;
 use Shopware\Core\Content\Product\Aggregate\ProductVisibility\ProductVisibilityDefinition;
 use Shopware\Core\Content\Product\Cart\ProductCartProcessor;
 use Shopware\Core\Content\Product\ProductDefinition;
@@ -637,6 +638,17 @@ class RecalculationServiceTest extends TestCase
         static::assertNotNull($versionedOrder);
         static::assertSame(['group' => 'now'], $versionedOrder->getDeliveries()?->first()?->getPayload());
         static::assertSame(['psp' => 'reference-1'], $versionedOrder->getTransactions()?->first()?->getPayload());
+    }
+
+    public function testRecalculationKeepsTheFlagOfATestOrder(): void
+    {
+        $this->salesChannelContext->addState(CheckoutTestMode::STATE);
+        $orderId = $this->persistCart($this->generateDemoCart())['orderId'];
+        $versionContext = $this->context->createWithVersionId($this->createVersionedOrder($orderId));
+
+        static::getContainer()->get(RecalculationService::class)->recalculate($orderId, $versionContext);
+
+        static::assertTrue($this->fetchOrderWithTransactions($orderId, $versionContext)->isTest());
     }
 
     #[DataProvider('liveTransactionTransitionProvider')]

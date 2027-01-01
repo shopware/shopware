@@ -31,12 +31,7 @@ describe('src/app/component/structure/sw-admin-menu-item/menu-item-active.helper
 
         it('ignores records without a name', () => {
             const route = {
-                matched: [
-                    { name: 'core' },
-                    {},
-                    { name: undefined },
-                    { name: 'sw.product.index' },
-                ],
+                matched: [{ name: 'core' }, {}, { name: undefined }, { name: 'sw.product.index' }],
             };
 
             expect(getActiveRouteNames(route)).toEqual(new Set(['core', 'sw.product.index']));

@@ -8,12 +8,7 @@ import './sw-condition-type-select.scss';
 export default {
     template: template,
 
-    inject: [
-        'removeNodeFromTree',
-        'conditionDataProviderService',
-        'restrictedConditions',
-        'childAssociationField',
-    ],
+    inject: ['removeNodeFromTree', 'conditionDataProviderService', 'restrictedConditions', 'childAssociationField'],
 
     props: {
         availableTypes: {

@@ -84,8 +84,21 @@ test(
                 ],
             });
 
-            await revocationPrivacyNoticeLink().click();
-            await expect(StorefrontHome.page.locator('.modal.show')).toBeVisible();
+            const privacyModal = StorefrontHome.page.locator('.modal.show');
+
+            await ShopCustomer.expects(async () => {
+                // The click has no effect until the Storefront has initialised the AjaxModal plugin.
+                if (!(await privacyModal.isVisible())) {
+                    await revocationPrivacyNoticeLink().click({ timeout: 2_000 });
+                }
+                await expect(privacyModal).toBeVisible({ timeout: 2_000 });
+            }).toPass({
+                intervals: [
+                    500,
+                    1_000,
+                ],
+                timeout: 20_000,
+            });
         });
 
         await test.step('Check if the revocation button is visible without opening the footer column on mobile', async () => {

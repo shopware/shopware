@@ -99,12 +99,7 @@ describe('src/module/sw-settings-seo/component/sw-seo-main-category', () => {
                     global: {
                         stubs: {
                             'sw-single-select': {
-                                props: [
-                                    'options',
-                                    'labelProperty',
-                                    'valueProperty',
-                                    'value',
-                                ],
+                                props: ['options', 'labelProperty', 'valueProperty', 'value'],
                                 template: `
                                     <div class="sw-single-select-stub">
                                         <span
@@ -132,11 +127,7 @@ describe('src/module/sw-settings-seo/component/sw-seo-main-category', () => {
 
             const labels = wrapper.findAll('.result-label').map((label) => label.text());
 
-            expect(labels).toEqual([
-                'Clothing / Men / Shirts',
-                'Clothing / Women / Shirts',
-                'Sale',
-            ]);
+            expect(labels).toEqual(['Clothing / Men / Shirts', 'Clothing / Women / Shirts', 'Sale']);
         });
 
         it('should keep the category id as value of the options', async () => {

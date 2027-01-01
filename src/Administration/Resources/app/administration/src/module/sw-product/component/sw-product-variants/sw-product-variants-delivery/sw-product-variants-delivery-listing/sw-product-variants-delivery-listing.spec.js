@@ -48,12 +48,7 @@ async function selectListingMode(wrapper, listingMode) {
 
 describe('src/module/sw-product/component/sw-product-variants/sw-product-variants-delivery/sw-product-variants-delivery-listing', () => {
     it.each([
-        [
-            'nothing is saved',
-            { displayParent: null, configuratorGroupConfig: [] },
-            'single',
-            false,
-        ],
+        ['nothing is saved', { displayParent: null, configuratorGroupConfig: [] }, 'single', false],
         [
             'nothing is saved for a product created in the administration',
             { displayParent: null, mainVariantId: null, configuratorGroupConfig: null },

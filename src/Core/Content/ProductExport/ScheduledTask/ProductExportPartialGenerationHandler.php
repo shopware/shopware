@@ -65,9 +65,9 @@ final readonly class ProductExportPartialGenerationHandler
         }
 
         $offset = $productExportPartialGeneration->getOffset();
-        $exportResult = $this->runExport($productExport, $offset, $context);
-
         $filePath = $this->productExportFileHandler->getFilePath($productExport, true);
+
+        $exportResult = $this->runExport($productExport, $offset, $context);
 
         if ($exportResult === null) {
             $this->finalizeExport($productExport, $filePath);
@@ -151,7 +151,8 @@ final readonly class ProductExportPartialGenerationHandler
                 batchMode: true,
                 generateHeader: false,
                 generateFooter: false,
-                offset: $offset
+                offset: $offset,
+                allowEmpty: true
             )
         );
     }

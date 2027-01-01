@@ -141,14 +141,7 @@ describe('src/module/sw-product/service/product-document-variant.service', () =>
         expect(searchedCriteria[0]).toMatchObject({
             fields: ['productId', 'mediaId', 'title'],
             includes: {
-                product_document: [
-                    'id',
-                    'versionId',
-                    'productId',
-                    'mediaId',
-                    'title',
-                    'translated',
-                ],
+                product_document: ['id', 'versionId', 'productId', 'mediaId', 'title', 'translated'],
             },
             'total-count-mode': 0,
         });

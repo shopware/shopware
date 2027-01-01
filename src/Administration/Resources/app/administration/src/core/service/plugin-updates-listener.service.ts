@@ -24,6 +24,10 @@ export default function addPluginUpdatesListener(loginService: LoginService, ser
         const oneDay = 24 * 60 * 60 * 1000;
 
         if (Number.isNaN(lastUpdate) || lastUpdate < Date.now() - oneDay) {
+            if (!innerServiceContainer.acl.can('system.plugin_maintain')) {
+                return;
+            }
+
             void innerServiceContainer.storeService
                 .getUpdateList()
                 // @ts-expect-error

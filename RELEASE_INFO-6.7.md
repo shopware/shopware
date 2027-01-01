@@ -992,6 +992,7 @@ It needs the `order:create:test` privilege.
 Headless frontends send the token in the `sw-test-session` header on every Store API request, so the orders they place are test orders.
 An invalid or expired token fails the request with `401` and `CHECKOUT__TEST_SESSION_TOKEN_INVALID`, so fetch a new one when it expires.
 Store API requests that take their context from the Storefront session (`sw-context-source: session`) share the Storefront's test session.
+Requests with a `sw-context-token` don't, also when a Storefront page sends them, so their orders are real ones.
 
 ### Admin API and Store API schemas mark computed and runtime fields as `readOnly`
 

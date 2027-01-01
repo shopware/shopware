@@ -49,6 +49,7 @@ export default {
                 'shipping-country-filter',
                 'tag-filter',
                 'line-item-filter',
+                'test-order-filter',
             ],
             storeKey: 'grid.filter.order',
             activeFilterNumber: 0,
@@ -262,6 +263,22 @@ export default {
                     placeholder: this.$t('sw-order.filters.productFilter.placeholder'),
                     criteria: this.productCriteria,
                     displayVariants: true,
+                },
+                'test-order-filter': {
+                    property: 'isTest',
+                    label: this.$t('sw-order.filters.testOrderFilter.label'),
+                    placeholder: this.$t('sw-order.filters.testOrderFilter.placeholder'),
+                    type: 'multi-select-filter',
+                    options: [
+                        {
+                            label: this.$t('sw-order.filters.testOrderFilter.optionRealOrders'),
+                            value: false,
+                        },
+                        {
+                            label: this.$t('sw-order.filters.testOrderFilter.optionTestOrders'),
+                            value: true,
+                        },
+                    ],
                 },
             };
         },

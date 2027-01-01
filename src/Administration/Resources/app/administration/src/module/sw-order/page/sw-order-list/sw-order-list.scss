@@ -27,6 +27,7 @@
     }
 
     .sw-order-list__manual-order-label,
+    .sw-order-list__test-order-label,
     .sw-order-list__tooltip-order-comment {
         margin-left: 12px;
         text-align: center;
@@ -44,7 +45,8 @@
 }
 
 .sw-order-bulk-edit-modal {
-    .sw-order-bulk_edit__manual-order-label {
+    .sw-order-bulk_edit__manual-order-label,
+    .sw-order-bulk_edit__test-order-label {
         margin-left: 12px;
         text-align: center;
     }

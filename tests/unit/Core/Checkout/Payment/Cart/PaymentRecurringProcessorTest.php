@@ -3,6 +3,7 @@
 namespace Shopware\Tests\Unit\Core\Checkout\Payment\Cart;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionCollection;
@@ -18,6 +19,7 @@ use Shopware\Core\Checkout\Payment\Cart\PaymentTransactionStruct;
 use Shopware\Core\Checkout\Payment\Cart\PaymentTransactionStructFactory;
 use Shopware\Core\Checkout\Payment\PaymentException;
 use Shopware\Core\Checkout\Payment\PaymentMethodEntity;
+use Shopware\Core\Checkout\TestOrder\CheckoutTestMode;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\StateMachine\Loader\InitialStateIdLoader;
@@ -212,6 +214,59 @@ class PaymentRecurringProcessorTest extends TestCase
         $this->expectExceptionObject(PaymentException::recurringInterrupted($transaction->getId(), 'error_foo'));
 
         $processor->processRecurring('foo', Context::createDefaultContext());
+    }
+
+    #[DataProvider('orderModeProvider')]
+    public function testTheHandlerRunsInTheModeOfTheOrder(bool $isTestOrder): void
+    {
+        $order = new OrderEntity();
+        $order->setId('foo');
+        $order->setIsTest($isTestOrder);
+
+        $transaction = new OrderTransactionEntity();
+        $transaction->setId('foo');
+        $transaction->setPaymentMethodId('bar');
+        $transaction->setOrder($order);
+
+        $repository = new StaticEntityRepository([new OrderTransactionCollection([$transaction])]);
+
+        $handler = $this->createMock(AbstractPaymentHandler::class);
+        $handler->method('supports')->willReturn(true);
+        $handler
+            ->expects($this->once())
+            ->method('recurring')
+            ->with(static::anything(), static::callback(static fn (Context $context): bool => $context->hasState(CheckoutTestMode::STATE) === $isTestOrder));
+
+        $registry = static::createStub(PaymentHandlerRegistry::class);
+        $registry->method('getPaymentMethodHandler')->willReturn($handler);
+
+        $processor = new PaymentRecurringProcessor(
+            $repository,
+            static::createStub(InitialStateIdLoader::class),
+            static::createStub(OrderTransactionStateHandler::class),
+            $registry,
+            new PaymentTransactionStructFactory(),
+            new NullLogger(),
+        );
+
+        $context = Context::createDefaultContext();
+        if (!$isTestOrder) {
+            $context->addState(CheckoutTestMode::STATE);
+        }
+
+        $processor->processRecurring('foo', $context);
+
+        static::assertTrue($repository->searchedCriteria[0]->hasAssociation('order'), 'the order decides about test mode, so it has to be loaded');
+        static::assertNotSame($isTestOrder, $context->hasState(CheckoutTestMode::STATE), 'the caller keeps its own mode');
+    }
+
+    /**
+     * @return \Generator<string, array{isTestOrder: bool}>
+     */
+    public static function orderModeProvider(): \Generator
+    {
+        yield 'a test order, started in live mode' => ['isTestOrder' => true];
+        yield 'a live order, started in test mode' => ['isTestOrder' => false];
     }
 
     /**

@@ -9,6 +9,7 @@ use Shopware\Core\Checkout\Payment\Cart\PaymentHandler\AbstractPaymentHandler;
 use Shopware\Core\Checkout\Payment\Cart\PaymentHandler\PaymentHandlerRegistry;
 use Shopware\Core\Checkout\Payment\Cart\PaymentHandler\PaymentHandlerType;
 use Shopware\Core\Checkout\Payment\PaymentException;
+use Shopware\Core\Checkout\TestOrder\CheckoutTestMode;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
@@ -32,11 +33,12 @@ class PaymentRefundProcessor
     public function processRefund(string $refundId, Context $context): void
     {
         $result = $this->connection->createQueryBuilder()
-            ->select('refund.id', 'state.technical_name', 'transaction.payment_method_id', 'transaction.id as transaction_id')
+            ->select('refund.id', 'state.technical_name', 'transaction.payment_method_id', 'transaction.id as transaction_id', '`order`.is_test')
             ->from('order_transaction_capture_refund', self::TABLE_ALIAS)
             ->innerJoin(self::TABLE_ALIAS, 'state_machine_state', 'state', 'refund.state_id = state.id')
             ->innerJoin(self::TABLE_ALIAS, 'order_transaction_capture', 'capture', 'capture.id = refund.capture_id')
             ->innerJoin(self::TABLE_ALIAS, 'order_transaction', 'transaction', 'transaction.id = capture.order_transaction_id')
+            ->innerJoin(self::TABLE_ALIAS, '`order`', '`order`', '`order`.id = transaction.order_id AND `order`.version_id = transaction.order_version_id')
             ->andWhere('refund.id = :refundId')
             ->setParameter('refundId', Uuid::fromHexToBytes($refundId))
             ->executeQuery()
@@ -48,6 +50,13 @@ class PaymentRefundProcessor
 
         if ($result['technical_name'] !== OrderTransactionCaptureRefundStates::STATE_OPEN) {
             throw PaymentException::refundInvalidTransition($refundId, $result['technical_name']);
+        }
+
+        // like in PaymentProcessor::pay(), the order decides
+        $isTest = (bool) $result['is_test'];
+        if ($isTest !== $context->hasState(CheckoutTestMode::STATE)) {
+            $context = clone $context;
+            $isTest ? $context->addState(CheckoutTestMode::STATE) : $context->removeState(CheckoutTestMode::STATE);
         }
 
         $orderTransactionId = Uuid::fromBytesToHex($result['transaction_id']);

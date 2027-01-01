@@ -8,6 +8,13 @@ $select-result-customer-item-last-width: 40px;
 $select-result-customer-item-gutter: 10px;
 
 .sw-order-create {
+    // Puts the test order badge next to the title
+    .smart-bar__header {
+        display: flex;
+        align-items: center;
+        gap: var(--scale-size-6);
+    }
+
     &__card {
         &:last-child {
             margin-bottom: 0;

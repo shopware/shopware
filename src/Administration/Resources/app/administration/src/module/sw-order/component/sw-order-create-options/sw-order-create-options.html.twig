@@ -27,6 +27,22 @@
     />
     {% endblock %}
 
+    {% block sw_order_create_options_order_switch_test_order %}
+    <mt-switch
+        v-tooltip="{
+            message: $t('sw-privileges.tooltip.warning'),
+            disabled: canCreateTestOrders,
+            showOnDisabledElements: true
+        }"
+        class="sw-order-create-options__test-order"
+        :model-value="testOrder"
+        :label="$t('sw-order.createBase.labelTestOrder')"
+        :help-text="$t('sw-order.createBase.helpTextTestOrder')"
+        :disabled="!canCreateTestOrders"
+        @update:model-value="onToggleTestOrder"
+    />
+    {% endblock %}
+
     {% block sw_order_create_options_order_field_container %}
     <sw-container
         class="sw-order-create-options__order-container"

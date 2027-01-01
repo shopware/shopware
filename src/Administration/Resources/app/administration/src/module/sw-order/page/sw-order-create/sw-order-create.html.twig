@@ -9,6 +9,15 @@
             {% endblock %}
         </h2>
         {% endblock %}
+
+        {% block sw_order_create_smart_bar_header_label_test_order %}
+        <mt-badge
+            v-if="!showInitialModal && testOrder"
+            class="sw-order-create__test-order-label"
+        >
+            {{ $t('sw-order.detail.labelTestOrder') }}
+        </mt-badge>
+        {% endblock %}
     </template>
     {% endblock %}
 

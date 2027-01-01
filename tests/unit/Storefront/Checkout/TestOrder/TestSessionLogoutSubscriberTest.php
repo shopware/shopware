@@ -4,6 +4,7 @@ namespace Shopware\Tests\Unit\Storefront\Checkout\TestOrder;
 
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DoesNotPerformAssertions;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Customer\CustomerEntity;
 use Shopware\Core\Checkout\Customer\Event\CustomerLogoutEvent;
@@ -135,11 +136,13 @@ class TestSessionLogoutSubscriberTest extends TestCase
     /**
      * An admin switches customers: the imitation logs the current customer out before it logs the next one in.
      */
-    public function testACustomerImitationKeepsTheTestSession(): void
+    #[TestWith(['frontend.account.login.imitate-customer', StorefrontRouteScope::ID], 'from the Storefront')]
+    #[TestWith(['store-api.account.imitate-customer-login', StoreApiRouteScope::ID], 'over the Store API')]
+    public function testACustomerImitationKeepsTheTestSession(string $route, string $routeScope): void
     {
         $session = $this->session();
-        $request = $this->request($session);
-        $request->attributes->set('_route', 'frontend.account.login.imitate-customer');
+        $request = $this->request($session, $routeScope);
+        $request->attributes->set('_route', $route);
 
         $this->subscriber($request)->onCustomerLogout($this->logoutOf(guest: false));
 

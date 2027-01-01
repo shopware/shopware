@@ -1834,7 +1834,7 @@ JavaScript that sets its own focus after opening a modal or offcanvas keeps work
 The new routes `frontend.test-session.start` and `frontend.test-session.end` start and end a test session in the Storefront.
 The cookie `sw-test-session` tells JavaScript on cached pages that a test session is active, and the new plugin `TestSessionBar` is only registered while it is set.
 The bar is rendered in the new block `base_test_session_bar` of `base.html.twig`, its colours come from the SCSS variables `$test-session-bar-bg` and `$test-session-bar-color`.
-While it shows, the custom property `--test-session-bar-height` on the root element holds its height, so themes can offset their own sticky elements.
+While it shows, the custom property `--test-session-bar-height` on the root element holds the space it takes at the top, including a staging notice above it, so themes can offset their own sticky elements.
 Test orders send no Google Analytics `purchase` event and no enhanced conversions data: `window.trackOrders` is empty on pages that show a test order.
 
 ### Maintenance mode redirects a POST with 303

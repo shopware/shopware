@@ -16,13 +16,7 @@ const { mapPropertyErrors } = Shopware.Component.getComponentHelper();
 export default {
     template,
 
-    inject: [
-        'repositoryFactory',
-        'acl',
-        'mediaDefaultFolderService',
-        'feature',
-        'customFieldDataProviderService',
-    ],
+    inject: ['repositoryFactory', 'acl', 'mediaDefaultFolderService', 'feature', 'customFieldDataProviderService'],
 
     mixins: [
         Mixin.getByName('placeholder'),

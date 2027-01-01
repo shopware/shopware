@@ -32,6 +32,24 @@ describe('src/core/service/plugin-update-listener.service.ts', () => {
         jest.restoreAllMocks();
     });
 
+    // Runs first: listeners registered by earlier tests also react to `setCurrentUser`.
+    it('should not check for updates without the plugin maintain privilege', async () => {
+        const lastCheckDate = (currentTime - oneDay - 1).toString();
+        localStorage.setItem(localStorageKey, lastCheckDate);
+
+        const serviceContainer = createServiceContainer(['plugin:update']);
+        const getUpdateList = jest.spyOn(serviceContainer.storeService, 'getUpdateList');
+
+        addPluginUpdatesListener(null, serviceContainer);
+        Shopware.Store.get('session').setCurrentUser({
+            firstName: 'userFirstName',
+        });
+
+        await flushPromises();
+        expect(getUpdateList).not.toHaveBeenCalled();
+        expect(localStorage.getItem(localStorageKey)).toBe(lastCheckDate);
+    });
+
     it('should not update the key if the notification could not be shown', async () => {
         const lastCheckDate = (currentTime - oneDay - 1).toString();
         localStorage.setItem(localStorageKey, lastCheckDate);
@@ -41,7 +59,7 @@ describe('src/core/service/plugin-update-listener.service.ts', () => {
             return false;
         });
 
-        addPluginUpdatesListener(null, createServiceContainer(['plugin:update', 'app.all']));
+        addPluginUpdatesListener(null, createServiceContainer(['system.plugin_maintain', 'plugin:update', 'app.all']));
         Shopware.Store.get('session').setCurrentUser({
             firstName: 'userFirstName',
         });
@@ -57,7 +75,7 @@ describe('src/core/service/plugin-update-listener.service.ts', () => {
         // This is to simplify the retrieval of the notification
         jest.spyOn(Shopware.Utils, 'createId').mockImplementation(() => 'jest');
 
-        addPluginUpdatesListener(null, createServiceContainer(['plugin:update', 'app.all']));
+        addPluginUpdatesListener(null, createServiceContainer(['system.plugin_maintain', 'plugin:update', 'app.all']));
 
         Shopware.Store.get('session').setCurrentUser({
             firstName: 'userFirstName',

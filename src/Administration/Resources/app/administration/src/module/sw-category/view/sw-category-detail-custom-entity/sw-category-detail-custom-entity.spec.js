@@ -62,15 +62,7 @@ async function createWrapper() {
                     },
                     'sw-entity-single-select': {
                         template: '<div class="sw-entity-single-select"></div>',
-                        props: [
-                            'value',
-                            'label',
-                            'help-text',
-                            'disabled',
-                            'criteria',
-                            'entity',
-                            'required',
-                        ],
+                        props: ['value', 'label', 'help-text', 'disabled', 'criteria', 'entity', 'required'],
                     },
                     'sw-many-to-many-assignment-card': {
                         template:

@@ -567,12 +567,7 @@ describe('src/module/sw-settings-document/page/sw-settings-document-detail', () 
         await flushPromises();
 
         expect(documentV2ServiceMock.getAvailableDocumentTypes).toHaveBeenCalledTimes(1);
-        expect(wrapper.vm.supportedFormats).toEqual([
-            'html',
-            'pdf',
-            'zugferd_xml',
-            'zugferd_embedded_pdf',
-        ]);
+        expect(wrapper.vm.supportedFormats).toEqual(['html', 'pdf', 'zugferd_xml', 'zugferd_embedded_pdf']);
 
         const infixFields = wrapper.findAll('.sw-settings-document-detail__field_file_name_infix');
 

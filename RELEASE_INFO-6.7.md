@@ -674,7 +674,7 @@ Orders have a new field `isTest`, which only the system scope can write: the Adm
 `OrderConverter::convertToOrder()` adds `isTest: true` while the sales channel context has the state `Shopware\Core\Checkout\TestOrder\CheckoutTestMode::STATE` (`test-mode`); live orders carry no `isTest` key.
 Code that writes converted order data itself, for example from a `CartConvertedEvent` listener, has to write in `Context::SYSTEM_SCOPE` when the key is present.
 `OrderConverter::assembleSalesChannelContext()` now takes the state from the order: it adds it for test orders and removes a caller's state for live orders.
-`PaymentProcessor::pay()` does the same while the payment handler runs, so a handler's `pay()` and `finalize()` see the order's mode, while `recurring()` and `refund()` get the caller's context unchanged.
+Payment handlers run in the order's mode as well, also in `recurring()` and `refund()`.
 Payment handlers read `isTest` from the transaction's order, and before the order exists from the state.
 Test orders leave stock and product sales untouched.
 Extensions that change stock or sales themselves, for example on `CheckoutOrderPlacedEvent`, should skip orders with `isTest`.
@@ -993,6 +993,7 @@ It needs the `order:create:test` privilege.
 Headless frontends send the token in the `sw-test-session` header on every Store API request, so the orders they place are test orders.
 An invalid or expired token fails the request with `401` and `CHECKOUT__TEST_SESSION_TOKEN_INVALID`, so fetch a new one when it expires.
 Store API requests that take their context from the Storefront session (`sw-context-source: session`) share the Storefront's test session.
+Requests with a `sw-context-token` don't, also when a Storefront page sends them, so their orders are real ones.
 
 ### Admin API and Store API schemas mark computed and runtime fields as `readOnly`
 
@@ -1855,7 +1856,7 @@ JavaScript that sets its own focus after opening a modal or offcanvas keeps work
 The new routes `frontend.test-session.start` and `frontend.test-session.end` start and end a test session in the Storefront.
 The cookie `sw-test-session` tells JavaScript on cached pages that a test session is active, and the new plugin `TestSessionBar` is only registered while it is set.
 The bar is rendered in the new block `base_test_session_bar` of `base.html.twig`, its colours come from the SCSS variables `$test-session-bar-bg` and `$test-session-bar-color`.
-While it shows, the custom property `--test-session-bar-height` on the root element holds its height, so themes can offset their own sticky elements.
+While it shows, the custom property `--test-session-bar-height` on the root element holds the space it takes at the top, including a staging notice above it, so themes can offset their own sticky elements.
 Test orders send no Google Analytics `purchase` event and no enhanced conversions data: `window.trackOrders` is empty on pages that show a test order.
 
 ### Maintenance mode redirects a POST with 303

@@ -3,7 +3,6 @@
 namespace Shopware\Tests\Unit\Core\Content\Media\Thumbnail;
 
 use PHPUnit\Framework\Attributes\CoversClass;
-use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Media\Thumbnail\ExternalThumbnailCollection;
 use Shopware\Core\Content\Media\Thumbnail\ExternalThumbnailCollectionNormalizer;
@@ -19,20 +18,16 @@ use Symfony\Component\Serializer\Normalizer\NormalizerInterface;
 #[CoversClass(ExternalThumbnailCollectionNormalizer::class)]
 class ExternalThumbnailCollectionNormalizerTest extends TestCase
 {
-    private DenormalizerInterface&Stub $innerDenormalizer;
-
-    private NormalizerInterface&Stub $innerNormalizer;
-
     private ExternalThumbnailCollectionNormalizer $externalThumbnailCollectionNormalizer;
 
     protected function setUp(): void
     {
-        $this->innerDenormalizer = static::createStub(DenormalizerInterface::class);
-        $this->innerNormalizer = static::createStub(NormalizerInterface::class);
+        $innerDenormalizer = static::createStub(DenormalizerInterface::class);
+        $innerNormalizer = static::createStub(NormalizerInterface::class);
 
         $this->externalThumbnailCollectionNormalizer = new ExternalThumbnailCollectionNormalizer();
-        $this->externalThumbnailCollectionNormalizer->setDenormalizer($this->innerDenormalizer);
-        $this->externalThumbnailCollectionNormalizer->setNormalizer($this->innerNormalizer);
+        $this->externalThumbnailCollectionNormalizer->setDenormalizer($innerDenormalizer);
+        $this->externalThumbnailCollectionNormalizer->setNormalizer($innerNormalizer);
     }
 
     public function testDenormalizeBuildsCollectionFromArray(): void

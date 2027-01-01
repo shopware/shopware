@@ -3,12 +3,10 @@
 namespace Shopware\Tests\Unit\Core\Checkout\Cart\Order;
 
 use PHPUnit\Framework\Attributes\CoversClass;
-use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Cart\LineItem\LineItem;
 use Shopware\Core\Checkout\Cart\Order\LineItemDownloadLoader;
 use Shopware\Core\Content\Media\MediaEntity;
-use Shopware\Core\Content\Product\Aggregate\ProductDownload\ProductDownloadCollection;
 use Shopware\Core\Content\Product\Aggregate\ProductDownload\ProductDownloadEntity;
 use Shopware\Core\Content\Product\ProductDefinition;
 use Shopware\Core\Content\Product\State;
@@ -26,18 +24,13 @@ use Shopware\Core\Framework\Uuid\Uuid;
 #[CoversClass(LineItemDownloadLoader::class)]
 class LineItemDownloadLoaderTest extends TestCase
 {
-    /**
-     * @var Stub&EntityRepository<ProductDownloadCollection>
-     */
-    private Stub&EntityRepository $productDownloadRepository;
-
     private LineItemDownloadLoader $loader;
 
     protected function setUp(): void
     {
-        $this->productDownloadRepository = static::createStub(EntityRepository::class);
+        $productDownloadRepository = static::createStub(EntityRepository::class);
 
-        $this->loader = new LineItemDownloadLoader($this->productDownloadRepository);
+        $this->loader = new LineItemDownloadLoader($productDownloadRepository);
     }
 
     public function testLineItemDoesNotExist(): void

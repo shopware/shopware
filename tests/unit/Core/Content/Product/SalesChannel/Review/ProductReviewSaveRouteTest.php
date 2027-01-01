@@ -3,10 +3,8 @@
 namespace Shopware\Tests\Unit\Core\Content\Product\SalesChannel\Review;
 
 use PHPUnit\Framework\Attributes\CoversClass;
-use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Customer\CustomerEntity;
-use Shopware\Core\Content\Product\Aggregate\ProductReview\ProductReviewCollection;
 use Shopware\Core\Content\Product\Extension\ProductReviewSaveRouteExtension;
 use Shopware\Core\Content\Product\ProductEntity;
 use Shopware\Core\Content\Product\ProductException;
@@ -39,25 +37,14 @@ use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 #[CoversClass(ProductReviewSaveRoute::class)]
 class ProductReviewSaveRouteTest extends TestCase
 {
-    /**
-     * @var Stub&EntityRepository<ProductReviewCollection>
-     */
-    private Stub&EntityRepository $repository;
-
-    private Stub&DataValidator $validator;
-
     private StaticSystemConfigService $config;
-
-    private Stub&EventDispatcherInterface $eventDispatcher;
-
-    private Stub&ProductProvider $productProvider;
 
     private ProductReviewSaveRoute $route;
 
     protected function setUp(): void
     {
-        $this->repository = static::createStub(EntityRepository::class);
-        $this->validator = static::createStub(DataValidator::class);
+        $repository = static::createStub(EntityRepository::class);
+        $validator = static::createStub(DataValidator::class);
         $this->config = new StaticSystemConfigService([
             'test' => [
                 'core.listing.showReview' => true,
@@ -68,15 +55,15 @@ class ProductReviewSaveRouteTest extends TestCase
                 'core.basicInformation.email' => 'noreply@example.com',
             ],
         ]);
-        $this->eventDispatcher = static::createStub(EventDispatcherInterface::class);
-        $this->productProvider = static::createStub(ProductProvider::class);
+        $eventDispatcher = static::createStub(EventDispatcherInterface::class);
+        $productProvider = static::createStub(ProductProvider::class);
 
         $this->route = new ProductReviewSaveRoute(
-            $this->repository,
-            $this->validator,
+            $repository,
+            $validator,
             $this->config,
-            $this->eventDispatcher,
-            $this->productProvider,
+            $eventDispatcher,
+            $productProvider,
             new ExtensionDispatcher(new EventDispatcher())
         );
     }

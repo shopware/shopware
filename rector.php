@@ -11,6 +11,7 @@ use Rector\CodingStyle\Rector\FuncCall\FunctionFirstClassCallableRector;
 use Rector\Config\RectorConfig;
 use Rector\Php55\Rector\Class_\ClassConstantToSelfClassRector;
 use Rector\Php74\Rector\If_\IfToNullCoalescingAssignRector;
+use Rector\PHPUnit\CodeQuality\Rector\Class_\NarrowUnusedSetUpDefinedPropertyRector;
 use Rector\TypeDeclaration\Rector\ArrowFunction\AddArrowFunctionReturnTypeRector;
 use Rector\TypeDeclaration\Rector\ClassMethod\AddParamTypeBasedOnPHPUnitDataProviderRector;
 use Rector\TypeDeclaration\Rector\ClassMethod\ReturnNeverTypeRector;
@@ -76,6 +77,9 @@ return RectorConfig::configure()
         StrlenZeroToIdenticalEmptyStringRector::class,
         TernaryEmptyArrayArrayDimFetchToCoalesceRector::class,
         SimplifyUselessVariableRector::class,
+
+        // tests
+        NarrowUnusedSetUpDefinedPropertyRector::class,
 
         // return types
         AddArrowFunctionReturnTypeRector::class,

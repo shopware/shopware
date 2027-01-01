@@ -3,7 +3,6 @@
 namespace Shopware\Tests\Unit\Core\Content\Flow\Dispatching\Storer;
 
 use PHPUnit\Framework\Attributes\CoversClass;
-use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Customer\Event\CustomerRegisterEvent;
 use Shopware\Core\Content\Flow\Dispatching\StorableFlow;
@@ -28,13 +27,11 @@ class ProductStorerTest extends TestCase
 {
     private ProductStorer $storer;
 
-    private Stub&ProductProvider $productProvider;
-
     protected function setUp(): void
     {
-        $this->productProvider = static::createStub(ProductProvider::class);
+        $productProvider = static::createStub(ProductProvider::class);
 
-        $this->storer = $this->createStorer($this->productProvider);
+        $this->storer = $this->createStorer($productProvider);
     }
 
     public function testStoreWithAware(): void

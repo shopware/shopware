@@ -22,15 +22,13 @@ class ScheduleScheduledTaskCommandTest extends TestCase
 {
     private MockObject&TaskRegistry $taskRegistry;
 
-    private ScheduleScheduledTaskCommand $command;
-
     private CommandTester $commandTester;
 
     protected function setUp(): void
     {
         $this->taskRegistry = $this->createMock(TaskRegistry::class);
-        $this->command = new ScheduleScheduledTaskCommand($this->taskRegistry);
-        $this->commandTester = new CommandTester($this->command);
+        $command = new ScheduleScheduledTaskCommand($this->taskRegistry);
+        $this->commandTester = new CommandTester($command);
     }
 
     public function testSuccessfulScheduling(): void

@@ -54,8 +54,6 @@ class CmsSlotsDataResolverTest extends TestCase
      */
     private SalesChannelRepository&Stub $productRepository;
 
-    private EventDispatcher&Stub $dispatcher;
-
     private ExtensionDispatcher $extensions;
 
     protected function setUp(): void
@@ -65,8 +63,8 @@ class CmsSlotsDataResolverTest extends TestCase
         $this->textResolver = $this->createMock(TextCmsElementResolver::class);
         $this->registry = static::createStub(DefinitionInstanceRegistry::class);
         $this->productRepository = static::createStub(SalesChannelRepository::class);
-        $this->dispatcher = static::createStub(EventDispatcher::class);
-        $this->extensions = new ExtensionDispatcher($this->dispatcher);
+        $dispatcher = static::createStub(EventDispatcher::class);
+        $this->extensions = new ExtensionDispatcher($dispatcher);
     }
 
     public function testResolveCallsCollectedResolvers(): void

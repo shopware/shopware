@@ -29,8 +29,6 @@ class OrderAmountServiceTest extends TestCase
 
     private Context $context;
 
-    private QueryBuilder&Stub $queryBuilder;
-
     private Result&Stub $result;
 
     protected function setUp(): void
@@ -40,10 +38,10 @@ class OrderAmountServiceTest extends TestCase
         $this->cashRounding = static::createStub(CashRounding::class);
         $this->cashRounding->method('cashRound')->willReturnCallback(static fn ($amount): float => round($amount, 2));
         $this->context = Context::createDefaultContext();
-        $this->queryBuilder = static::createStub(QueryBuilder::class);
+        $queryBuilder = static::createStub(QueryBuilder::class);
         $this->result = static::createStub(Result::class);
-        $this->queryBuilder->method('executeQuery')->willReturn($this->result);
-        $this->connection->method('createQueryBuilder')->willReturn($this->queryBuilder);
+        $queryBuilder->method('executeQuery')->willReturn($this->result);
+        $this->connection->method('createQueryBuilder')->willReturn($queryBuilder);
     }
 
     public function testLoadUnpaidReturnsMappedData(): void

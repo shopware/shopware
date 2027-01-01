@@ -16,8 +16,6 @@ use Symfony\Component\DependencyInjection\ContainerBuilder;
 #[CoversClass(Installer::class)]
 class InstallerTest extends TestCase
 {
-    private ContainerBuilder $container;
-
     /**
      * @var array<string, array{currency:string}>
      */
@@ -35,27 +33,27 @@ class InstallerTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->container = new ContainerBuilder();
-        $this->container->registerExtension(new FrameworkExtension());
+        $container = new ContainerBuilder();
+        $container->registerExtension(new FrameworkExtension());
 
         $installer = new Installer();
-        $installer->build($this->container);
+        $installer->build($container);
 
-        $preselection = $this->container->getParameter('shopware.installer.configurationPreselection');
+        $preselection = $container->getParameter('shopware.installer.configurationPreselection');
         static::assertIsArray($preselection);
         static::assertArrayHasKey('de', $preselection);
         $germanPreselection = $preselection['de'];
         static::assertArrayHasKey('currency', $germanPreselection);
         $this->preselection = $preselection;
 
-        $currencies = $this->container->getParameter('shopware.installer.supportedCurrencies');
+        $currencies = $container->getParameter('shopware.installer.supportedCurrencies');
         static::assertIsArray($currencies);
         static::assertArrayHasKey('EUR', $currencies);
         $euroCurrency = $currencies['EUR'];
         static::assertSame('EUR', $euroCurrency);
         $this->currencies = $currencies;
 
-        $supportedLanguages = $this->container->getParameter('shopware.installer.supportedLanguages');
+        $supportedLanguages = $container->getParameter('shopware.installer.supportedLanguages');
         static::assertIsArray($supportedLanguages);
         static::assertArrayHasKey('de', $supportedLanguages);
         $germanLanguage = $supportedLanguages['de'];

@@ -52,8 +52,6 @@ class LintTranslationFilesCommandTest extends TestCase
 
     private Stub&Finder $finder;
 
-    private Stub&Filesystem $filesystem;
-
     /**
      * @var array<string>
      */
@@ -63,7 +61,7 @@ class LintTranslationFilesCommandTest extends TestCase
     {
         // Mock Finder but configure it to return real fixture files
         $this->finder = static::createStub(Finder::class);
-        $this->filesystem = static::createStub(Filesystem::class);
+        $filesystem = static::createStub(Filesystem::class);
         $this->excludedPaths = [];
 
         // Configure Finder mock to be chainable
@@ -96,7 +94,7 @@ class LintTranslationFilesCommandTest extends TestCase
 
         $this->tester = new CommandTester(new LintTranslationFilesCommand(
             new CountryAgnosticFileLinter(
-                $this->filesystem,
+                $filesystem,
                 $pluginRepository,
                 $appRepository,
                 $this->finder,

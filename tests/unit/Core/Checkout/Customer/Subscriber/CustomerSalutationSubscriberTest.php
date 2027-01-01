@@ -4,7 +4,6 @@ namespace Shopware\Tests\Unit\Core\Checkout\Customer\Subscriber;
 
 use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\Attributes\CoversClass;
-use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Customer\CustomerEvents;
 use Shopware\Core\Checkout\Customer\Subscriber\CustomerSalutationSubscriber;
@@ -21,15 +20,13 @@ use Shopware\Core\Framework\Uuid\Uuid;
 #[CoversClass(CustomerSalutationSubscriber::class)]
 class CustomerSalutationSubscriberTest extends TestCase
 {
-    private Connection&Stub $connection;
-
     private CustomerSalutationSubscriber $salutationSubscriber;
 
     protected function setUp(): void
     {
-        $this->connection = static::createStub(Connection::class);
+        $connection = static::createStub(Connection::class);
 
-        $this->salutationSubscriber = new CustomerSalutationSubscriber($this->connection);
+        $this->salutationSubscriber = new CustomerSalutationSubscriber($connection);
     }
 
     public function testGetSubscribedEvents(): void

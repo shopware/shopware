@@ -48,19 +48,17 @@ class StringFieldSerializerTest extends TestCase
 
     private DefinitionInstanceRegistry $definitionInstanceRegistry;
 
-    private RecursiveValidator $validator;
-
     protected function setUp(): void
     {
         $this->definitionInstanceRegistry = static::createStub(DefinitionInstanceRegistry::class);
-        $this->validator = new RecursiveValidator(
+        $validator = new RecursiveValidator(
             new ExecutionContextFactory(static::createStub(TranslatorInterface::class)),
             new BlackHoleMetadataFactory(),
             new ConstraintValidatorFactory()
         );
 
         $this->serializer = new StringFieldSerializer(
-            $this->validator,
+            $validator,
             $this->definitionInstanceRegistry,
             new HtmlSanitizer(cacheEnabled: false)
         );

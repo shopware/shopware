@@ -5,7 +5,6 @@ namespace Shopware\Tests\Unit\Core\Framework\App\ActionButton\Response;
 use GuzzleHttp\Psr7\Uri;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\App\ActionButton\AppAction;
 use Shopware\Core\Framework\App\ActionButton\Response\NotificationResponse;
@@ -32,12 +31,10 @@ class OpenNewTabResponseFactoryTest extends TestCase
 
     private AppAction $action;
 
-    private QuerySigner&Stub $signer;
-
     protected function setUp(): void
     {
-        $this->signer = static::createStub(QuerySigner::class);
-        $this->factory = new OpenNewTabResponseFactory($this->signer);
+        $signer = static::createStub(QuerySigner::class);
+        $this->factory = new OpenNewTabResponseFactory($signer);
 
         $app = new AppEntity();
         $app->setName('TestApp');

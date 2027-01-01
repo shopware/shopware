@@ -3,7 +3,6 @@
 namespace Shopware\Tests\Unit\Core\Framework\DataAbstractionLayer\FieldSerializer;
 
 use PHPUnit\Framework\Attributes\CoversClass;
-use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Api\Context\AdminApiSource;
@@ -32,20 +31,16 @@ use Symfony\Component\Validator\Validator\ValidatorInterface;
 #[CoversClass(CreatedByFieldSerializer::class)]
 class CreatedByFieldSerializerTest extends TestCase
 {
-    private DefinitionInstanceRegistry&Stub $definitionInstanceRegistry;
-
-    private ValidatorInterface&Stub $validator;
-
     private CreatedByFieldSerializer $fieldSerializer;
 
     protected function setUp(): void
     {
-        $this->definitionInstanceRegistry = static::createStub(DefinitionInstanceRegistry::class);
-        $this->validator = static::createStub(ValidatorInterface::class);
+        $definitionInstanceRegistry = static::createStub(DefinitionInstanceRegistry::class);
+        $validator = static::createStub(ValidatorInterface::class);
 
         $this->fieldSerializer = new CreatedByFieldSerializer(
-            $this->validator,
-            $this->definitionInstanceRegistry,
+            $validator,
+            $definitionInstanceRegistry,
         );
     }
 

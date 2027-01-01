@@ -3,7 +3,6 @@
 namespace Shopware\Tests\Unit\Core\Content\Flow\Dispatching\Storer;
 
 use PHPUnit\Framework\Attributes\CoversClass;
-use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Customer\Aggregate\CustomerRecovery\CustomerRecoveryEntity;
 use Shopware\Core\Checkout\Customer\Event\CustomerAccountRecoverRequestEvent;
@@ -26,13 +25,11 @@ class CustomerRecoveryStorerTest extends TestCase
 {
     private CustomerRecoveryStorer $storer;
 
-    private CustomerRecoveryProvider&Stub $customerRecoveryProvider;
-
     protected function setUp(): void
     {
-        $this->customerRecoveryProvider = static::createStub(CustomerRecoveryProvider::class);
+        $customerRecoveryProvider = static::createStub(CustomerRecoveryProvider::class);
 
-        $this->storer = $this->createStorer($this->customerRecoveryProvider);
+        $this->storer = $this->createStorer($customerRecoveryProvider);
     }
 
     public function testStoreWithAware(): void

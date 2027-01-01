@@ -45,27 +45,21 @@ class FlowDispatcherTest extends TestCase
 
     private Stub&FlowFactory $flowFactory;
 
-    private Stub&Connection $connection;
-
-    private Stub&LoggerInterface $logger;
-
-    private Stub&BufferedFlowQueue $bufferedFlowQueue;
-
     private FlowDispatcher $flowDispatcher;
 
     protected function setUp(): void
     {
         $this->container = new ContainerBuilder();
         $this->dispatcher = static::createStub(EventDispatcherInterface::class);
-        $this->logger = static::createStub(LoggerInterface::class);
+        $logger = static::createStub(LoggerInterface::class);
         $this->flowFactory = static::createStub(FlowFactory::class);
-        $this->connection = static::createStub(Connection::class);
-        $this->bufferedFlowQueue = static::createStub(BufferedFlowQueue::class);
+        $connection = static::createStub(Connection::class);
+        $bufferedFlowQueue = static::createStub(BufferedFlowQueue::class);
 
-        $this->container->set('logger', $this->logger);
+        $this->container->set('logger', $logger);
         $this->container->set(FlowFactory::class, $this->flowFactory);
-        $this->container->set(Connection::class, $this->connection);
-        $this->container->set(BufferedFlowQueue::class, $this->bufferedFlowQueue);
+        $this->container->set(Connection::class, $connection);
+        $this->container->set(BufferedFlowQueue::class, $bufferedFlowQueue);
 
         $this->flowDispatcher = new FlowDispatcher($this->dispatcher, $this->container);
     }

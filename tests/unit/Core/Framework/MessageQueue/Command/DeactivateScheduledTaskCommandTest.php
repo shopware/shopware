@@ -22,15 +22,13 @@ class DeactivateScheduledTaskCommandTest extends TestCase
 {
     private MockObject&TaskRegistry $taskRegistry;
 
-    private DeactivateScheduledTaskCommand $command;
-
     private CommandTester $commandTester;
 
     protected function setUp(): void
     {
         $this->taskRegistry = $this->createMock(TaskRegistry::class);
-        $this->command = new DeactivateScheduledTaskCommand($this->taskRegistry);
-        $this->commandTester = new CommandTester($this->command);
+        $command = new DeactivateScheduledTaskCommand($this->taskRegistry);
+        $this->commandTester = new CommandTester($command);
     }
 
     public function testSuccessfulDeactivation(): void

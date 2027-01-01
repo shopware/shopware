@@ -3,7 +3,6 @@
 namespace Shopware\Tests\Unit\Core\Content\Flow\Dispatching\Storer;
 
 use PHPUnit\Framework\Attributes\CoversClass;
-use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Customer\Event\CustomerRegisterEvent;
 use Shopware\Core\Content\Flow\Dispatching\Aware\NewsletterRecipientAware;
@@ -26,13 +25,11 @@ class NewsletterRecipientStorerTest extends TestCase
 {
     private NewsletterRecipientStorer $storer;
 
-    private NewsletterRecipientProvider&Stub $newsletterRecipientProvider;
-
     protected function setUp(): void
     {
-        $this->newsletterRecipientProvider = static::createStub(NewsletterRecipientProvider::class);
+        $newsletterRecipientProvider = static::createStub(NewsletterRecipientProvider::class);
 
-        $this->storer = $this->createStorer($this->newsletterRecipientProvider);
+        $this->storer = $this->createStorer($newsletterRecipientProvider);
     }
 
     public function testStoreWithAware(): void

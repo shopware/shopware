@@ -3,7 +3,6 @@
 namespace Shopware\Tests\Unit\Core\Checkout\Payment\Cart\Token\Constraint;
 
 use PHPUnit\Framework\Attributes\CoversClass;
-use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Payment\Cart\Token\Constraint\PaymentTokenRegistered;
 use Shopware\Core\Checkout\Payment\Cart\Token\Constraint\PaymentTokenRegisteredValidator;
@@ -22,8 +21,6 @@ use Symfony\Contracts\Translation\TranslatorInterface;
 #[CoversClass(PaymentTokenRegisteredValidator::class)]
 class PaymentTokenRegisteredValidatorTest extends TestCase
 {
-    private Stub&PaymentTokenLifecycle $paymentTokenLifecycle;
-
     private PaymentTokenRegisteredValidator $validator;
 
     private ExecutionContext $context;
@@ -31,13 +28,13 @@ class PaymentTokenRegisteredValidatorTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->paymentTokenLifecycle = static::createStub(PaymentTokenLifecycle::class);
+        $paymentTokenLifecycle = static::createStub(PaymentTokenLifecycle::class);
         $this->context = new ExecutionContext(
             static::createStub(ValidatorInterface::class),
             null,
             static::createStub(TranslatorInterface::class),
         );
-        $this->validator = $this->buildValidator($this->paymentTokenLifecycle);
+        $this->validator = $this->buildValidator($paymentTokenLifecycle);
     }
 
     public function testThrowsOnUnexpectedConstraintType(): void

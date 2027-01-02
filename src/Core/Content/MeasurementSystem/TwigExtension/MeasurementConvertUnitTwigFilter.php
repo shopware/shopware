@@ -60,6 +60,26 @@ class MeasurementConvertUnitTwigFilter extends AbstractExtension
 
         $converted = $this->unitConverter->convert($value, $from, $to, $precision);
 
-        return \sprintf('%s %s', $converted->value, $converted->unit);
+        if (!$context instanceof SalesChannelContext) {
+            return \sprintf('%s %s', $converted->value, $converted->unit);
+        }
+
+        return \sprintf('%s %s', $this->formatNumber($converted->value, $context), $converted->unit);
+    }
+
+    private function formatNumber(float $value, SalesChannelContext $context): string
+    {
+        try {
+            $formatter = new \NumberFormatter($context->getLanguageInfo()->localeCode, \NumberFormatter::DECIMAL);
+        } catch (\ValueError) {
+            return (string) $value;
+        }
+
+        $formatter->setAttribute(\NumberFormatter::GROUPING_USED, 0);
+        $formatter->setAttribute(\NumberFormatter::MAX_SIGNIFICANT_DIGITS, \PHP_FLOAT_DIG);
+
+        $formatted = $formatter->format($value);
+
+        return $formatted === false ? (string) $value : $formatted;
     }
 }

@@ -123,15 +123,7 @@ describe('src/app/component/utils/sw-notification-center-item', () => {
 
             expect(wrapper.find('.sw-notification-center-item__message').exists()).toBe(true);
             expect(sanitizeMock).toHaveBeenCalledWith('Translated: global.notification.htmlMessage', {
-                ALLOWED_TAGS: [
-                    'a',
-                    'b',
-                    'i',
-                    'u',
-                    'strong',
-                    'em',
-                    'br',
-                ],
+                ALLOWED_TAGS: ['a', 'b', 'i', 'u', 'strong', 'em', 'br'],
                 ALLOWED_ATTR: ['href', 'target'],
             });
         });
@@ -151,15 +143,7 @@ describe('src/app/component/utils/sw-notification-center-item', () => {
 
             expect(wrapper.find('.sw-notification-center-item__message').exists()).toBe(true);
             expect(sanitizeMock).toHaveBeenCalledWith('Plain message with <script>alert("xss")</script>', {
-                ALLOWED_TAGS: [
-                    'a',
-                    'b',
-                    'i',
-                    'u',
-                    'strong',
-                    'em',
-                    'br',
-                ],
+                ALLOWED_TAGS: ['a', 'b', 'i', 'u', 'strong', 'em', 'br'],
                 ALLOWED_ATTR: ['href', 'target'],
             });
         });
@@ -207,15 +191,7 @@ describe('src/app/component/utils/sw-notification-center-item', () => {
 
             expect(wrapper.find('.sw-notification-center-item__message').exists()).toBe(true);
             expect(sanitizeMock).toHaveBeenCalledWith('global.notification.message', {
-                ALLOWED_TAGS: [
-                    'a',
-                    'b',
-                    'i',
-                    'u',
-                    'strong',
-                    'em',
-                    'br',
-                ],
+                ALLOWED_TAGS: ['a', 'b', 'i', 'u', 'strong', 'em', 'br'],
                 ALLOWED_ATTR: ['href', 'target'],
             });
         });
@@ -261,15 +237,7 @@ describe('src/app/component/utils/sw-notification-center-item', () => {
 
             expect(wrapper.find('.sw-notification-center-item__message').exists()).toBe(true);
             expect(sanitizeMock).toHaveBeenCalledWith('Translated: Some message', {
-                ALLOWED_TAGS: [
-                    'a',
-                    'b',
-                    'i',
-                    'u',
-                    'strong',
-                    'em',
-                    'br',
-                ],
+                ALLOWED_TAGS: ['a', 'b', 'i', 'u', 'strong', 'em', 'br'],
                 ALLOWED_ATTR: ['href', 'target'],
             });
         });

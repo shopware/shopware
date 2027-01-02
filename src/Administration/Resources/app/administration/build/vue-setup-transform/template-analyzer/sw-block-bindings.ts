@@ -103,9 +103,9 @@ function assertSwBlockAttributes(node: ElementNode, mode: ShopwareSetupMode, tem
             throw new ShopwareSetupTransformError(
                 mode === 'base'
                     ? '<sw-block extends="..."> is only valid in an override component. A base component declares ' +
-                      'blocks with <sw-block name="...">.'
+                          'blocks with <sw-block name="...">.'
                     : '<sw-block name="..."> is only valid in a base component. An override contributes into an ' +
-                      'existing block with <sw-block extends="...">.',
+                          'existing block with <sw-block extends="...">.',
                 templateOffset + prop.loc.start.offset,
             );
         }

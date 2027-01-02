@@ -102,12 +102,7 @@ async function createWrapper(options = {}) {
                     template:
                         '<button class="mt-button" v-bind="$attrs" :disabled="disabled" @click="$emit(\'click\')"><slot></slot></button>',
                     emits: ['click'],
-                    props: [
-                        'size',
-                        'variant',
-                        'disabled',
-                        'square',
-                    ],
+                    props: ['size', 'variant', 'disabled', 'square'],
                 },
                 'mt-icon': {
                     template: '<span class="mt-icon" :data-name="name"><slot></slot></span>',
@@ -122,13 +117,7 @@ async function createWrapper(options = {}) {
                                 @input="$emit('update:modelValue', $event.target.value)"
                             ></textarea>
                         `,
-                    props: [
-                        'modelValue',
-                        'name',
-                        'label',
-                        'placeholder',
-                        'disabled',
-                    ],
+                    props: ['modelValue', 'name', 'label', 'placeholder', 'disabled'],
                 },
                 'sw-modal': {
                     template:
@@ -146,15 +135,7 @@ async function createWrapper(options = {}) {
                             ></textarea>
                         `,
                     emits: ['update:value'],
-                    props: [
-                        'value',
-                        'name',
-                        'mode',
-                        'softWraps',
-                        'setFocus',
-                        'label',
-                        'disabled',
-                    ],
+                    props: ['value', 'name', 'mode', 'softWraps', 'setFocus', 'label', 'disabled'],
                 },
                 'router-link': RouterLinkStub,
                 'sw-label': {
@@ -176,14 +157,7 @@ async function createWrapper(options = {}) {
                                 </div>
                             </div>
                         `,
-                    props: [
-                        'identifier',
-                        'dataSource',
-                        'columns',
-                        'showSelection',
-                        'showActions',
-                        'plainAppearance',
-                    ],
+                    props: ['identifier', 'dataSource', 'columns', 'showSelection', 'showActions', 'plainAppearance'],
                 },
                 'sw-context-menu-item': {
                     template:

@@ -13,12 +13,7 @@ export default {
 
     mixins: [Mixin.getByName('translate-with-fallback')],
 
-    emits: [
-        'change-compact-mode',
-        'change-preview-images',
-        'change-column-visibility',
-        'change-column-order',
-    ],
+    emits: ['change-compact-mode', 'change-preview-images', 'change-column-visibility', 'change-column-order'],
 
     props: {
         columns: {

@@ -35,13 +35,7 @@ describe('scripts/extensionTooling/cli', () => {
         });
 
         it('rejects unknown flags, missing values, values on boolean flags, and positionals', () => {
-            const rejected = [
-                ['--chekc'],
-                ['--root-config'],
-                ['--root-config='],
-                ['--check=yes'],
-                ['SwagPayPal'],
-            ];
+            const rejected = [['--chekc'], ['--root-config'], ['--root-config='], ['--check=yes'], ['SwagPayPal']];
 
             for (const argv of rejected) {
                 expect(() => parseCli(argv, COMMAND)).toThrow(CliUsageError);

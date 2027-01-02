@@ -14,10 +14,7 @@ export default Shopware.Component.wrapComponentConfig({
 
     metaInfo() {
         return {
-            title: [
-                this.$t('sw-not-found.title'),
-                this.$t('global.sw-admin-menu.textShopwareAdmin'),
-            ].join(' | '),
+            title: [this.$t('sw-not-found.title'), this.$t('global.sw-admin-menu.textShopwareAdmin')].join(' | '),
         };
     },
 

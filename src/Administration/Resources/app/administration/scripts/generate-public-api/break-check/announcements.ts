@@ -48,10 +48,7 @@ function dueMarkers(markers: MarkerSources, states: FlagState[], flags: FlagCont
     const fromBase = states.flatMap(markers.base).filter((marker) => isReleased(marker, flags) || isForMajor(marker));
     const fromHead = markers.head.filter(isForMajor);
 
-    return [
-        ...fromBase,
-        ...fromHead,
-    ];
+    return [...fromBase, ...fromHead];
 }
 
 /**

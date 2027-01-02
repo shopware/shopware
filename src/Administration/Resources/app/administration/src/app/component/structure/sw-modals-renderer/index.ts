@@ -60,19 +60,7 @@ export default Shopware.Component.wrapComponentConfig({
 
         sanitizeTextContent(textContent: string): string {
             return DOMPurify.sanitize(this.$t(textContent), {
-                ALLOWED_TAGS: [
-                    'a',
-                    'b',
-                    'strong',
-                    'i',
-                    'em',
-                    'u',
-                    's',
-                    'li',
-                    'ul',
-                    'img',
-                    'svg',
-                ],
+                ALLOWED_TAGS: ['a', 'b', 'strong', 'i', 'em', 'u', 's', 'li', 'ul', 'img', 'svg'],
             });
         },
     },

@@ -48,6 +48,11 @@ Sanitized HTML may contain escaped `&lt;` and `&gt;` again, so don't decode it b
 
 ## Core
 
+### Country tax rule changes take effect in new sales channel contexts
+
+Integrations that update or delete a `tax_rule` directly no longer need to save the parent tax class to refresh the rate.
+New carts use the updated rate or fall back to the tax class rate when the last matching rule is deleted.
+
 ### MCP write results report the operation of every record
 
 The `shopware-entity-upsert` and `shopware-entity-delete` tools now list each written record with the operation the DAL reports for it: `insert`, `update` or `delete`.

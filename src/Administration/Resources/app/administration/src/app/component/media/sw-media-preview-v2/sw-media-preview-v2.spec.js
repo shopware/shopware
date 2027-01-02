@@ -470,4 +470,58 @@ describe('src/app/asyncComponent/media/sw-media-preview-v2', () => {
             expect(window.URL.revokeObjectURL).toHaveBeenCalledTimes(2);
         });
     });
+
+    describe('AI origin badge', () => {
+        const createWrapperWithWidth = async (width, aiOrigin) => {
+            jest.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(width);
+            const wrapper = await createWrapper({
+                props: {
+                    source: {
+                        id: 'media-id',
+                        mimeType: 'image/jpeg',
+                        url: 'https://example.com/image.jpg',
+                        thumbnails: [],
+                        aiOrigin,
+                    },
+                },
+            });
+            await flushPromises();
+
+            return wrapper;
+        };
+
+        afterEach(() => {
+            jest.restoreAllMocks();
+        });
+
+        /** @characterization */
+        it.each([
+            ['ai_generated', 'sw-media.aiOrigin.ai_generated'],
+            ['ai_modified', 'sw-media.aiOrigin.ai_modified'],
+        ])('shows the label of the AI origin %s in a large preview', async (aiOrigin, label) => {
+            const wrapper = await createWrapperWithWidth(180, aiOrigin);
+
+            expect(wrapper.find('.sw-media-preview-v2__ai-origin-badge').text()).toBe(label);
+        });
+
+        /** @characterization */
+        it('shows only an icon in a small preview', async () => {
+            const wrapper = await createWrapperWithWidth(179, 'ai_modified');
+            const badge = wrapper.find('.sw-media-preview-v2__ai-origin-badge');
+
+            expect(badge.text()).toBe('');
+            expect(badge.classes()).toContain('sw-media-preview-v2__ai-origin-badge--compact');
+            expect(badge.attributes('icon')).toBe('sparkles');
+        });
+
+        /** @characterization */
+        it.each([
+            ['a media without AI origin', null, 150],
+            ['a preview too small for the badge', 'ai_generated', 99],
+        ])('shows no AI origin badge for %s', async (_, aiOrigin, width) => {
+            const wrapper = await createWrapperWithWidth(width, aiOrigin);
+
+            expect(wrapper.find('.sw-media-preview-v2__ai-origin-badge').exists()).toBe(false);
+        });
+    });
 });

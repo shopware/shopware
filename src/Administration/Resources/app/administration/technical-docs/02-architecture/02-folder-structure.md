@@ -27,6 +27,7 @@ The `app/` directory contains the Vue application layer, including entry points,
 - **`decorator/`** - Service and component decorators
 - **`directive/`** - Vue directives
 - **`filter/`** - Vue filters for data transformation
+- **`helper/`** - Utility functions that use the app layer, e.g. its stores or services (`core/helper/` must not)
 - **`init/`** - Application initialization modules
 - **`init-pre/`** - Pre-initialization hooks
 - **`init-post/`** - Post-initialization hooks

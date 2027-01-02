@@ -37,27 +37,44 @@ export default class UserRecoveryApiService extends ApiService {
             });
     }
 
+    /**
+     * @deprecated tag:v6.8.0 - Use checkToken() instead.
+     */
     checkHash(hash: string) {
-        const apiRoute = `/_action/${this.getApiBasePath()}/user-recovery/hash`;
+        Shopware.Feature.triggerDeprecationOrThrow(
+            'V6_8_0_0',
+            'userRecoveryService.checkHash() is deprecated. Use checkToken() instead.',
+        );
+
+        return this.checkToken(hash);
+    }
+
+    checkToken(token: string) {
+        const apiRoute = `/_action/${this.getApiBasePath()}/user-recovery/token/check`;
 
         return this.httpClient
-            .get(apiRoute, {
-                params: { hash: hash },
-                headers: this.getBasicHeaders(),
-            })
+            .post(
+                apiRoute,
+                {
+                    token: token,
+                },
+                {
+                    headers: this.getBasicHeaders(),
+                },
+            )
             .then((response) => {
                 ApiService.handleResponse(response);
             });
     }
 
-    updateUserPassword(hash: string, password: string, passwordConfirm: string) {
+    updateUserPassword(token: string, password: string, passwordConfirm: string) {
         const apiRoute = `/_action/${this.getApiBasePath()}/user-recovery/password`;
 
         return this.httpClient
             .patch(
                 apiRoute,
                 {
-                    hash: hash,
+                    token: token,
                     password: password,
                     passwordConfirm: passwordConfirm,
                 },

@@ -116,6 +116,7 @@ export default Shopware.Component.wrapComponentConfig({
     data() {
         return {
             uploads: new Map<string, FileInfo>(),
+            hasStartedUploads: false,
             snackbarItem: null as Snackbar | null,
         };
     },
@@ -262,6 +263,7 @@ export default Shopware.Component.wrapComponentConfig({
             found.fileInfo.status = UploadStatus.FINISHED;
             found.fileInfo.uploaded = found.fileInfo.size;
             this.uploads.set(found.uploadId, found.fileInfo);
+            this.hasStartedUploads = true;
         },
         onUploadFailed(event: MediaUploadEvent) {
             const { payload } = event;
@@ -282,6 +284,7 @@ export default Shopware.Component.wrapComponentConfig({
             }
 
             this.uploads.set(found.uploadId, found.fileInfo);
+            this.hasStartedUploads = true;
             this.showErrorNotification(payload as UploadFailedPayload);
         },
         onUploadProgress(event: MediaUploadEvent) {
@@ -296,6 +299,7 @@ export default Shopware.Component.wrapComponentConfig({
             const total = event.payload.total ?? found.fileInfo.size;
             found.fileInfo.uploaded = Math.min(loaded, total, found.fileInfo.size);
             this.uploads.set(found.uploadId, found.fileInfo);
+            this.hasStartedUploads = true;
         },
         onUploadCancel(event: MediaUploadEvent) {
             const data = event.payload.data as { targetId?: string } | undefined;
@@ -315,6 +319,11 @@ export default Shopware.Component.wrapComponentConfig({
                 }
 
                 this.snackbarItem = null;
+                this.hasStartedUploads = false;
+                return;
+            }
+
+            if (!this.hasStartedUploads) {
                 return;
             }
 
@@ -327,6 +336,7 @@ export default Shopware.Component.wrapComponentConfig({
             if (this.uploadComplete) {
                 this.snackbarItem = null;
                 this.uploads.clear();
+                this.hasStartedUploads = false;
             }
         },
         showErrorNotification(payload: UploadFailedPayload) {

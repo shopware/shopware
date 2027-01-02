@@ -5,7 +5,7 @@
 API report of component `sw-datepicker` in both flag states.
 Line format and markers: `technical-docs/11-code-quality/03-public-api-snapshot.md`.
 ```text
-component sw-datepicker  private  ts  [private]
+component sw-datepicker  private  ts  [deprecated tag:v6.8.0] [private]
   registered src/app/component/index.ts  [private]
   source src/app/component/form/sw-datepicker/index.ts  [private]
   template src/app/component/form/sw-datepicker/sw-datepicker.html.twig  [private]

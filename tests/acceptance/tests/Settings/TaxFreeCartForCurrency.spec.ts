@@ -1,5 +1,4 @@
 import { test } from '@fixtures/AcceptanceTest';
-import { satisfies } from 'compare-versions';
 
 test(
     'As a merchant, I would be able to adjust free tax for defined currency.',
@@ -15,7 +14,6 @@ test(
         DefaultSalesChannel,
         StorefrontCheckoutConfirm,
         StorefrontCheckoutFinish,
-        StorefrontHeader,
         StorefrontProductDetail,
         AddProductToCart,
         ChangeStorefrontCurrency,
@@ -25,7 +23,6 @@ test(
         SelectPaymentMethod,
         SelectShippingMethod,
         SubmitOrder,
-        InstanceMeta,
     }) => {
         const product = await TestDataService.createBasicProduct();
         const currency = await TestDataService.createCurrency({ taxFreeFrom: 5 });
@@ -36,22 +33,10 @@ test(
 
         await ShopCustomer.goesTo(StorefrontProductDetail.url(product));
 
-        // eslint-disable-next-line playwright/no-conditional-in-test
-        if (satisfies(InstanceMeta.version, '<6.7') && !InstanceMeta.features['ACCESSIBILITY_TWEAKS']) {
-            await StorefrontHeader.currenciesDropdown.click();
-            await StorefrontHeader.currenciesMenuOptions.getByText(currency.symbol).click();
-        } else {
-            await ShopCustomer.attemptsTo(ChangeStorefrontCurrency(currency.name));
-        }
+        await ShopCustomer.attemptsTo(ChangeStorefrontCurrency(currency.name));
 
-        let productPrice = `${currency.isoCode} 24.00`;
-        let totalPrice = `${currency.isoCode} 20.16`;
-
-        // eslint-disable-next-line playwright/no-conditional-in-test
-        if (satisfies(InstanceMeta.version, '<6.7') && !InstanceMeta.features['ACCESSIBILITY_TWEAKS']) {
-            productPrice = `${currency.isoCode} 24.00*`;
-            totalPrice = `${currency.isoCode} 20.16*`;
-        }
+        const productPrice = `${currency.isoCode} 24.00`;
+        const totalPrice = `${currency.isoCode} 20.16`;
 
         await ShopCustomer.expects(StorefrontProductDetail.productSinglePrice).toHaveText(productPrice);
 

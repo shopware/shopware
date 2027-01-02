@@ -205,10 +205,7 @@ describe('scripts/generate-public-api/read/snippets/snippet-units', () => {
                 { 'sw-example.legacy': '@deprecated tag:v6.8.0 - Will be removed.' },
             );
 
-            expect(outline(tree).slice(-2)).toEqual([
-                '  sw-example.legacy  [deprecated tag:v6.8.0]',
-                '  sw-example.title',
-            ]);
+            expect(outline(tree).slice(-2)).toEqual(['  sw-example.legacy  [deprecated tag:v6.8.0]', '  sw-example.title']);
         });
 
         it.each([
@@ -218,6 +215,10 @@ describe('scripts/generate-public-api/read/snippets/snippet-units', () => {
             ],
             [
                 { 'sw-example.title': 'Will be removed.' },
+                `src/${SNIPPET_FOLDER}/deprecated.json gives sw-example.title no valid marker`,
+            ],
+            [
+                { 'sw-example.title': '@experimental stableVersion:v6.8.0' },
                 `src/${SNIPPET_FOLDER}/deprecated.json gives sw-example.title no valid marker`,
             ],
             [

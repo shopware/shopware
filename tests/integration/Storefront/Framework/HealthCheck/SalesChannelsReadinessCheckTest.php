@@ -164,14 +164,10 @@ class SalesChannelsReadinessCheckTest extends TestCase
     private function initUtilMock(SalesChannelDomainUtil&MockObject $util): void
     {
         $util->method('runAsSalesChannelRequest')
-            ->willReturnCallback(static function (callable $callback): mixed {
-                return $callback();
-            });
+            ->willReturnCallback(static fn (callable $callback): mixed => $callback());
 
         $util->method('runWhileTrustingAllHosts')
-            ->willReturnCallback(static function (callable $callback): mixed {
-                return $callback();
-            });
+            ->willReturnCallback(static fn (callable $callback): mixed => $callback());
 
         $util->method('generateDomainUrl')->willReturnCallback(static function ($domain, $routeName): string {
             return $domain . $routeName;

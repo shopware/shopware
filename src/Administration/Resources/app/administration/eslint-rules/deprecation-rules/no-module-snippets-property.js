@@ -12,17 +12,15 @@
  * inline objects, JS modules, other file names (`de_DE.json`) or files outside of `src`.
  */
 
-const fs = require('fs');
 const path = require('path');
 const { reportTodo } = require('./upgrade-helpers/todo-comment');
 const { unwrapOptions } = require('./upgrade-helpers/override-target');
 const { propertyName } = require('./upgrade-helpers/member-usage');
 const { shopwareAliases, memberPath } = require('./upgrade-helpers/global-calls');
+const { resolveImport, defaultImportOf } = require('./upgrade-helpers/resolve-import');
 
 const ID = 'module-snippets';
 const SOURCE_ROOT = `${path.sep}Resources${path.sep}app${path.sep}administration${path.sep}src${path.sep}`;
-// The order in which Vite resolves an import without extension
-const EXTENSIONS = ['.mjs', '.js', '.mts', '.ts', '.jsx', '.tsx', '.json'];
 
 const MESSAGES = {
     removed: 'Shopware.Module.register() no longer accepts snippets in 6.8 and throws with the v6.8.0.0 feature flag. '
@@ -31,29 +29,6 @@ const MESSAGES = {
         + 'Move the snippets to JSON files below the administration src folder, named after the language (de.json) '
         + 'or the locale (de-DE.json), then remove this property.',
 };
-
-function isFile(file) {
-    try {
-        return fs.statSync(file).isFile();
-    } catch {
-        return false;
-    }
-}
-
-/** The file a relative import resolves to, the way Vite resolves it. */
-function resolveImport(importer, source) {
-    if (!source.startsWith('./') && !source.startsWith('../')) {
-        return null;
-    }
-
-    const base = path.resolve(path.dirname(importer), source);
-
-    if (path.extname(base) && isFile(base)) {
-        return base;
-    }
-
-    return EXTENSIONS.map((extension) => `${base}${extension}`).find(isFile) ?? null;
-}
 
 /**
  * Whether the server finds the snippet file for this key: a `.json` file named after the locale or language, below
@@ -120,10 +95,7 @@ module.exports = {
                     return null;
                 }
 
-                const declaration = sourceCode.ast.body.find(
-                    (statement) => statement.type === 'ImportDeclaration'
-                        && statement.specifiers.some((specifier) => specifier.type === 'ImportDefaultSpecifier' && specifier.local.name === entry.value.name),
-                );
+                const declaration = defaultImportOf(sourceCode.ast, entry.value.name);
 
                 if (!declaration || !isServerLoaded(resolveImport(filename, declaration.source.value), key, filename)) {
                     return null;

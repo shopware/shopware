@@ -55,7 +55,7 @@ class CustomFieldSubscriberTest extends TestCase
 
     /**
      * @param list<string> $snippetSets
-     * @param list<array{id: string, name?: string, customFields: list<array{id: string, name?: string, type?: string, config: array{label?: array<string, string>}}>}> $customFieldSets
+     * @param list<array{id: string, name?: string, customFields: list<array{id: string, name?: string, type?: string, config: array{label?: array<string, string>|string|false}}>}> $customFieldSets
      * @param array<string, array<string, string>> $expectedSnippets
      */
     #[DataProvider('snippetAndCustomFieldProvider')]
@@ -98,7 +98,7 @@ class CustomFieldSubscriberTest extends TestCase
     /**
      * @return \Generator<string, array{
      *     snippetSets: list<string>,
-     *     customFieldSets: list<array{id: string, name?: string, customFields: list<array{id: string, name?: string, type?: string, config: array{label?: array<string, string>}}>}>,
+     *     customFieldSets: list<array{id: string, name?: string, customFields: list<array{id: string, name?: string, type?: string, config: array{label?: array<string, string>|string|false}}>}>,
      *     expectedSnippets: array<string, array<string, string>>,
      *     expectedCount: int
      * }>
@@ -269,6 +269,78 @@ class CustomFieldSubscriberTest extends TestCase
                             'name' => 'CustomField_1',
                             'type' => 'text',
                             'config' => [],
+                        ],
+                    ],
+                ],
+            ],
+            'expectedSnippets' => [],
+            'expectedCount' => 0,
+        ];
+
+        yield 'Create CustomField with empty array label' => [
+            'snippetSets' => [
+                'de-DE',
+                'en-GB',
+                'fr-FR',
+            ],
+            'customFieldSets' => [
+                [
+                    'id' => Uuid::randomHex(),
+                    'name' => 'CustomFieldSet',
+                    'customFields' => [
+                        [
+                            'id' => Uuid::randomHex(),
+                            'name' => 'CustomField_1',
+                            'type' => 'text',
+                            'config' => ['label' => []],
+                        ],
+                    ],
+                ],
+            ],
+            'expectedSnippets' => [],
+            'expectedCount' => 0,
+        ];
+
+        yield 'Create CustomField with empty string label' => [
+            'snippetSets' => [
+                'de-DE',
+                'en-GB',
+                'fr-FR',
+            ],
+            'customFieldSets' => [
+                [
+                    'id' => Uuid::randomHex(),
+                    'name' => 'CustomFieldSet',
+                    'customFields' => [
+                        [
+                            'id' => Uuid::randomHex(),
+                            'name' => 'CustomField_1',
+                            'type' => 'text',
+                            'config' => ['label' => ''],
+                        ],
+                    ],
+                ],
+            ],
+            'expectedSnippets' => [],
+            'expectedCount' => 0,
+        ];
+
+        yield 'Create CustomField with false label' => [
+            'snippetSets' => [
+                'de-DE',
+                'en-GB',
+                'fr-FR',
+            ],
+            'customFieldSets' => [
+                [
+                    'id' => Uuid::randomHex(),
+                    'name' => 'CustomFieldSet',
+                    'customFields' => [
+                        [
+                            'id' => Uuid::randomHex(),
+                            'name' => 'CustomField_1',
+                            'type' => 'text',
+                            'config' => ['label' => false],
                         ],
                     ],
                 ],

@@ -1,3 +1,4 @@
+import { startC2pa } from 'src/core/helper/ai-origin.helper';
 import template from './sw-media-upload-v2.html.twig';
 import './sw-media-upload-v2.scss';
 
@@ -32,20 +33,9 @@ function isDuplicationException(error) {
 export default {
     template,
 
-    inject: [
-        'repositoryFactory',
-        'mediaService',
-        'mediaPresignedUploadService',
-        'feature',
-        'fileValidationService',
-    ],
+    inject: ['repositoryFactory', 'mediaService', 'mediaPresignedUploadService', 'feature', 'fileValidationService'],
 
-    emits: [
-        'media-drop',
-        'media-upload-sidebar-open',
-        'media-upload-remove-image',
-        'media-upload-add-file',
-    ],
+    emits: ['media-drop', 'media-upload-sidebar-open', 'media-upload-remove-image', 'media-upload-add-file'],
 
     mixins: [Mixin.getByName('notification')],
 
@@ -297,6 +287,8 @@ export default {
         },
 
         mountedComponent() {
+            startC2pa();
+
             if (this.$refs.dropzone) {
                 ['dragover', 'drop'].forEach((event) => {
                     window.addEventListener(event, this.stopEventPropagation, false);

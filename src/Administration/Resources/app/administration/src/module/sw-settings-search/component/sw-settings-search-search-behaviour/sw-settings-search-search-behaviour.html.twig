@@ -12,8 +12,8 @@
     {% endblock %}
 
     {% block sw_settings_search_search_behaviour_condition %}
-    <sw-radio-field
-        v-model:value="searchBehaviourConfigs.andLogic"
+    <mt-radio-group-root
+        v-model="searchBehaviourConfigs.andLogic"
         v-tooltip="{
             message: $t('sw-privileges.tooltip.warning'),
             disabled: acl.can('product_search_config.editor'),
@@ -21,10 +21,19 @@
         }"
         name="sw-field--searchBehaviourConfigs-andLogic"
         class="sw-settings-search__search-behaviour-condition"
-        block
         :disabled="!acl.can('product_search_config.editor')"
-        :options="conditionsOptions"
-    />
+    >
+        <mt-radio-group-list>
+            <mt-radio-group-card-item
+                v-for="(option, index) in conditionsOptions"
+                :id="`sw-settings-search__search-behaviour-condition-${index}`"
+                :key="index"
+                :value="option.value"
+                :label="option.name"
+                :description="option.description"
+            />
+        </mt-radio-group-list>
+    </mt-radio-group-root>
     {% endblock %}
 
     {% block sw_settings_search_search_behaviour_search_term_length %}

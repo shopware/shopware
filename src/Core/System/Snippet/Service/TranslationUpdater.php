@@ -146,12 +146,46 @@ readonly class TranslationUpdater
             return new TranslationUpdateResult([], $skipped);
         }
 
-        foreach ($localesRequiringUpdate as $locale) {
-            $this->translationLoader->load($locale, $context);
+        $loaded = [];
+
+        try {
+            foreach ($localesRequiringUpdate as $locale) {
+                $this->translationLoader->load($locale, $context);
+                $loaded[] = $locale;
+            }
+        } catch (\Throwable $e) {
+            $this->saveLoaded($metadata, $loaded);
+
+            throw $e;
         }
 
         $this->metadataStore->save($metadata);
 
         return new TranslationUpdateResult($localesRequiringUpdate, $skipped);
+    }
+
+    /**
+     * Keeps the metadata in line with the files of an update that failed halfway, so the next update knows which
+     * locales it already replaced.
+     *
+     * @param list<string> $loaded
+     */
+    private function saveLoaded(MetadataCollection $metadata, array $loaded): void
+    {
+        if ($loaded === []) {
+            return;
+        }
+
+        $localMetadata = $this->metadataStore->getLocalMetadata();
+
+        foreach ($loaded as $locale) {
+            $entry = $metadata->get($locale);
+
+            if ($entry !== null) {
+                $localMetadata->add($entry);
+            }
+        }
+
+        $this->metadataStore->save($localMetadata);
     }
 }

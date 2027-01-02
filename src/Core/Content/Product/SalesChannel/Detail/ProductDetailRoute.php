@@ -6,11 +6,11 @@ use Doctrine\DBAL\Connection;
 use Shopware\Core\Content\Category\CategoryEntity;
 use Shopware\Core\Content\Category\Service\CategoryBreadcrumbBuilder;
 use Shopware\Core\Content\Cms\CmsPageEntity;
-use Shopware\Core\Content\Cms\DataResolver\ResolverContext\EntityResolverContext;
 use Shopware\Core\Content\Cms\SalesChannel\SalesChannelCmsPageLoaderInterface;
 use Shopware\Core\Content\Cms\Service\EntityCmsSlotConfigInheritanceBuilder;
 use Shopware\Core\Content\Product\Aggregate\ProductTranslation\ProductTranslationCollection;
 use Shopware\Core\Content\Product\Aggregate\ProductVisibility\ProductVisibilityDefinition;
+use Shopware\Core\Content\Product\Cms\ProductDetailResolverContext;
 use Shopware\Core\Content\Product\Extension\ProductDetailRouteExtension;
 use Shopware\Core\Content\Product\ProductDefinition;
 use Shopware\Core\Content\Product\ProductException;
@@ -166,7 +166,7 @@ class ProductDetailRoute extends AbstractProductDetailRoute
                 $slotConfig = $this->buildMergedCmsSlotConfig($product, $context);
 
                 // clone product to prevent recursion encoding (see NEXT-17603)
-                $resolverContext = new EntityResolverContext($context, $request, $this->productDefinition, clone $product);
+                $resolverContext = new ProductDetailResolverContext($context, $request, $this->productDefinition, clone $product, $configurator);
 
                 $pages = $this->cmsPageLoader->load(
                     $request,
@@ -200,6 +200,15 @@ class ProductDetailRoute extends AbstractProductDetailRoute
      */
     private function buildMergedCmsSlotConfig(SalesChannelProductEntity $product, SalesChannelContext $context): ?array
     {
+        // Variants can't use this shortcut: without a system language row, their translated slotConfig reads as null
+        if (
+            $product->getParentId() === null
+            && \array_key_exists('slotConfig', $product->getTranslated())
+            && $product->getTranslation('slotConfig') === null
+        ) {
+            return null;
+        }
+
         return $this->cmsSlotConfigInheritanceBuilder->build(
             $this->loadProductTranslations($product, $context),
             $context,

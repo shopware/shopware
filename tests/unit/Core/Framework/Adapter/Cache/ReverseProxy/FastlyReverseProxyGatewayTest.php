@@ -93,7 +93,7 @@ class FastlyReverseProxyGatewayTest extends TestCase
         $this->mockHandler->append(new GuzzleResponse(200, []));
 
         $gateway = new FastlyReverseProxyGateway($this->client, 'test', 'key', '0', 3, '', '', 'http://localhost', new NullLogger());
-        $tags = array_map('strval', range(1, 500));
+        $tags = array_map(strval(...), range(1, 500));
         $gateway->invalidate($tags);
         $gateway->flush();
 

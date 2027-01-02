@@ -15,12 +15,7 @@ export default {
 
     inject: ['feature'],
 
-    emits: [
-        'paginate',
-        'update:value',
-        'before-selection-clear',
-        'search',
-    ],
+    emits: ['paginate', 'update:value', 'before-selection-clear', 'search'],
 
     mixins: [Mixin.getByName('remove-api-error')],
 
@@ -118,6 +113,9 @@ export default {
                 'listPrice.net',
                 'listPrice.gross',
                 'listPrice.linked',
+                'regulationPrice.net',
+                'regulationPrice.gross',
+                'regulationPrice.linked',
             ],
             visibilityProperties: ['all', 'link', 'search'],
             notMappedItem: {
@@ -253,13 +251,9 @@ export default {
                     return false;
                 }
 
-                return ![
-                    'translations',
-                    'visibilities',
-                    'price',
-                    'listPrice',
-                    'purchasePrices',
-                ].includes(part);
+                return !['translations', 'visibilities', 'price', 'listPrice', 'regulationPrice', 'purchasePrices'].includes(
+                    part,
+                );
             });
         },
 

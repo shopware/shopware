@@ -5,6 +5,7 @@ namespace Shopware\Tests\Integration\Core\Framework\Mcp\Scenario;
 use Shopware\Core\Checkout\Order\Aggregate\OrderDelivery\OrderDeliveryStates;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
+use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\Test\Integration\Builder\Customer\CustomerBuilder;
@@ -20,6 +21,9 @@ class AdminOperationsScenarioTest extends McpScenarioTestCase
 {
     public function testUS5ShipOrderDelivery(): void
     {
+        // Uses the deprecated shopware-order-state tool, which throws with the major flag.
+        Feature::skipTestIfActive('v6.8.0.0', $this);
+
         $ids = new IdsCollection();
         $context = Context::createDefaultContext();
         $orderNumber = 'MCP-US5-' . Uuid::randomHex();
@@ -95,6 +99,9 @@ class AdminOperationsScenarioTest extends McpScenarioTestCase
 
     public function testUS6CancelOrderWithRefund(): void
     {
+        // Uses the deprecated shopware-order-state tool, which throws with the major flag.
+        Feature::skipTestIfActive('v6.8.0.0', $this);
+
         $ids = new IdsCollection();
         $context = Context::createDefaultContext();
         $orderNumber = 'MCP-US6-' . Uuid::randomHex();

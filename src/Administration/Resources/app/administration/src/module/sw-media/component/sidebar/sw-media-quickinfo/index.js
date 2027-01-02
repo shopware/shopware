@@ -14,13 +14,7 @@ const { dom, format } = Utils;
 export default {
     template,
 
-    inject: [
-        'mediaService',
-        'repositoryFactory',
-        'acl',
-        'customFieldDataProviderService',
-        'systemConfigApiService',
-    ],
+    inject: ['mediaService', 'repositoryFactory', 'acl', 'customFieldDataProviderService', 'systemConfigApiService'],
 
     emits: ['media-item-rename-success', 'media-item-replaced', 'update:item'],
 
@@ -68,6 +62,13 @@ export default {
     computed: {
         mediaRepository() {
             return this.repositoryFactory.create('media');
+        },
+
+        aiOriginOptions() {
+            return ['ai_generated', 'ai_modified'].map((aiOrigin) => ({
+                value: aiOrigin,
+                label: this.$t(`sw-media.aiOrigin.${aiOrigin}`),
+            }));
         },
 
         isMediaObject() {
@@ -321,6 +322,12 @@ export default {
 
         onSubmitTitle(value) {
             this.item.title = value;
+
+            return this.onSave();
+        },
+
+        onChangeAiOrigin(value) {
+            this.item.aiOrigin = value || null;
 
             return this.onSave();
         },

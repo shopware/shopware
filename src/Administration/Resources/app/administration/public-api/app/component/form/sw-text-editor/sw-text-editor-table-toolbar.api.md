@@ -5,7 +5,7 @@
 API report of component `sw-text-editor-table-toolbar` in both flag states.
 Line format and markers: `technical-docs/11-code-quality/03-public-api-snapshot.md`.
 ```text
-component sw-text-editor-table-toolbar  private  js  [private]
+component sw-text-editor-table-toolbar  private  js  [deprecated tag:v6.8.0] [private]
   registered src/app/component/index.ts  [private]
   source src/app/component/form/sw-text-editor/sw-text-editor-table-toolbar/index.js  [private]
   template src/app/component/form/sw-text-editor/sw-text-editor-table-toolbar/sw-text-editor-table-toolbar.html.twig  [private]

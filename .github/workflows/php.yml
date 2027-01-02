@@ -28,18 +28,33 @@ jobs:
     runs-on: ubuntu-24.04
     outputs:
       docs_only: ${{ steps.check.outputs.docs_only }}
+      skip_lint: ${{ steps.lint-inputs.outputs.skip_lint }}
+      skip_phpstan: ${{ steps.lint-inputs.outputs.skip_phpstan }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - id: check
         uses: ./.github/actions/markdown-only-changes
 
+      # Rule and reasoning: .github/bin/js/php-lint-inputs.ts. A failed step leaves the outputs empty and both jobs run.
+      - name: Detect changes to the inputs of the lint and PHPStan jobs
+        id: lint-inputs
+        continue-on-error: true
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
+        with:
+          script: |
+            const { detectPhpLintSkip } = await import('${{ github.workspace }}/.github/bin/js/php-lint-inputs.ts')
+            await detectPhpLintSkip({ github, core, context })
+
   lint:
     needs:
       - markdown-only-changes
-    if: ${{ needs.markdown-only-changes.outputs.docs_only != 'true' }}
+    if: ${{ needs.markdown-only-changes.outputs.docs_only != 'true' && needs.markdown-only-changes.outputs.skip_lint != 'true' }}
     runs-on: ubuntu-24.04
     name: "PHP lint"
+    permissions:
+      contents: read
+      actions: read # download the code style result cache of trunk
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -68,17 +83,8 @@ jobs:
           shopware-repository: ${{ github.repository }}
           php-version: "8.5"
 
-      # per-run key + prefix restore, like the PHPStan and Rector result caches: a static
-      # key is never re-saved once it exists, so the stored cache goes stale against
-      # php-cs-fixer's internal signature (PHP/fixer version, rules) and the run silently
-      # pays a full scan despite a cache hit
       - name: "Restore result cache"
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ./var/cache/cs_fixer
-          key: "cs-fixer-result-cache-${{ github.run_id }}"
-          restore-keys: |
-            cs-fixer-result-cache-
+        uses: ./.github/actions/code-style-result-cache
 
       - name: Lint composer.json files
         run: bin/console sync:composer:version --dry-run
@@ -89,20 +95,13 @@ jobs:
       - name: Code Style
         run: composer run cs
 
-      - name: "Save result cache"
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        if: always()
-        with:
-          path: ./var/cache/cs_fixer
-          key: "cs-fixer-result-cache-${{ github.run_id }}"
-
       - name: Lint Snippets
         run: bin/console translation:validate
 
   phpstan:
     needs:
       - markdown-only-changes
-    if: ${{ needs.markdown-only-changes.outputs.docs_only != 'true' }}
+    if: ${{ needs.markdown-only-changes.outputs.docs_only != 'true' && needs.markdown-only-changes.outputs.skip_phpstan != 'true' }}
     runs-on: ubuntu-24.04
     name: "PHPStan"
     steps:
@@ -121,6 +120,7 @@ jobs:
         run: composer run framework:schema:dump
 
       - name: "Restore result cache"
+        id: result-cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: var/cache/phpstan
@@ -132,9 +132,12 @@ jobs:
         # Without GITHUB_ACTIONS the table format skips its GitHub annotations, so each error is listed once.
         run: env -u GITHUB_ACTIONS composer run phpstan -- --error-format=table --no-progress
 
+      # A pull request or merge queue run saves only when it restored nothing: its copy is of no use to other
+      # pull requests and counts against the cache limit of the repository. static-analysis-cache-warm.yml and
+      # the nightly keep the entry of the branch fresh.
       - name: "Save result cache"
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        if: always()
+        if: ${{ always() && (steps.result-cache.outputs.cache-matched-key == '' || (github.event_name != 'pull_request' && github.event_name != 'merge_group')) }}
         with:
           path: var/cache/phpstan
           key: "phpstan-result-cache-${{ github.run_id }}"
@@ -155,6 +158,7 @@ jobs:
           php-version: "8.5"
 
       - name: "Restore result cache"
+        id: result-cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: var/cache/rector
@@ -165,9 +169,12 @@ jobs:
       - name: Rector
         run: composer rector
 
+      # A pull request or merge queue run saves only when it restored nothing: its copy is of no use to other
+      # pull requests and counts against the cache limit of the repository. static-analysis-cache-warm.yml and
+      # the nightly keep the entry of the branch fresh.
       - name: "Save result cache"
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        if: always()
+        if: ${{ always() && (steps.result-cache.outputs.cache-matched-key == '' || (github.event_name != 'pull_request' && github.event_name != 'merge_group')) }}
         with:
           path: var/cache/rector
           key: "rector-result-cache-${{ github.run_id }}"
@@ -467,6 +474,7 @@ jobs:
       - markdown-only-changes
       - lint
       - phpstan
+      - rector
       - openapi-lint
       - phpunit
       - license-check
@@ -479,5 +487,5 @@ jobs:
         uses: re-actors/alls-green@b5b5b37504aa4183270bd3d855c52a67f212be35 # v1.3.0
         with:
           # allowed-failures: docs, linters
-          allowed-skips: ${{ needs.markdown-only-changes.outputs.docs_only == 'true' && 'lint, phpstan, rector, openapi-lint, phpunit, license-check, composer-audit, bc-checker' || '' }}
+          allowed-skips: ${{ needs.markdown-only-changes.outputs.docs_only == 'true' && 'lint, phpstan, rector, openapi-lint, phpunit, license-check, composer-audit, bc-checker' || (needs.markdown-only-changes.outputs.skip_lint == 'true' && needs.markdown-only-changes.outputs.skip_phpstan == 'true' && 'lint, phpstan') || (needs.markdown-only-changes.outputs.skip_lint == 'true' && 'lint') || (needs.markdown-only-changes.outputs.skip_phpstan == 'true' && 'phpstan') || '' }}
           jobs: ${{ toJSON(needs) }}

@@ -36,6 +36,8 @@ scriptTester.run('no-removed-snippet-keys (scripts)', rule, {
             code: lines(
                 "const prefix = 'global.sw-condition.condition.cartTaxDisplay.gross.hint';",
                 'const key = `global.sw-condition.condition.cartTaxDisplay.${type}`;',
+                "const longer = this.$tc('global.sw-condition.condition.cartTaxDisplay.gross' + suffix);",
+                "criteria.addFilter(Criteria.equals('global.sw-condition.condition.cartTaxDisplay.gross', value));",
             ),
         },
     ],
@@ -72,6 +74,11 @@ templateTester.run('no-removed-snippet-keys (templates)', rule, {
             name: 'keeps the new keys',
             filename: 'acme.html.twig',
             code: template("{{ $t('sw-settings-customer-group.detail.taxDisplay.label') }}"),
+        },
+        {
+            name: 'keeps the values of static data attributes',
+            filename: 'acme.html.twig',
+            code: template('<a data-analytics-id="global.sw-condition.condition.cartTaxDisplay.gross"></a>'),
         },
     ],
     invalid: [

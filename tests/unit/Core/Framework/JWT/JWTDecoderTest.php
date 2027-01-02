@@ -103,8 +103,7 @@ class JWTDecoderTest extends TestCase
     {
         $jwt = \file_get_contents(__DIR__ . '/_fixtures/valid-jwt.txt');
         static::assertIsString($jwt);
-        $jwt = \trim($jwt);
 
-        return $jwt;
+        return \trim($jwt);
     }
 }

@@ -2,6 +2,7 @@
  * @sw-package framework
  */
 import { shallowMount } from '@vue/test-utils';
+import { deprecations } from 'test/_helper_/deprecations';
 import swSettingsStorefrontIndex from './index';
 
 Shopware.Component.register('sw-settings-storefront-index', swSettingsStorefrontIndex);
@@ -234,25 +235,49 @@ describe('sw-settings-storefront-index', () => {
     /**
      * @deprecated tag:v6.8.0 - This test will be removed with `loadstorefrontSettings`.
      */
-    it('keeps loadPageContent delegated to the deprecated loadstorefrontSettings method', async () => {
-        const wrapper = await createWrapper();
-        const loadSpy = jest.spyOn(wrapper.vm, 'loadstorefrontSettings').mockImplementation(() => Promise.resolve());
+    it.deprecated('v6.8.0.0')(
+        'keeps loadPageContent delegated to the deprecated loadstorefrontSettings method',
+        async () => {
+            const wrapper = await createWrapper();
+            const loadSpy = jest.spyOn(wrapper.vm, 'loadstorefrontSettings').mockImplementation(() => Promise.resolve());
 
-        await wrapper.vm.loadPageContent();
+            await wrapper.vm.loadPageContent();
 
-        expect(loadSpy).toHaveBeenCalled();
-    });
+            expect(loadSpy).toHaveBeenCalled();
+        },
+    );
 
     /**
      * @deprecated tag:v6.8.0 - This test will be removed with `savestorefrontSettings`.
      */
-    it('keeps saveStorefrontSettings delegated to the deprecated savestorefrontSettings method', async () => {
-        const wrapper = await createWrapper();
-        const saveSpy = jest.spyOn(wrapper.vm, 'savestorefrontSettings').mockImplementation(() => Promise.resolve());
+    it.deprecated('v6.8.0.0')(
+        'keeps saveStorefrontSettings delegated to the deprecated savestorefrontSettings method',
+        async () => {
+            const wrapper = await createWrapper();
+            const saveSpy = jest.spyOn(wrapper.vm, 'savestorefrontSettings').mockImplementation(() => Promise.resolve());
 
-        await wrapper.vm.saveStorefrontSettings();
+            await wrapper.vm.saveStorefrontSettings();
 
-        expect(saveSpy).toHaveBeenCalled();
+            expect(saveSpy).toHaveBeenCalled();
+        },
+    );
+
+    /**
+     * Core loaded and saved the settings through its own deprecated members.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/23090
+     */
+    it('loads and saves the settings without reporting the deprecated members', async () => {
+        const saveValues = jest.fn(() => Promise.resolve());
+        const wrapper = await createWrapper({ saveValues });
+
+        // eslint-disable-next-line sw-test-rules/no-vm-access -- createWrapper() replaces the created hook that loads the page
+        await wrapper.vm.loadPageContent();
+        await wrapper.find('.sw-button-process').trigger('click');
+        await flushPromises();
+
+        expect(saveValues).toHaveBeenCalledTimes(2);
+        expect(deprecations).not.toHaveTriggered('sw-settings-storefront-index.');
     });
 
     it('keeps inheritance values when saving selected sales channel settings', async () => {

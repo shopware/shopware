@@ -16,6 +16,7 @@ const { mtColorpickerValidTests, mtColorpickerInvalidTests } = require('./no-dep
 const { mtEmailFieldValidTests, mtEmailFieldInvalidTests } = require('./no-deprecated-component-usage-checks/mt-email-field.check');
 const { mtPasswordFieldValidTests, mtPasswordFieldInvalidTests } = require('./no-deprecated-component-usage-checks/mt-password-field.check');
 const { mtProgressBarValidTests, mtProgressBarInvalidTests } = require('./no-deprecated-component-usage-checks/mt-progress-bar.check');
+const { mtUrlFieldValidTests, mtUrlFieldInvalidTests } = require('./no-deprecated-component-usage-checks/mt-url-field.check');
 const { mtFloatingUiValidTests, mtFloatingUiInvalidTests } = require("./no-deprecated-component-usage-checks/mt-floating-ui.check");
 const { swEntityListingValidChecks, swEntityListingInvalidChecks } = require("./no-deprecated-component-usage-checks/sw-entity-listing.check");
 
@@ -49,6 +50,7 @@ tester.run('no-deprecated-component-usage', rule, {
         ...mtEmailFieldValidTests,
         ...mtPasswordFieldValidTests,
         ...mtProgressBarValidTests,
+        ...mtUrlFieldValidTests,
         ...mtFloatingUiValidTests,
         ...swEntityListingValidChecks,
     ],
@@ -69,6 +71,7 @@ tester.run('no-deprecated-component-usage', rule, {
         ...mtEmailFieldInvalidTests,
         ...mtPasswordFieldInvalidTests,
         ...mtProgressBarInvalidTests,
+        ...mtUrlFieldInvalidTests,
         ...mtFloatingUiInvalidTests,
         ...swEntityListingInvalidChecks,
     ]

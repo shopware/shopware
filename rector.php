@@ -4,10 +4,13 @@ use Frosh\Rector\Rule\v68\EntitySearchResultGetEntitiesRector;
 use Rector\Caching\ValueObject\Storage\FileCacheStorage;
 use Rector\CodeQuality\Rector\BooleanAnd\SimplifyEmptyArrayCheckRector;
 use Rector\CodeQuality\Rector\Empty_\SimplifyEmptyCheckOnEmptyArrayRector;
+use Rector\CodeQuality\Rector\FunctionLike\SimplifyUselessVariableRector;
 use Rector\CodeQuality\Rector\Identical\StrlenZeroToIdenticalEmptyStringRector;
 use Rector\CodeQuality\Rector\Ternary\TernaryEmptyArrayArrayDimFetchToCoalesceRector;
+use Rector\CodingStyle\Rector\FuncCall\FunctionFirstClassCallableRector;
 use Rector\Config\RectorConfig;
 use Rector\Php55\Rector\Class_\ClassConstantToSelfClassRector;
+use Rector\Php74\Rector\If_\IfToNullCoalescingAssignRector;
 use Rector\TypeDeclaration\Rector\ArrowFunction\AddArrowFunctionReturnTypeRector;
 use Rector\TypeDeclaration\Rector\ClassMethod\AddParamTypeBasedOnPHPUnitDataProviderRector;
 use Rector\TypeDeclaration\Rector\ClassMethod\ReturnNeverTypeRector;
@@ -41,9 +44,20 @@ return RectorConfig::configure()
         '**/node_modules/*',
         '**/Resources/*',
 
+        // string callables accept the object|string parts of array callables, strval(...) does not
+        FunctionFirstClassCallableRector::class => [
+            __DIR__ . '/src/Core/Framework/Adapter/Twig/SecurityExtension.php',
+        ],
+
         // BC test deliberately covering the deprecated delegations until their removal
         EntitySearchResultGetEntitiesRector::class => [
             __DIR__ . '/tests/unit/Core/Framework/DataAbstractionLayer/Search/EntitySearchResultTest.php',
+        ],
+
+        // PHPStan rule fixtures where the local variable is part of the case under test
+        SimplifyUselessVariableRector::class => [
+            __DIR__ . '/tests/devops/Core/DevOps/StaticAnalyse/PHPStan/Rules/data/CodeCoverageIgnoreEvaluation/SingleLocalWriteClass.php',
+            __DIR__ . '/tests/devops/Core/DevOps/StaticAnalyse/PHPStan/Rules/data/NoCreateMockWithoutExpectationsRule/AbstractBaseCases.php',
         ],
     ])
     ->withCache(
@@ -55,10 +69,13 @@ return RectorConfig::configure()
         EntitySearchResultGetEntitiesRector::class,
 
         ClassConstantToSelfClassRector::class,
+        IfToNullCoalescingAssignRector::class,
         SimplifyEmptyArrayCheckRector::class,
         SimplifyEmptyCheckOnEmptyArrayRector::class,
+        FunctionFirstClassCallableRector::class,
         StrlenZeroToIdenticalEmptyStringRector::class,
         TernaryEmptyArrayArrayDimFetchToCoalesceRector::class,
+        SimplifyUselessVariableRector::class,
 
         // return types
         AddArrowFunctionReturnTypeRector::class,

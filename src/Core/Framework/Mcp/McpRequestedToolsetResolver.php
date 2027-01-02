@@ -8,7 +8,7 @@ use Symfony\Component\HttpFoundation\RequestStack;
 /**
  * @experimental stableVersion:v6.8.0
  *
- * Reads the toolsets a client pinned in its connect URL: `/api/_mcp?toolsets=order,media`. The parameter
+ * Reads the toolsets a client pinned in its connect URL: `/api/_mcp?toolsets=state,media`. The parameter
  * name is public: {@see McpToolsetRegistry::QUERY_PARAMETER}.
  * See "Tool discovery" in Mcp/AGENTS.md for why the URL is the only place this can be fixed.
  *

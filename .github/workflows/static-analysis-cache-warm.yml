@@ -2,7 +2,8 @@ name: Static analysis cache warm (trunk)
 
 # Refreshes trunk's static analysis result caches after every merge so PRs
 # restore current caches instead of the up-to-24h-old nightly ones. Saves under
-# the same cache key prefixes the php.yml PHPStan and Rector jobs read from.
+# the same cache key prefixes the php.yml PHPStan and Rector jobs read from, and
+# uploads the code style result cache as the artifact the php.yml lint job downloads.
 
 on:
   push:
@@ -86,3 +87,46 @@ jobs:
         with:
           path: var/cache/rector
           key: "rector-result-cache-${{ github.run_id }}"
+
+  code-style:
+    if: github.repository == 'shopware/shopware'
+    runs-on: ubuntu-24.04
+    name: "Code style cache warm"
+    permissions:
+      contents: read
+      actions: read # download the result cache of the previous run
+    env:
+      # a manual run from a branch without a version alias needs it to resolve shopware/conflicts
+      COMPOSER_ROOT_VERSION: 6.7.9999999-dev
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup PHP # keep the PHP version identical to the php.yml lint job, the fixer drops a cache written by another version
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2.40.0
+        with:
+          php-version: "8.5"
+          extensions: ""
+
+      - uses: ramsey/composer-install@65e4f84970763564f46a70b8a54b90d033b3bdda # v4.0.0
+        with:
+          custom-cache-key: ${{ runner.os }}-setup-shopware-composer-8.5-${{ hashFiles('composer.json', 'custom/plugins/**/composer.json') }}
+          working-directory: ""
+
+      - name: "Restore result cache"
+        uses: ./.github/actions/code-style-result-cache
+
+      - name: Code Style
+        run: composer run cs
+
+      # always(): the fixer writes the cache of the clean files even when it reports a violation
+      - name: "Upload result cache"
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: code-style-result-cache
+          path: var/cache/cs_fixer/cs_fixer.cache
+          if-no-files-found: error
+          retention-days: 7

@@ -31,23 +31,12 @@ async function createWrapper(customProps = {}, domains = []) {
                     }),
                     'sw-entity-single-select': {
                         template: '<div><slot></slot></div>',
-                        props: [
-                            'value',
-                            'entity',
-                            'criteria',
-                            'labelProperty',
-                        ],
+                        props: ['value', 'entity', 'criteria', 'labelProperty'],
                     },
                     'sw-grouped-single-select': {
                         template: '<div><slot></slot></div>',
-                        props: [
-                            'value',
-                            'options',
-                            'groups',
-                            'searchFunction',
-                        ],
+                        props: ['value', 'options', 'groups', 'searchFunction'],
                     },
-                    'sw-radio-field': true,
                     'sw-single-select': await wrapTestComponent('sw-single-select', { sync: true }),
                     'sw-container': {
                         template: '<div class="sw-container"><slot></slot></div>',
@@ -747,11 +736,7 @@ describe('src/module/sw-sales-channel/component/sw-sales-channel-detail-domains'
 
         const snippetSetSelect = wrapper.getComponent('.sw-sales-channel-detail-domains__domain-snippet-set-select');
 
-        expect(snippetSetSelect.props('groups').map((group) => group.id)).toEqual([
-            'en',
-            'de',
-            'misc',
-        ]);
+        expect(snippetSetSelect.props('groups').map((group) => group.id)).toEqual(['en', 'de', 'misc']);
         expect(snippetSetSelect.props('options').map((option) => option.value)).toEqual([
             'set-en-gb',
             'set-en-us',
@@ -780,6 +765,30 @@ describe('src/module/sw-sales-channel/component/sw-sales-channel-detail-domains'
 
         expect(wrapper.vm.currentDomain.snippetSetId).toBe('set-en-gb');
         expect(wrapper.vm.currentDomain.snippetSet).toEqual(expect.objectContaining({ id: 'set-en-gb' }));
+    });
+
+    it('should explain and set the hreflang localisation of a domain', async () => {
+        const wrapper = await createWrapper({
+            salesChannel: {
+                languages: getExampleLanguages(),
+                currencies: [],
+                domains: [],
+            },
+        });
+        await flushPromises();
+
+        await wrapper.get('.sw-sales-channel-detail__button-domain-add').trigger('click');
+        await flushPromises();
+
+        const hreflang = wrapper.getComponent('.sw-sales-channel-detail-domains__hreflang');
+        expect(hreflang.text()).toContain('sw-sales-channel.detail.hreflang.domainSettings.byIsoHelpText');
+        expect(hreflang.text()).toContain('sw-sales-channel.detail.hreflang.domainSettings.byAbbreviationHelpText');
+
+        const byAbbreviation = hreflang.findAll('input[type="radio"]').at(1);
+        await byAbbreviation.trigger('click');
+        await byAbbreviation.trigger('change');
+
+        expect(hreflang.props('modelValue')).toBe(true);
     });
 
     it('should write the language and preselect the snippet set when the language select emits a value', async () => {
@@ -927,9 +936,6 @@ describe('src/module/sw-sales-channel/component/sw-sales-channel-detail-domains'
 
         expect(search('de-ch')).toEqual(['set-de-ch']);
         expect(search('Deutsch')).toEqual(['set-de-du']);
-        expect(search('de-DE')).toEqual([
-            'set-de-de',
-            'set-de-du',
-        ]);
+        expect(search('de-DE')).toEqual(['set-de-de', 'set-de-du']);
     });
 });

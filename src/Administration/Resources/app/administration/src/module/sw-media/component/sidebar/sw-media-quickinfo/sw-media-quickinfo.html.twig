@@ -453,6 +453,21 @@
                 </sw-media-quickinfo-metadata-item>
 
                 <sw-media-quickinfo-metadata-item
+                    v-if="item.mediaType?.name === 'IMAGE'"
+                    class="sw-media-quickinfo-metadata-ai-origin"
+                    :label-name="$t('sw-media.aiOrigin.label')"
+                    :truncated="false"
+                >
+                    <mt-select
+                        :disabled="!editable || !acl.can('media.editor')"
+                        :model-value="item.aiOrigin"
+                        :options="aiOriginOptions"
+                        :placeholder="$t('sw-media.aiOrigin.placeholder')"
+                        @update:model-value="onChangeAiOrigin"
+                    />
+                </sw-media-quickinfo-metadata-item>
+
+                <sw-media-quickinfo-metadata-item
                     class="sw-media-quickinfo-metadata-mimeType"
                     :label-name="$t('sw-media.sidebar.metadata.mimeType')"
                 >

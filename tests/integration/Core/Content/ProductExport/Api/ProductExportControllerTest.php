@@ -3,9 +3,11 @@
 namespace Shopware\Tests\Integration\Core\Content\ProductExport\Api;
 
 use Doctrine\DBAL\Connection;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Product\Aggregate\ProductVisibility\ProductVisibilityDefinition;
 use Shopware\Core\Content\ProductExport\ProductExportException;
+use Shopware\Core\Content\Test\Product\ProductBuilder;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
@@ -19,6 +21,7 @@ use Shopware\Core\Framework\Test\TestCaseHelper\TestUser;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\SalesChannel\Aggregate\SalesChannelDomain\SalesChannelDomainCollection;
 use Shopware\Core\System\SalesChannel\Aggregate\SalesChannelDomain\SalesChannelDomainEntity;
+use Shopware\Core\Test\Stub\Framework\IdsCollection;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -393,6 +396,80 @@ TWIG,
         static::assertIsString($response);
         static::assertStringContainsString('SUMMER-2026', $response);
         static::assertStringNotContainsString('none', $response);
+    }
+
+    #[DataProvider('includeInactiveProductsPayloadProvider')]
+    public function testPreviewRendersInactiveProductsOnlyWhenRequestPayloadIncludesThem(bool|string $includeInactiveProducts, bool $expectInactiveProduct): void
+    {
+        $ids = new IdsCollection();
+        static::getContainer()->get('product.repository')->create([
+            (new ProductBuilder($ids, 'product-active'))
+                ->price(10)
+                ->visibility($this->getSalesChannelDomain()->getSalesChannelId())
+                ->build(),
+            (new ProductBuilder($ids, 'product-inactive'))
+                ->price(10)
+                ->active(false)
+                ->visibility($this->getSalesChannelDomain()->getSalesChannelId())
+                ->build(),
+        ], $this->context);
+
+        static::getContainer()->get('product_stream.repository')->create([
+            [
+                'id' => $ids->get('stream'),
+                'name' => 'inactive product stream',
+                'filters' => [[
+                    'type' => 'equalsAny',
+                    'field' => 'id',
+                    'value' => implode('|', [$ids->get('product-active'), $ids->get('product-inactive')]),
+                ]],
+            ],
+        ], $this->context);
+
+        $content = json_encode([
+            'salesChannelId' => $this->getSalesChannelDomain()->getSalesChannelId(),
+            'salesChannelDomainId' => $this->getSalesChannelDomainId(),
+            'productStreamId' => $ids->get('stream'),
+            'headerTemplate' => '',
+            'bodyTemplate' => '{{ product.productNumber }}',
+            'footerTemplate' => '',
+            'includeVariants' => false,
+            'includeInactiveProducts' => $includeInactiveProducts,
+            'encoding' => 'UTF-8',
+            'fileFormat' => 'CSV',
+            'fileName' => 'test.csv',
+            'accessKey' => 'test',
+            'currencyId' => Defaults::CURRENCY,
+        ], \JSON_THROW_ON_ERROR);
+
+        $this->getBrowser()->request(
+            'POST',
+            '/api/_action/product-export/preview',
+            [],
+            [],
+            ['CONTENT_TYPE' => 'application/json'],
+            $content
+        );
+
+        static::assertSame(Response::HTTP_OK, $this->getBrowser()->getResponse()->getStatusCode());
+        $response = $this->getBrowser()->getResponse()->getContent();
+        static::assertIsString($response);
+        static::assertStringContainsString('product-active', $response);
+
+        if ($expectInactiveProduct) {
+            static::assertStringContainsString('product-inactive', $response);
+        } else {
+            static::assertStringNotContainsString('product-inactive', $response);
+        }
+    }
+
+    /**
+     * @return iterable<string, array{bool|string, bool}>
+     */
+    public static function includeInactiveProductsPayloadProvider(): iterable
+    {
+        yield 'boolean true includes inactive products' => [true, true];
+        yield 'string "false" leaves inactive products out' => ['false', false];
     }
 
     public function testPreviewFalseDomain(): void

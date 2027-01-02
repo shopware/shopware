@@ -461,6 +461,11 @@ export default class ListingPlugin extends Plugin {
      * @param {URLSearchParams} queryParams
      */
     _updateHistory(queryParams) {
+        // The first page is the default and must not show up in the URL
+        if (queryParams.get('p') === '1') {
+            queryParams.delete('p');
+        }
+
         const url = this._buildUrl(window.location.pathname, queryParams);
         window.history.pushState({}, '', url);
 

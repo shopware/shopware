@@ -36,6 +36,8 @@ data
   transactionStatus: any
 
 computed
+  customFieldSetCriteria: any  [deprecated tag:v6.8.0]
+  customFieldSetRepository: any  [deprecated tag:v6.8.0]
   documentsFormFields: any
   hasChanges: any
   hasInvalidDocumentGenerationConfig: any
@@ -96,7 +98,4 @@ position-ids
   sw-bulk-edit-order-tags  card  host=mt-card  block=sw_bulk_edit_order_tags_card
   sw-bulk-edit-order-tags__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_bulk_edit_order_tags_card
   sw-bulk-edit-order-tags__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_bulk_edit_order_tags_card
-
-notes
-  unresolved computed ...deprecatedComputed
 ```

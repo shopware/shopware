@@ -12,6 +12,7 @@ use Shopware\Core\Content\Media\Aggregate\MediaThumbnail\MediaThumbnailCollectio
 use Shopware\Core\Content\Media\Core\Application\AbstractMediaPathStrategy;
 use Shopware\Core\Content\Media\Core\Params\MediaLocationStruct;
 use Shopware\Core\Content\Media\Event\BeforeMediaFileReplacedEvent;
+use Shopware\Core\Content\Media\MediaAiOrigin;
 use Shopware\Core\Content\Media\MediaCollection;
 use Shopware\Core\Content\Media\MediaEntity;
 use Shopware\Core\Content\Media\MediaException;
@@ -354,6 +355,7 @@ class PresignedMediaUploadServiceTest extends TestCase
             path: $path,
             width: 1920,
             height: 1080,
+            aiOrigin: MediaAiOrigin::Modified,
         );
 
         $service->finalize($mediaId, $payload, $context);
@@ -361,6 +363,7 @@ class PresignedMediaUploadServiceTest extends TestCase
         static::assertCount(1, $repo->updates);
         $update = $repo->updates[0][0];
         static::assertSame($mediaId, $update['id']);
+        static::assertSame('ai_modified', $update['aiOrigin']);
         static::assertSame('image/jpeg', $update['mimeType']);
         static::assertSame('jpg', $update['fileExtension']);
         static::assertSame(12345, $update['fileSize']);

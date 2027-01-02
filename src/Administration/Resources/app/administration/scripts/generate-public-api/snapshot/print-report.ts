@@ -38,20 +38,11 @@ function printedBlocks(blocks: TemplateBlock[]): PrintedBlock[] {
         blocks.map(({ name, parent, origin, context, states, markers }) => ({
             name,
             parent,
-            markers: [
-                ...(origin === null ? [] : [origin]),
-                ...contextMarkers(context),
-            ],
+            markers: [...(origin === null ? [] : [origin]), ...contextMarkers(context)],
             announced: markerLabels(markers),
             states,
         })),
-        ({ name, parent, markers, announced }) =>
-            [
-                name,
-                parent ?? '',
-                ...markers,
-                ...announced,
-            ].join('\n'),
+        ({ name, parent, markers, announced }) => [name, parent ?? '', ...markers, ...announced].join('\n'),
     );
 }
 
@@ -66,12 +57,7 @@ function blockTree(unit: ComponentUnit, flags: FlagContext): Line[] {
         (children.get(parent) ?? []).flatMap(({ name, markers, announced, states }) => [
             line(`${'  '.repeat(ancestors.length + 1)}${name}`, ...markers, flagStateMarker(states, flags), ...announced),
             // A block that sits inside itself would repeat forever.
-            ...(ancestors.includes(name)
-                ? []
-                : below(name, [
-                      ...ancestors,
-                      name,
-                  ])),
+            ...(ancestors.includes(name) ? [] : below(name, [...ancestors, name])),
         ]);
 
     return below(null, []);
@@ -90,7 +76,11 @@ function crossingLines(crossings: Crossing[], flags: FlagContext): Line[] {
 
 function header(unit: ComponentUnit, flags: FlagContext): Line[] {
     return [
-        line(`component ${unit.name}  ${unit.visibility}  ${unit.language}`, flagStateMarker(unit.states, flags)),
+        line(
+            `component ${unit.name}  ${unit.visibility}  ${unit.language}`,
+            flagStateMarker(unit.states, flags),
+            ...markerLabels(unit.markers),
+        ),
         ...(unit.extends ? [line(`  extends ${unit.extends}`)] : []),
         line(`  registered ${unit.registeredIn}`),
         line(`  source ${unit.source}`),

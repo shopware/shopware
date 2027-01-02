@@ -23,6 +23,11 @@ class EnvironmentHelper
     public static function getVariable(string $key, $default = null)
     {
         $value = $_SERVER[$key] ?? $_ENV[$key] ?? null;
+
+        if (self::$transformers === []) {
+            return $value ?? $default;
+        }
+
         $transformerData = new EnvironmentHelperTransformerData($key, $value, $default);
 
         foreach (self::$transformers as $transformers) {
@@ -38,6 +43,14 @@ class EnvironmentHelper
     public static function hasVariable(string $key): bool
     {
         return \array_key_exists($key, $_SERVER) || \array_key_exists($key, $_ENV);
+    }
+
+    /**
+     * @internal
+     */
+    public static function hasTransformers(): bool
+    {
+        return self::$transformers !== [];
     }
 
     /**
@@ -78,6 +91,10 @@ class EnvironmentHelper
         }
 
         unset(self::$transformers[$priority][$transformerClass]);
+
+        if (self::$transformers[$priority] === []) {
+            unset(self::$transformers[$priority]);
+        }
     }
 
     public static function removeAllTransformers(): void

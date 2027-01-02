@@ -44,15 +44,7 @@ export default function useNotificationTranslation(): {
         const message = i18n.te(notification.message) ? i18n.t(notification.message) : notification.message;
 
         return Sanitizer.sanitize(message, {
-            ALLOWED_TAGS: [
-                'a',
-                'b',
-                'i',
-                'u',
-                'strong',
-                'em',
-                'br',
-            ],
+            ALLOWED_TAGS: ['a', 'b', 'i', 'u', 'strong', 'em', 'br'],
             ALLOWED_ATTR: ['href', 'target'],
         });
     }

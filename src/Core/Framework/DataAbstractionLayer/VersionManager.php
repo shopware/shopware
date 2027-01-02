@@ -542,7 +542,7 @@ class VersionManager
     private function getEntityForeignKeyName(string $parentEntity): string
     {
         $parentPropertyName = explode('_', $parentEntity);
-        $parentPropertyName = array_map('ucfirst', $parentPropertyName);
+        $parentPropertyName = array_map(ucfirst(...), $parentPropertyName);
 
         return lcfirst(implode('', $parentPropertyName)) . 'Id';
     }

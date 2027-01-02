@@ -102,6 +102,7 @@ async function createWrapper(props = defaultProps) {
 describe('src/module/sw-order/component/sw-order-select-document-type-modal', () => {
     beforeEach(() => {
         allowDeprecation('The component "sw-order-select-document-type-modal" is deprecated');
+        allowDeprecation('The component "sw-radio-field" is deprecated');
     });
 
     it('should enable credit note if there is at least one invoice exists and order has credit item', async () => {

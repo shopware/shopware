@@ -10,6 +10,7 @@ use Shopware\Core\Framework\DependencyInjection\CompilerPass\McpServerBuilderCom
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Mcp\Notification\McpListVersions;
 use Shopware\Core\Framework\Mcp\Notification\McpListVersionsNotificationBus;
+use Symfony\AI\McpBundle\Routing\RouteLoader;
 use Symfony\Component\DependencyInjection\Argument\TaggedIteratorArgument;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Definition;
@@ -66,15 +67,16 @@ class McpServerBuilderCompilerPassTest extends TestCase
         }
     }
 
-    public function testBothServersStayOnTheHandshakeEraByDefault(): void
+    public function testBothServersFallBackToTheAutoEraWithoutTheEraParameter(): void
     {
         $container = $this->createContainer();
 
         (new McpServerBuilderCompilerPass())->process($container);
 
         foreach (['admin', 'store_api'] as $server) {
-            static::assertSame([[]], $this->calls($container, $server, 'withoutModernEra'));
+            static::assertSame([], $this->calls($container, $server, 'withoutModernEra'));
         }
+        static::assertSame(['admin' => 'auto', 'store_api' => 'auto'], McpServerBuilderCompilerPass::protocolEras($container));
     }
 
     public function testTheLegacyEraPinsTheHandshakeEra(): void
@@ -173,6 +175,7 @@ class McpServerBuilderCompilerPassTest extends TestCase
     public function testNoServerAnnouncesListChangesOnTheLegacyEra(): void
     {
         $container = $this->createContainer();
+        $container->setParameter(McpServerBuilderCompilerPass::PROTOCOL_ERA_PARAMETER, ['admin' => 'legacy', 'store_api' => 'legacy']);
 
         (new McpServerBuilderCompilerPass())->process($container);
 
@@ -187,6 +190,7 @@ class McpServerBuilderCompilerPassTest extends TestCase
     public function testUnrelatedCallsKeepTheirArgumentsAndOrder(): void
     {
         $container = $this->createContainer();
+        $container->setParameter(McpServerBuilderCompilerPass::PROTOCOL_ERA_PARAMETER, ['admin' => 'legacy', 'store_api' => 'legacy']);
 
         (new McpServerBuilderCompilerPass())->process($container);
 
@@ -205,6 +209,22 @@ class McpServerBuilderCompilerPassTest extends TestCase
         static::assertSame([['Shopware', '1.0.0']], $this->calls($container, 'admin', 'setServerInfo'));
     }
 
+    public function testBundleRoutesAreRemoved(): void
+    {
+        $container = new ContainerBuilder();
+        $container->register('mcp.server.route_loader', RouteLoader::class)
+            ->setArguments([[
+                ['name' => 'default', 'path' => '/mcp', 'controller' => 'mcp.server.default.controller::handle'],
+            ]])
+            ->addTag('routing.loader');
+
+        (new McpServerBuilderCompilerPass())->process($container);
+
+        $loader = $container->get('mcp.server.route_loader');
+        static::assertInstanceOf(RouteLoader::class, $loader);
+        static::assertCount(0, $loader->load('.', 'mcp'));
+    }
+
     public function testSkipsAServerThatIsNotRegistered(): void
     {
         $container = new ContainerBuilder();
@@ -213,6 +233,7 @@ class McpServerBuilderCompilerPassTest extends TestCase
 
         static::assertFalse($container->hasDefinition('mcp.server.admin.builder'));
         static::assertFalse($container->hasDefinition('mcp.server.store_api.builder'));
+        static::assertFalse($container->hasDefinition('mcp.server.route_loader'));
     }
 
     /**

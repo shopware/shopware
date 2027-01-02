@@ -5,7 +5,7 @@
 API report of component `sw-promotion-v2-empty-state-hero` in both flag states.
 Line format and markers: `technical-docs/11-code-quality/03-public-api-snapshot.md`.
 ```text
-component sw-promotion-v2-empty-state-hero  private  js  [private]
+component sw-promotion-v2-empty-state-hero  private  js  [deprecated tag:v6.8.0] [private]
   registered src/module/sw-promotion-v2/index.js  [private]
   source src/module/sw-promotion-v2/component/sw-promotion-v2-empty-state-hero/index.js  [private]
   template src/module/sw-promotion-v2/component/sw-promotion-v2-empty-state-hero/sw-promotion-v2-empty-state-hero.html.twig  [private]

@@ -7,15 +7,22 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Adapter\AdapterException;
+use Shopware\Core\Framework\Adapter\Twig\SecurityExtension;
 use Shopware\Core\Framework\Adapter\Twig\SwTwigFunction;
+use Shopware\Core\Framework\Adapter\Twig\TwigEnvironment;
 use Shopware\Core\Framework\Api\Context\AdminApiSource;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Struct\ArrayStruct;
+use Shopware\Core\Framework\Struct\Collection;
 use Shopware\Core\Framework\Struct\Struct;
 use Shopware\Core\Test\Generator;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\String\ByteString;
+use Symfony\Component\String\UnicodeString;
 use Twig\Environment;
+use Twig\Error\RuntimeError;
+use Twig\Loader\ArrayLoader;
 use Twig\Source;
 use Twig\Template;
 
@@ -31,6 +38,337 @@ class SwTwigFunctionTest extends TestCase
     protected function setUp(): void
     {
         $this->environment = static::createStub(Environment::class);
+    }
+
+    /**
+     * @param object{value: string} $object
+     */
+    #[DataProvider('constructorCalls')]
+    public function testTemplatesCannotReinitializeObjects(object $object, string $template): void
+    {
+        $twig = new TwigEnvironment(new ArrayLoader(['test' => $template]));
+
+        try {
+            $twig->render('test', ['object' => $object]);
+            static::fail('Calling a constructor from Twig must be rejected');
+        } catch (RuntimeError $exception) {
+            $previous = $exception->getPrevious();
+            static::assertInstanceOf(AdapterException::class, $previous);
+            static::assertSame(AdapterException::TWIG_METHOD_CALL_NOT_ALLOWED, $previous->getErrorCode());
+            static::assertSame('original', $object->value);
+        }
+    }
+
+    /**
+     * @return \Generator<string, array{object{value: string}, string}>
+     */
+    public static function constructorCalls(): \Generator
+    {
+        $object = new class {
+            public function __construct(public string $value = 'original')
+            {
+            }
+        };
+        $struct = new class extends Struct {
+            public function __construct(public string $value = 'original')
+            {
+            }
+        };
+
+        yield 'ordinary object constructor' => [$object, '{% do object.__construct(\'changed\') %}'];
+        yield 'struct shortcut constructor' => [$struct, '{% do object.__construct(\'changed\') %}'];
+        yield 'constructor name is case insensitive' => [clone $object, '{% do object.__CONSTRUCT(\'changed\') %}'];
+        yield 'attribute function constructor' => [clone $struct, '{% do attribute(object, \'__construct\', [\'changed\']) %}'];
+    }
+
+    public function testConstructorNamedArrayKeysRemainReadable(): void
+    {
+        $twig = new TwigEnvironment(new ArrayLoader([
+            'test' => '{% if data[\'__construct\'] is defined %}{{ data[\'__construct\'] }}{% endif %}|{% if wrapper[\'__construct\'] is defined %}{{ wrapper[\'__construct\'] }}{% endif %}',
+        ]));
+
+        static::assertSame('value|value', $twig->render('test', [
+            'data' => new ArrayStruct(['__construct' => 'value']),
+            'wrapper' => new \ArrayObject(['__construct' => 'value']),
+        ]));
+    }
+
+    public function testOrdinaryArrayStructCallsDoNotBypassConstructorRestrictions(): void
+    {
+        $twig = new TwigEnvironment(new ArrayLoader([
+            'test' => '{{ object.get("value") }}{{ object.get("value") }}{% do object.__CONSTRUCT({"value": "changed"}) %}',
+        ]));
+        $object = new ArrayStruct(['value' => 'original']);
+
+        try {
+            $twig->render('test', ['object' => $object]);
+            static::fail('The constructor must remain forbidden after ordinary method calls');
+        } catch (RuntimeError $exception) {
+            $previous = $exception->getPrevious();
+            static::assertInstanceOf(AdapterException::class, $previous);
+            static::assertSame(AdapterException::TWIG_METHOD_CALL_NOT_ALLOWED, $previous->getErrorCode());
+            static::assertSame('original', $object->get('value'));
+        }
+    }
+
+    public function testNestedAdapterExceptionDoesNotRetryTheOuterMethod(): void
+    {
+        $twig = new TwigEnvironment(new ArrayLoader());
+        $twig->addExtension(new SecurityExtension([]));
+        $object = new class extends Struct {
+            public int $calls = 0;
+
+            public function run(Environment $environment): void
+            {
+                ++$this->calls;
+                $environment->getExtension(SecurityExtension::class)->guardCallback('strtoupper');
+            }
+        };
+
+        $this->expectExceptionObject(AdapterException::securityFunctionNotAllowed('strtoupper'));
+
+        try {
+            SwTwigFunction::getAttribute($twig, new Source('', 'test'), $object, 'run', [$twig], Template::METHOD_CALL);
+        } finally {
+            static::assertSame(1, $object->calls);
+        }
+    }
+
+    #[DataProvider('restrictedObjectMethods')]
+    public function testTemplatesCannotCallRestrictedObjectMethods(string $template, object $object, string $method): void
+    {
+        $twig = new TwigEnvironment(new ArrayLoader(['test' => $template]));
+
+        try {
+            $twig->render('test', ['object' => $object]);
+            static::fail('The restricted method must not run');
+        } catch (RuntimeError $exception) {
+            $previous = $exception->getPrevious();
+            static::assertInstanceOf(AdapterException::class, $previous);
+            static::assertSame(AdapterException::TWIG_METHOD_CALL_NOT_ALLOWED, $previous->getErrorCode());
+            static::assertStringContainsString($method, $previous->getMessage());
+        }
+    }
+
+    /**
+     * @return \Generator<string, array{string, object, string}>
+     */
+    public static function restrictedObjectMethods(): \Generator
+    {
+        yield 'explicit closure invocation' => ['{{ (value => value).__invoke("value") }}', new \stdClass(), '__invoke'];
+        yield 'closure factory' => ['{% do (value => value).fromCallable(\'strtoupper\') %}', new \stdClass(), 'fromCallable'];
+        yield 'closure bind' => ['{% do (value => value).bind(value => value, object) %}', new \stdClass(), 'bind'];
+        yield 'closure bindTo case variant' => ['{% do (value => value).BINDTO(object) %}', new \stdClass(), 'bindTo'];
+        yield 'closure call through attribute' => ['{% do attribute(value => value, \'call\', [object]) %}', new \stdClass(), 'call'];
+        yield 'iterator legacy restoration' => ['{% do object.unserialize(\'\') %}', new \ArrayIterator(), 'unserialize'];
+        yield 'iterator modern restoration' => ['{% do object.__unserialize([]) %}', new \ArrayIterator(), '__unserialize'];
+        yield 'inherited iterator restriction' => ['{% do object.__UNSERIALIZE([]) %}', new \RecursiveArrayIterator([]), '__unserialize'];
+        yield 'array object legacy restoration' => ['{% do object.unserialize(\'\') %}', new \ArrayObject(), 'unserialize'];
+        yield 'array object modern restoration through attribute' => ['{% do attribute(object, \'__unserialize\', [[]]) %}', new \ArrayObject(), '__unserialize'];
+        yield 'magic method call despite a matching array key' => ['{% do object.__serialize() %}', new \ArrayObject(['__serialize' => 'value']), '__serialize'];
+        yield 'unicode string restoration' => ['{% do object.__unserialize({"string": "changed"}) %}', new UnicodeString('original'), '__unserialize'];
+        yield 'byte string restoration through attribute' => ['{% do attribute(object, \'__UNSERIALIZE\', [{"string": "changed"}]) %}', new ByteString('original'), '__unserialize'];
+        yield 'iterator sorting with an arrow function' => ['{% do object.uasort((a, b) => a <=> b) %}', new \ArrayIterator(['b', 'a']), 'uasort'];
+        yield 'array object sorting with an arrow function' => ['{% do object.uksort((a, b) => a <=> b) %}', new \ArrayObject(['b' => 1, 'a' => 2]), 'uksort'];
+        yield 'iterator sorting through attribute' => ['{% do attribute(object, \'UKSORT\', [\'strcmp\']) %}', new \ArrayIterator(['b' => 1, 'a' => 2]), 'uksort'];
+        yield 'string replacement with a literal' => ['{{ object.replaceMatches("/b/", "B") }}', new UnicodeString('abc'), 'replaceMatches'];
+        yield 'string replacement with an arrow function' => ['{{ object.replaceMatches("/b/", matches => matches[0]|upper) }}', new ByteString('abc'), 'replaceMatches'];
+        yield 'overridden method spelling in subclass' => [
+            '{% do object.unserialize(\'\') %}',
+            new class extends \ArrayObject {
+                // @phpstan-ignore method.nameCase, method.nameCase (Deliberately exercise PHP's case-insensitive overrides.)
+                public function UNSERIALIZE(string $data): void
+                {
+                    TestCase::fail('The override must not run');
+                }
+            },
+            'unserialize',
+        ];
+    }
+
+    #[DataProvider('globalLifecycleMethodCalls')]
+    public function testLifecycleMethodsAreDeniedOnAnyClass(string $template, string $method): void
+    {
+        $twig = new TwigEnvironment(new ArrayLoader(['test' => $template]));
+        $object = new TwigLifecycleMethods();
+
+        try {
+            $twig->render('test', ['object' => $object]);
+            static::fail('The lifecycle method must not run');
+        } catch (RuntimeError $exception) {
+            $previous = $exception->getPrevious();
+            static::assertInstanceOf(AdapterException::class, $previous);
+            static::assertSame(AdapterException::twigMethodCallNotAllowed($object::class, $method)->getMessage(), $previous->getMessage());
+            static::assertSame(0, $object->calls);
+        }
+    }
+
+    /**
+     * @return \Generator<string, array{string, string}>
+     */
+    public static function globalLifecycleMethodCalls(): \Generator
+    {
+        yield 'legacy deserialization' => ['{% do object.unserialize("data") %}', 'unserialize'];
+        yield 'case insensitive deserialization' => ['{% do object.UNSERIALIZE("data") %}', 'unserialize'];
+        yield 'modern deserialization through attribute' => ['{% do attribute(object, "__unserialize", [[]]) %}', '__unserialize'];
+        yield 'serialization through property access' => ['{% do object.__serialize %}', '__serialize'];
+        yield 'explicit magic forwarding' => ['{% do object.__call("unserialize", ["data"]) %}', '__call'];
+        yield 'dynamic magic forwarding' => ['{% do object.__notdeclared() %}', '__notdeclared'];
+        yield 'explicit magic getter' => ['{{ object.__get("value") }}', '__get'];
+        yield 'explicit string conversion' => ['{{ object.__toString() }}', '__toString'];
+        yield 'explicit invocation' => ['{% do object.__invoke() %}', '__invoke'];
+        yield 'explicit wakeup' => ['{% do object.__wakeup() %}', '__wakeup'];
+        yield 'explicit clone through attribute' => ['{% do attribute(object, "__CLONE") %}', '__clone'];
+    }
+
+    public function testTemplatesCanUseArrowCallbacksAndIterate(): void
+    {
+        $twig = new TwigEnvironment(new ArrayLoader([
+            'test' => '{{ stringable }}|{{ [\'world\']|map(value => value|upper)|join }}|{{ collection.map(value => value|upper)|join }}|{% for value in iterator %}{{ value }}{% endfor %}',
+        ]));
+
+        static::assertSame('value|WORLD|TEST|ab', $twig->render('test', [
+            'stringable' => new TwigLifecycleMethods(),
+            'collection' => new
+            /**
+             * @extends Collection<string>
+             */
+            class(['test']) extends Collection {},
+            'iterator' => new \ArrayIterator(['a', 'b']),
+        ]));
+    }
+
+    public function testRestrictedMethodNamedArrayKeysRemainReadable(): void
+    {
+        $twig = new TwigEnvironment(new ArrayLoader([
+            'test' => '{% if object[\'unserialize\'] is defined %}{{ object[\'unserialize\'] }}{% endif %}|{{ iterator[\'__unserialize\'] }}|{{ object[\'uasort\'] }}|{{ iterator[\'uksort\'] }}',
+        ]));
+
+        static::assertSame('value|value|value|value', $twig->render('test', [
+            'object' => new \ArrayObject(['unserialize' => 'value', 'uasort' => 'value']),
+            'iterator' => new \ArrayIterator(['__unserialize' => 'value', 'uksort' => 'value']),
+        ]));
+    }
+
+    public function testMagicMethodNamedArrayKeysRemainReadable(): void
+    {
+        $twig = new TwigEnvironment(new ArrayLoader([
+            'test' => '{{ data["__clone"] }}|{{ data["unserialize"] }}|{{ object.__serialize }}|{{ iterator.__unserialize }}',
+        ]));
+
+        static::assertSame('clone|restore|serialize|unserialize', $twig->render('test', [
+            'data' => new ArrayStruct(['__clone' => 'clone', 'unserialize' => 'restore']),
+            'object' => new \ArrayObject(['__serialize' => 'serialize']),
+            'iterator' => new \ArrayIterator(['__unserialize' => 'unserialize']),
+        ]));
+    }
+
+    #[DataProvider('iteratorComparators')]
+    public function testIteratorSortingIsDeniedEvenForAllowedCallbacks(object $iterator, string $method): void
+    {
+        $twig = new TwigEnvironment(new ArrayLoader());
+        $twig->addExtension(new SecurityExtension(['strcmp']));
+
+        $this->expectExceptionObject(AdapterException::twigMethodCallNotAllowed($iterator::class, strtolower($method)));
+
+        SwTwigFunction::getAttribute($twig, new Source('', 'test'), $iterator, $method, ['callback' => 'strcmp'], Template::METHOD_CALL);
+    }
+
+    /**
+     * @return \Generator<string, array{iterator: object, method: string}>
+     */
+    public static function iteratorComparators(): \Generator
+    {
+        // @phpstan-ignore symplify.forbiddenArrayMethodCall (Provider data describes a method call to validate.)
+        yield 'iterator values' => ['iterator' => new \ArrayIterator(['b', 'a']), 'method' => 'uasort'];
+        // @phpstan-ignore symplify.forbiddenArrayMethodCall (Provider data describes a method call to validate.)
+        yield 'iterator keys with case variant' => ['iterator' => new \ArrayIterator(['b' => 1, 'a' => 2]), 'method' => 'UKSORT'];
+        // @phpstan-ignore symplify.forbiddenArrayMethodCall (Provider data describes a method call to validate.)
+        yield 'recursive iterator' => ['iterator' => new \RecursiveArrayIterator(['b', 'a']), 'method' => 'uasort'];
+        // @phpstan-ignore symplify.forbiddenArrayMethodCall (Provider data describes a method call to validate.)
+        yield 'array object values' => ['iterator' => new \ArrayObject(['b', 'a']), 'method' => 'uasort'];
+        // @phpstan-ignore symplify.forbiddenArrayMethodCall (Provider data describes a method call to validate.)
+        yield 'array object keys' => ['iterator' => new \ArrayObject(['b' => 1, 'a' => 2]), 'method' => 'uksort'];
+    }
+
+    public function testIteratorSortingRejectsArrayCallbacks(): void
+    {
+        $twig = new TwigEnvironment(new ArrayLoader([
+            'test' => '{% do attribute(values, \'uasort\', [callback]) %}',
+        ]));
+        $twig->addExtension(new SecurityExtension([]));
+
+        try {
+            $twig->render('test', ['values' => new \ArrayIterator(['b', 'a']), 'callback' => [self::class, 'compareIteratorValues']]);
+            static::fail('The restricted sorting method must not run');
+        } catch (RuntimeError $exception) {
+            $previous = $exception->getPrevious();
+            static::assertInstanceOf(AdapterException::class, $previous);
+            static::assertSame(AdapterException::TWIG_METHOD_CALL_NOT_ALLOWED, $previous->getErrorCode());
+        }
+    }
+
+    public static function compareIteratorValues(string $left, string $right): int
+    {
+        return strcmp($left, $right);
+    }
+
+    public function testIteratorSortingRestrictionAppliesToRenamedComparatorParameters(): void
+    {
+        $iterator = new
+        /**
+         * @extends \ArrayIterator<int, string>
+         */
+        class(['b', 'a']) extends \ArrayIterator {
+            public function uasort(callable $comparator): true
+            {
+                parent::uasort($comparator);
+
+                return true;
+            }
+        };
+        $twig = new TwigEnvironment(new ArrayLoader([
+            'test' => '{% do object.uasort(comparator: "strcmp") %}{{ object|join }}',
+        ]));
+        $twig->addExtension(new SecurityExtension(['strcmp']));
+
+        $this->expectExceptionObject(new RuntimeError(AdapterException::twigMethodCallNotAllowed($iterator::class, 'uasort')->getMessage()));
+
+        $twig->render('test', ['object' => $iterator]);
+    }
+
+    #[DataProvider('stringReplacementCalls')]
+    public function testStringReplacementIsDeniedEvenForAllowedCallbacks(object $string, string $template): void
+    {
+        $twig = new TwigEnvironment(new ArrayLoader(['test' => $template]));
+        $twig->addExtension(new SecurityExtension([self::class . '::replaceMatchedText']));
+
+        try {
+            $twig->render('test', ['value' => $string, 'callback' => [self::class, 'replaceMatchedText']]);
+            static::fail('The restricted replacement method must not run');
+        } catch (RuntimeError $exception) {
+            $previous = $exception->getPrevious();
+            static::assertInstanceOf(AdapterException::class, $previous);
+            static::assertSame(AdapterException::TWIG_METHOD_CALL_NOT_ALLOWED, $previous->getErrorCode());
+        }
+    }
+
+    /**
+     * @return \Generator<string, array{object, string}>
+     */
+    public static function stringReplacementCalls(): \Generator
+    {
+        yield 'unicode positional replacement' => [new UnicodeString('abc'), '{{ value.replaceMatches("/b/", callback) }}'];
+        yield 'byte named replacement' => [new ByteString('abc'), '{{ value.REPLACEMATCHES(fromRegexp: "/b/", to: callback) }}'];
+        yield 'attribute replacement' => [new UnicodeString('abc'), '{{ attribute(value, "replaceMatches", ["/b/", callback]) }}'];
+    }
+
+    /**
+     * @param list<string> $matches
+     */
+    public static function replaceMatchedText(array $matches): string
+    {
+        return strtoupper($matches[0]);
     }
 
     /**
@@ -515,5 +853,71 @@ class StructForTests extends Struct
     public function hasVariants(): bool
     {
         return true;
+    }
+}
+
+/**
+ * @internal
+ */
+class TwigLifecycleMethods
+{
+    public int $calls = 0;
+
+    /**
+     * @param array<mixed> $data
+     */
+    public function __unserialize(array $data): void
+    {
+        ++$this->calls;
+    }
+
+    /**
+     * @return array<mixed>
+     */
+    public function __serialize(): array
+    {
+        ++$this->calls;
+
+        return [];
+    }
+
+    /**
+     * @param array<mixed> $arguments
+     */
+    public function __call(string $name, array $arguments): void
+    {
+        ++$this->calls;
+    }
+
+    public function __get(string $name): string
+    {
+        ++$this->calls;
+
+        return 'value';
+    }
+
+    public function __toString(): string
+    {
+        return 'value';
+    }
+
+    public function __invoke(): void
+    {
+        ++$this->calls;
+    }
+
+    public function __wakeup(): void
+    {
+        ++$this->calls;
+    }
+
+    public function __clone(): void
+    {
+        ++$this->calls;
+    }
+
+    public function unserialize(string $data): void
+    {
+        ++$this->calls;
     }
 }

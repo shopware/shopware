@@ -13,7 +13,7 @@ import { isKind } from '../../model/members';
 import type { Member } from '../../model/members';
 import type { FolderUnit, Model } from '../../model/model';
 import { generateCurrentSnapshot } from '../../snapshot/committed-snapshot';
-import { ADMINISTRATION_ROOT, currentMajorFlags } from '../../source/checkout';
+import { ADMINISTRATION_ROOT, currentSnapshotOptions } from '../../source/checkout';
 
 interface PrivilegeMapping {
     category: string;
@@ -75,7 +75,7 @@ describe('scripts/generate-public-api/read/registries against the registries', (
     beforeAll(() => {
         mappings = registerEveryModule().getPrivilegesMappings();
         model = generateCurrentSnapshot().model;
-        state = currentMajorFlags().every((flag) => Shopware.Feature.isActive(flag)) ? 'major' : 'current';
+        state = currentSnapshotOptions().majorFlags.every((flag) => Shopware.Feature.isActive(flag)) ? 'major' : 'current';
     });
 
     it('lists every filter of the filter registry', () => {

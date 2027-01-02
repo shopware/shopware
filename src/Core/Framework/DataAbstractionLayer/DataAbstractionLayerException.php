@@ -75,6 +75,7 @@ class DataAbstractionLayerException extends HttpException
      */
     public const PLUGIN_NOT_FOUND = 'FRAMEWORK__PLUGIN_NOT_FOUND';
     public const INVALID_FILTER_QUERY = 'FRAMEWORK__INVALID_FILTER_QUERY';
+    public const INVALID_GROUPING_QUERY = 'FRAMEWORK__INVALID_GROUPING_QUERY';
     public const INVALID_RANGE_FILTER_PARAMS = 'FRAMEWORK__INVALID_RANGE_FILTER_PARAMS';
     public const INVALID_SORT_QUERY = 'FRAMEWORK__INVALID_SORT_QUERY';
     /**
@@ -258,6 +259,28 @@ class DataAbstractionLayerException extends HttpException
     }
 
     /**
+     * Like writeTypeIntendError(), but names the record whose write command does not match.
+     *
+     * @param string $path the path of the record in the written payload, e.g. "/0/children/1"
+     * @param array<string, string> $primaryKey the primary key of the record by property name, ids as hex, versions excluded
+     */
+    public static function writeTypeIntendErrorForRecord(
+        EntityDefinition $definition,
+        string $expectedClass,
+        string $actualClass,
+        string $path,
+        array $primaryKey
+    ): WriteTypeIntendException {
+        return new WriteTypeIntendException(
+            $definition,
+            $expectedClass,
+            $actualClass,
+            $path,
+            $primaryKey
+        );
+    }
+
+    /**
      * @param list<string> $remainingEntities
      */
     public static function impossibleWriteOrder(array $remainingEntities): self
@@ -347,6 +370,16 @@ class DataAbstractionLayerException extends HttpException
         return new InvalidFilterQueryException(
             Response::HTTP_BAD_REQUEST,
             self::INVALID_FILTER_QUERY,
+            $message,
+            ['path' => $path]
+        );
+    }
+
+    public static function invalidGroupingQuery(string $message, string $path = ''): self
+    {
+        return new self(
+            Response::HTTP_BAD_REQUEST,
+            self::INVALID_GROUPING_QUERY,
             $message,
             ['path' => $path]
         );

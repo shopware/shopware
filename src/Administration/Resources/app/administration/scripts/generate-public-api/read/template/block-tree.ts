@@ -94,12 +94,7 @@ export function placeContent(content: BlockContent[], states: FlagStates): Block
 
 /** Entries with the same key are one entry, and the entries are sorted by it. */
 function entryKey({ name, parent, origin, context }: TemplateBlock): string {
-    return [
-        name,
-        parent ?? '',
-        origin ?? '',
-        JSON.stringify(context),
-    ].join('\n');
+    return [name, parent ?? '', origin ?? '', JSON.stringify(context)].join('\n');
 }
 
 /**

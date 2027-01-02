@@ -45,10 +45,7 @@ describe('src/app/plugin/deprecation.plugin', () => {
 
         mountInPage('<div><sw-legacy /><sw-image empty-icon="regular-image" /></div>');
 
-        expect(trigger.mock.calls.map(([, , options]) => options)).toEqual([
-            { _blame: 'author' },
-            { _blame: 'author' },
-        ]);
+        expect(trigger.mock.calls.map(([, , options]) => options)).toEqual([{ _blame: 'author' }, { _blame: 'author' }]);
     });
 
     describe('deprecated component', () => {

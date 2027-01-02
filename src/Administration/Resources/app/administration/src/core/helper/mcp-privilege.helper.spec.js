@@ -115,20 +115,12 @@ describe('isOperationGrantedForAnyEntity', () => {
      * @see https://github.com/shopware/shopware/pull/24091
      */
     it('does not read helper or non-entity privileges as an entity privilege', () => {
-        expect(
-            isOperationGrantedForAnyEntity('create', [
-                'product:read',
-                'log_entry:create',
-                'user_config:create',
-            ]),
-        ).toBe(false);
-        expect(
-            isOperationGrantedForAnyEntity('update', [
-                'product:read',
-                'user_config:update',
-                'system:core:update',
-            ]),
-        ).toBe(false);
+        expect(isOperationGrantedForAnyEntity('create', ['product:read', 'log_entry:create', 'user_config:create'])).toBe(
+            false,
+        );
+        expect(isOperationGrantedForAnyEntity('update', ['product:read', 'user_config:update', 'system:core:update'])).toBe(
+            false,
+        );
         expect(isOperationGrantedForAnyEntity('update', ['user_config:update', 'product:update'])).toBe(true);
     });
 });
@@ -147,12 +139,7 @@ describe('computePrivilegeChips', () => {
     it('drops nullish static privilege entries', () => {
         expect(
             computePrivilegeChips({
-                static: [
-                    'product:read',
-                    undefined,
-                    null,
-                    'order:update',
-                ],
+                static: ['product:read', undefined, null, 'order:update'],
             }),
         ).toStrictEqual(['product:read', 'order:update']);
     });

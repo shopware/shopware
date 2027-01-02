@@ -23,6 +23,28 @@ const handleMtUrlField = (context, node) => {
             attr.key?.argument?.name === 'value';
     });
 
+    // Check if the mt-url-field has the attribute "size"
+    const sizeAttribute = node.startTag.attributes.find((attr) => attr.key.name === 'size');
+    const sizeAttributeIsMedium = sizeAttribute?.value?.value === 'medium';
+
+    // Check if the mt-url-field has the attribute "isInvalid"
+    const isInvalidAttribute = node.startTag.attributes.find((attr) => {
+        return [
+            'isInvalid',
+            'is-invalid',
+            'isinvalid'
+        ].includes(attr.key.name)
+    });
+    // Check if the mt-url-field has the attribute expression "isInvalid"
+    const isInvalidAttributeExpression = node.startTag.attributes.find((attr) => {
+        return attr?.key?.name?.name === 'bind' &&
+            [
+                'isInvalid',
+                'is-invalid',
+                'isinvalid'
+            ].includes(attr?.key?.argument?.name);
+    });
+
     // Check if the mt-url-field has the event "update:value"
     const updateValueEvent = node.startTag.attributes.find((attr) => {
         return attr.key?.name?.name === 'on' &&
@@ -36,16 +58,6 @@ const handleMtUrlField = (context, node) => {
             child.startTag?.attributes.find((attr) => {
                 return attr.key?.name?.name === 'slot'
                     && attr.key?.argument?.name === 'label'
-            });
-    });
-
-    // Check if the mt-url-field has the slot "label" with shorthand syntax
-    const hintSlotShorthand = node.children.find((child) => {
-        return child.type === 'VElement' &&
-            child.name === 'template' &&
-            child.startTag?.attributes.find((attr) => {
-                return attr.key?.name?.name === 'slot'
-                    && attr.key?.argument?.name === 'hint'
             });
     });
 
@@ -85,10 +97,46 @@ const handleMtUrlField = (context, node) => {
         });
     }
 
+    if (sizeAttribute && sizeAttributeIsMedium) {
+        context.report({
+            node: sizeAttribute,
+            message: `[${mtComponentName}] The "size" prop value "medium" is deprecated. Use "default" instead.`,
+            *fix(fixer)  {
+                if (context.options.includes('disableFix')) return;
+
+                yield fixer.replaceText(sizeAttribute.value, '"default"');
+            }
+        });
+    }
+
+    if (isInvalidAttribute) {
+        context.report({
+            node: isInvalidAttribute,
+            message: `[${mtComponentName}] The "isInvalid" prop is deprecated. Remove it.`,
+            *fix(fixer)  {
+                if (context.options.includes('disableFix')) return;
+
+                yield fixer.remove(isInvalidAttribute);
+            }
+        });
+    }
+
+    if (isInvalidAttributeExpression) {
+        context.report({
+            node: isInvalidAttributeExpression,
+            message: `[${mtComponentName}] The "isInvalid" prop is deprecated. Remove it.`,
+            *fix(fixer)  {
+                if (context.options.includes('disableFix')) return;
+
+                yield fixer.remove(isInvalidAttributeExpression);
+            }
+        });
+    }
+
     if (updateValueEvent) {
         context.report({
             node: updateValueEvent,
-            message: `[${mtComponentName}] The "update:value" event is deprecated. Use "update:mode-value" instead.`,
+            message: `[${mtComponentName}] The "update:value" event is deprecated. Use "update:model-value" instead.`,
             *fix(fixer)  {
                 if (context.options.includes('disableFix')) return;
 
@@ -121,31 +169,6 @@ const handleMtUrlField = (context, node) => {
             }
         });
     }
-
-    if (hintSlotShorthand) {
-        context.report({
-            node: hintSlotShorthand,
-            message: `[${mtComponentName}] The "hint" slot is deprecated.`,
-            *fix(fixer)  {
-                if (context.options.includes('disableFix')) return;
-
-                const hintSlot = node.children.find((child) => {
-                    return child.type === 'VElement' &&
-                        child.name === 'template' &&
-                        child.startTag?.attributes.find((attr) => {
-                            return attr.key?.name?.name === 'slot'
-                                    && attr.key?.argument?.name === 'hint'
-                        });
-                });
-
-                const hintSlotValueRaw = hintSlot.children[0].value;
-                // Remove \n and multiple spaces from the string
-                const hintSlotValue = hintSlotValueRaw.replace(/\n/g, '').replace(/\s+/g, ' ');
-
-                yield fixer.replaceText(hintSlotShorthand, `<!-- Slot "hint" was removed without replacement. Previous value was: ${hintSlotValue} -->`);
-            }
-        });
-    }
 }
 
 const mtUrlFieldValidTests = [
@@ -155,6 +178,18 @@ const mtUrlFieldValidTests = [
         code: `
             <template>
                 <sw-url-field />
+            </template>`
+    },
+    {
+        name: '"mt-url-field" with the "hint" slot is allowed',
+        filename: 'test.html.twig',
+        code: `
+            <template>
+                <mt-url-field>
+                    <template #hint>
+                        My Hint
+                    </template>
+                </mt-url-field>
             </template>`
     }
 ]
@@ -323,7 +358,7 @@ const mtUrlFieldInvalidTests = [
         }]
     },
     {
-        name: '"mt-url-field" wrong "update:value" event usage should be replaced with "update:mode-value"',
+        name: '"mt-url-field" wrong "update:value" event usage should be replaced with "update:model-value"',
         filename: 'test.html.twig',
         code: `
             <template>
@@ -334,11 +369,11 @@ const mtUrlFieldInvalidTests = [
                 <mt-url-field @update:model-value="updateValue" />
             </template>`,
         errors: [{
-            message: '[mt-url-field] The "update:value" event is deprecated. Use "update:mode-value" instead.',
+            message: '[mt-url-field] The "update:value" event is deprecated. Use "update:model-value" instead.',
         }],
     },
     {
-        name: '"mt-url-field" wrong "update:value" event usage should be replaced with "update:mode-value" [disableFix]',
+        name: '"mt-url-field" wrong "update:value" event usage should be replaced with "update:model-value" [disableFix]',
         filename: 'test.html.twig',
         options: ['disableFix'],
         code: `
@@ -346,7 +381,7 @@ const mtUrlFieldInvalidTests = [
                 <mt-url-field @update:value="updateValue" />
             </template>`,
         errors: [{
-            message: '[mt-url-field] The "update:value" event is deprecated. Use "update:mode-value" instead.',
+            message: '[mt-url-field] The "update:value" event is deprecated. Use "update:model-value" instead.',
         }],
     },
     {
@@ -421,80 +456,6 @@ const mtUrlFieldInvalidTests = [
             </template>`,
         errors: [{
             message: '[mt-url-field] The "label" slot is deprecated. Use the "label" prop instead.',
-        }]
-    },
-    {
-        name: '"mt-url-field" wrong "hint" slot usage should be removed [shorthand syntax]',
-        filename: 'test.html.twig',
-        code: `
-            <template>
-                <mt-url-field>
-                    <template #hint>
-                        My Hint
-                    </template>
-                </mt-url-field>
-            </template>`,
-        output: `
-            <template>
-                <mt-url-field>
-                    <!-- Slot "hint" was removed without replacement. Previous value was:  My Hint  -->
-                </mt-url-field>
-            </template>`,
-        errors: [{
-            message: '[mt-url-field] The "hint" slot is deprecated.',
-        }]
-    },
-    {
-        name: '"mt-url-field" wrong "hint" slot usage should be removed [shorthand syntax, disableFix]',
-        filename: 'test.html.twig',
-        options: ['disableFix'],
-        code: `
-            <template>
-                <mt-url-field>
-                    <template #hint>
-                        My Hint
-                    </template>
-                </mt-url-field>
-            </template>`,
-        errors: [{
-            message: '[mt-url-field] The "hint" slot is deprecated.',
-        }]
-    },
-    {
-        name: '"mt-url-field" wrong "hint" slot usage should be removed [v-slot syntax]',
-        filename: 'test.html.twig',
-        code: `
-            <template>
-                <mt-url-field>
-                    <template v-slot:hint>
-                        My Hint
-                    </template>
-                </mt-url-field>
-            </template>`,
-        output: `
-            <template>
-                <mt-url-field>
-                    <!-- Slot "hint" was removed without replacement. Previous value was:  My Hint  -->
-                </mt-url-field>
-            </template>`,
-        errors: [{
-            message: '[mt-url-field] The "hint" slot is deprecated.',
-        }]
-    },
-    {
-        name: '"mt-url-field" wrong "hint" slot usage should be removed [v-slot syntax, disableFix]',
-        filename: 'test.html.twig',
-        options: ['disableFix'],
-        code: `
-            <template>
-                <mt-url-field>
-                    <template v-slot:hint>
-                        My Hint
-                    </template>
-                </mt-url-field>
-            </template>`,
-        errors: [{
-            message: '[mt-url-field] The "hint" slot is deprecated.',
         }]
     }
 ];

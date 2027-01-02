@@ -22,34 +22,16 @@ async function createWrapper() {
                 'sw-text-field': {
                     template:
                         '<input class="sw-text-field" :value="value" @input="$emit(\'update:value\', $event.target.value)" />',
-                    props: [
-                        'value',
-                        'label',
-                        'help-text',
-                        'placeholder',
-                        'maxlength',
-                    ],
+                    props: ['value', 'label', 'help-text', 'placeholder', 'maxlength'],
                 },
                 'mt-textarea': {
                     template:
                         '<textarea class="sw-text-field" :value="modelValue" @input="$emit(\'update:modelValue\', $event.target.value)" />',
-                    props: [
-                        'modelValue',
-                        'label',
-                        'help-text',
-                        'placeholder',
-                        'maxlength',
-                    ],
+                    props: ['modelValue', 'label', 'help-text', 'placeholder', 'maxlength'],
                 },
                 'sw-media-upload-v2': {
                     template: '<div class="sw-media-upload-v2"></div>',
-                    props: [
-                        'variant',
-                        'upload-tag',
-                        'source',
-                        'allow-multi-select',
-                        'caption',
-                    ],
+                    props: ['variant', 'upload-tag', 'source', 'allow-multi-select', 'caption'],
                 },
                 'sw-upload-listener': {
                     template: '<div class="sw-upload-listener"></div>',

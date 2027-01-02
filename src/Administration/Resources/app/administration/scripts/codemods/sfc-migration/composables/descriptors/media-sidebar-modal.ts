@@ -10,13 +10,7 @@ const MEDIA_SIDEBAR_MODAL_DESCRIPTOR: ComposableDescriptor = {
     mixinNames: ['media-sidebar-modal-mixin'],
     import: { source: 'src/app/composables/use-media-sidebar-modal', name: 'useMediaSidebarModal' },
     members: {
-        ...refMembers([
-            'showModalReplace',
-            'showModalDelete',
-            'showFolderSettings',
-            'showFolderDissolve',
-            'showModalMove',
-        ]),
+        ...refMembers(['showModalReplace', 'showModalDelete', 'showFolderSettings', 'showFolderDissolve', 'showModalMove']),
         ...methodMembers([
             'openModalReplace',
             'closeModalReplace',

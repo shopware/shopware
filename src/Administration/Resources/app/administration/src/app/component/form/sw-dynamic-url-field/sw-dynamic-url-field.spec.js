@@ -83,12 +83,7 @@ async function createWrapper(startingValue) {
                         '<input class="sw-entity-single-select" :value="value" @input="$emit(\'update:value\', $event.target.value)">',
                 },
                 'sw-category-tree-field': {
-                    props: [
-                        'label',
-                        'placeholder',
-                        'criteria',
-                        'categories-collection',
-                    ],
+                    props: ['label', 'placeholder', 'criteria', 'categories-collection'],
                     template: '<div class="sw-category-tree-field"></div>',
                 },
                 'sw-media-field': {

@@ -10,12 +10,7 @@ export default {
 
     inject: ['extensionHelperService'],
 
-    emits: [
-        'frw-set-title',
-        'frw-redirect',
-        'extension-activated',
-        'buttons-update',
-    ],
+    emits: ['frw-set-title', 'frw-redirect', 'extension-activated', 'buttons-update'],
 
     data() {
         return {

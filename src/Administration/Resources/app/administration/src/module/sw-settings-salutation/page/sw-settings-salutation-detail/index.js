@@ -112,12 +112,7 @@ export default {
             };
         },
 
-        ...mapPropertyErrors('salutation', [
-            'position',
-            'displayName',
-            'letterName',
-            'salutationKey',
-        ]),
+        ...mapPropertyErrors('salutation', ['position', 'displayName', 'letterName', 'salutationKey']),
 
         showCustomFields() {
             return this.salutation && this.customFieldSets && this.customFieldSets.length > 0;

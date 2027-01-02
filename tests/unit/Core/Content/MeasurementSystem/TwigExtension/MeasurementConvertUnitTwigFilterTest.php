@@ -90,12 +90,10 @@ class MeasurementConvertUnitTwigFilterTest extends TestCase
 
         $unitProvider = $this->createMock(AbstractMeasurementUnitProvider::class);
         $unitProvider
-            ->expects($this->exactly(2))
+            ->expects($this->once())
             ->method('getUnitInfo')
-            ->willReturnMap([
-                ['mm', $measurementUnit],
-                ['cm', $this->createMeasurementDisplayUnitEntity('cm', 'length', 10.0, 2)],
-            ]);
+            ->with('mm')
+            ->willReturn($measurementUnit);
         $this->unitProvider = $unitProvider;
 
         $unitConverter = $this->createMock(AbstractMeasurementUnitConverter::class);
@@ -136,12 +134,10 @@ class MeasurementConvertUnitTwigFilterTest extends TestCase
 
         $unitProvider = $this->createMock(AbstractMeasurementUnitProvider::class);
         $unitProvider
-            ->expects($this->exactly(2))
+            ->expects($this->once())
             ->method('getUnitInfo')
-            ->willReturnMap([
-                ['mm', $measurementUnit],
-                ['cm', $this->createMeasurementDisplayUnitEntity('cm', 'length', 10.0, 2)],
-            ]);
+            ->with('mm')
+            ->willReturn($measurementUnit);
         $this->unitProvider = $unitProvider;
 
         $unitConverter = $this->createMock(AbstractMeasurementUnitConverter::class);
@@ -242,6 +238,7 @@ class MeasurementConvertUnitTwigFilterTest extends TestCase
         yield 'no thousands separator' => ['de-DE', 1500.25, '1500,25 kg'];
         yield 'whole number' => ['de-DE', 2.0, '2 kg'];
         yield 'more than ten fraction digits' => ['en-GB', 1.123456789012, '1.123456789012 kg'];
+        yield 'sum of two weights' => ['de-DE', 10.1 + 10.2, '20,3 kg'];
     }
 
     public function testConvertFormatsTheValueWithTheGivenPrecision(): void
@@ -262,32 +259,6 @@ class MeasurementConvertUnitTwigFilterTest extends TestCase
         $this->unitConverter = $unitConverter;
 
         $result = $this->createFilter()->convert(['context' => $context], 123.456789012345, 'mm', 'm', 12);
-
-        static::assertSame('0.123456789012 m', $result);
-    }
-
-    public function testConvertFormatsTheValueWithThePrecisionOfTheTargetUnit(): void
-    {
-        $context = Generator::generateSalesChannelContext();
-        $context->setLanguageInfo(new LanguageInfo('Language', 'en-GB'));
-
-        $unitProvider = $this->createMock(AbstractMeasurementUnitProvider::class);
-        $unitProvider
-            ->expects($this->once())
-            ->method('getUnitInfo')
-            ->with('m')
-            ->willReturn($this->createMeasurementDisplayUnitEntity('m', 'length', 1000.0, 12));
-        $this->unitProvider = $unitProvider;
-
-        $unitConverter = $this->createMock(AbstractMeasurementUnitConverter::class);
-        $unitConverter
-            ->expects($this->once())
-            ->method('convert')
-            ->with(123.456789012345, 'mm', 'm', null)
-            ->willReturn(new ConvertedUnit(0.123456789012, 'm'));
-        $this->unitConverter = $unitConverter;
-
-        $result = $this->createFilter()->convert(['context' => $context], 123.456789012345, 'mm', 'm');
 
         static::assertSame('0.123456789012 m', $result);
     }
@@ -365,12 +336,10 @@ class MeasurementConvertUnitTwigFilterTest extends TestCase
 
         $unitProvider = $this->createMock(AbstractMeasurementUnitProvider::class);
         $unitProvider
-            ->expects($this->exactly(2))
+            ->expects($this->once())
             ->method('getUnitInfo')
-            ->willReturnMap([
-                ['mm', $measurementUnit],
-                ['cm', $this->createMeasurementDisplayUnitEntity('cm', 'length', 10.0, 2)],
-            ]);
+            ->with('mm')
+            ->willReturn($measurementUnit);
         $this->unitProvider = $unitProvider;
 
         $context->setMeasurementSystem($measurementUnits);
@@ -411,12 +380,10 @@ class MeasurementConvertUnitTwigFilterTest extends TestCase
 
         $unitProvider = $this->createMock(AbstractMeasurementUnitProvider::class);
         $unitProvider
-            ->expects($this->exactly(2))
+            ->expects($this->once())
             ->method('getUnitInfo')
-            ->willReturnMap([
-                ['mm', $measurementUnit],
-                ['cm', $this->createMeasurementDisplayUnitEntity('cm', 'length', 10.0, 2)],
-            ]);
+            ->with('mm')
+            ->willReturn($measurementUnit);
         $this->unitProvider = $unitProvider;
 
         $unitConverter = $this->createMock(AbstractMeasurementUnitConverter::class);

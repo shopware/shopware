@@ -64,14 +64,10 @@ class MeasurementConvertUnitTwigFilter extends AbstractExtension
             return \sprintf('%s %s', $converted->value, $converted->unit);
         }
 
-        if ($precision === null && $from !== $to) {
-            $precision = $this->unitProvider->getUnitInfo($to)->precision;
-        }
-
-        return \sprintf('%s %s', $this->formatNumber($converted->value, $context, $precision), $converted->unit);
+        return \sprintf('%s %s', $this->formatNumber($converted->value, $context), $converted->unit);
     }
 
-    private function formatNumber(float $value, SalesChannelContext $context, ?int $precision): string
+    private function formatNumber(float $value, SalesChannelContext $context): string
     {
         try {
             $formatter = new \NumberFormatter($context->getLanguageInfo()->localeCode, \NumberFormatter::DECIMAL);
@@ -80,7 +76,7 @@ class MeasurementConvertUnitTwigFilter extends AbstractExtension
         }
 
         $formatter->setAttribute(\NumberFormatter::GROUPING_USED, 0);
-        $formatter->setAttribute(\NumberFormatter::MAX_FRACTION_DIGITS, $precision === null ? \PHP_FLOAT_DIG : max(0, $precision));
+        $formatter->setAttribute(\NumberFormatter::MAX_SIGNIFICANT_DIGITS, \PHP_FLOAT_DIG);
 
         $formatted = $formatter->format($value);
 

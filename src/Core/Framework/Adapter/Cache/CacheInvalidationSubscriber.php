@@ -69,6 +69,7 @@ use Shopware\Core\System\StateMachine\Loader\InitialStateIdLoader;
 use Shopware\Core\System\StateMachine\StateMachineDefinition;
 use Shopware\Core\System\SystemConfig\CachedSystemConfigLoader;
 use Shopware\Core\System\SystemConfig\Event\SystemConfigChangedHook;
+use Shopware\Core\System\Tax\Aggregate\TaxRule\TaxRuleDefinition;
 use Shopware\Core\System\Tax\TaxDefinition;
 
 #[Package('framework')]
@@ -418,7 +419,9 @@ class CacheInvalidationSubscriber
             $keys[] = CachedSalesChannelContextFactory::ALL_TAG;
         }
 
-        if ($event->getEventByEntityName(TaxDefinition::ENTITY_NAME)) {
+        if ($event->getEventByEntityName(TaxDefinition::ENTITY_NAME)
+            || $event->getEventByEntityName(TaxRuleDefinition::ENTITY_NAME)
+        ) {
             $keys[] = CachedSalesChannelContextFactory::ALL_TAG;
         }
 

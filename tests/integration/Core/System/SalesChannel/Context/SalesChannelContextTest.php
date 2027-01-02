@@ -53,6 +53,37 @@ class SalesChannelContextTest extends TestCase
         static::assertSame(100.0, $taxRuleCollection->first()->getPercentage());
     }
 
+    public function testNewContextUsesUpdatedCountryTaxRuleAndFallsBackAfterDeletion(): void
+    {
+        $countryId = $this->getValidCountryId();
+        $options = [SalesChannelContextService::COUNTRY_ID => $countryId];
+        $taxId = Uuid::randomHex();
+        $ruleId = Uuid::randomHex();
+        $tax = [
+            'id' => $taxId,
+            'name' => Uuid::randomHex(),
+            'taxRate' => 15,
+            'rules' => [[
+                'id' => $ruleId,
+                'countryId' => $countryId,
+                'taxRate' => 19,
+                'taxRuleTypeId' => $this->getRuleType(EntireCountryRuleTypeFilter::TECHNICAL_NAME)->getId(),
+            ]],
+        ];
+
+        $initial = $this->createSalesChannelContext([$tax], $options);
+        static::assertSame(19.0, $initial->buildTaxRules($taxId)->first()?->getTaxRate());
+
+        $rules = static::getContainer()->get('tax_rule.repository');
+        $rules->update([['id' => $ruleId, 'taxRate' => 18]], Context::createDefaultContext());
+        $updated = $this->createSalesChannelContext([], $options);
+        static::assertSame(18.0, $updated->buildTaxRules($taxId)->first()?->getTaxRate());
+
+        $rules->delete([['id' => $ruleId]], Context::createDefaultContext());
+        $fallback = $this->createSalesChannelContext([], $options);
+        static::assertSame(15.0, $fallback->buildTaxRules($taxId)->first()?->getTaxRate());
+    }
+
     public function testGetTaxRuleCollectionCustomerShippingCountry(): void
     {
         $customerId = Uuid::randomHex();
